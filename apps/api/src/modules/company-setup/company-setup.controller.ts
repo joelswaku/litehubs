@@ -1,6 +1,7 @@
 import type { Request, RequestHandler } from "express";
 import * as service from "./company-setup.service";
 import * as websiteBuilder from "./website-builder.service";
+import * as websiteDomain from "./website-domain.service";
 import * as customerActivities from "./customer-activities.service";
 import { BadRequestError } from "../../utils/errors";
 import type {
@@ -83,6 +84,16 @@ export const publishCompanyRules: RequestHandler = async (req, res) => {
 
 export const getWebsiteBuilder: RequestHandler = async (req, res) => {
   res.json(await websiteBuilder.getWebsiteBuilder(contextOf(req)));
+};
+
+export const getWebsiteDomain: RequestHandler = async (req, res) => {
+  res.json({ domain: await websiteDomain.getWebsiteDomain(contextOf(req)) });
+};
+export const connectWebsiteDomain: RequestHandler = async (req, res) => {
+  res.json({ domain: await websiteDomain.connectWebsiteDomain(contextOf(req)) });
+};
+export const checkWebsiteDomain: RequestHandler = async (req, res) => {
+  res.json({ domain: await websiteDomain.checkWebsiteDomain(contextOf(req)) });
 };
 
 export const saveWebsiteSettings: RequestHandler = async (req, res) => {

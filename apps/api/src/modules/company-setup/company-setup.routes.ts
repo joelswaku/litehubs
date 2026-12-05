@@ -257,6 +257,24 @@ companySetupRoutes.put(
   controller.saveWebsiteSettings,
 );
 companySetupRoutes.get(
+  "/organizations/:orgSlug/website/domain",
+  ...inOrganization,
+  requireOwnerOr("website.read"),
+  controller.getWebsiteDomain,
+);
+companySetupRoutes.post(
+  "/organizations/:orgSlug/website/domain/connect",
+  ...inOrganization,
+  requireOwnerOr("website.publish"),
+  controller.connectWebsiteDomain,
+);
+companySetupRoutes.post(
+  "/organizations/:orgSlug/website/domain/check",
+  ...inOrganization,
+  requireOwnerOr("website.read"),
+  controller.checkWebsiteDomain,
+);
+companySetupRoutes.get(
   "/organizations/:orgSlug/website/media",
   ...inOrganization,
   requireOwnerOr("website.read"),

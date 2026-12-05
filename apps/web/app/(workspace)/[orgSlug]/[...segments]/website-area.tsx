@@ -2627,8 +2627,8 @@ function WebsiteIdentityForm({
             <p className="mt-1 text-sm leading-6 text-ink-secondary">
               {tr(
                 fr,
-                "Enregistrez votre domaine ici. Le Super admin LiteHubs vérifie ensuite la connexion DNS avant qu’il puisse afficher ce site publiquement.",
-                "Save your domain here. A LiteHubs Super admin then verifies DNS before it can show this website publicly.",
+                "Enregistrez votre domaine ici, puis cliquez sur « Connecter le domaine » : LiteHubs vous donne les enregistrements DNS à copier et vérifie la connexion.",
+                "Save your domain here, then click “Connect the domain”: LiteHubs gives you the DNS records to copy and checks the connection.",
               )}
             </p>
             <div className="mt-3">
@@ -2719,37 +2719,7 @@ function WebsiteIdentityForm({
               /sites/{organization.slug}
             </p>
           </div>
-          <div className="rounded-xl border border-border p-4">
-            <p className="text-sm font-medium text-ink">
-              {tr(fr, "Étapes suivantes", "Next steps")}
-            </p>
-            <ol className="mt-2 space-y-2 text-sm leading-6 text-ink-secondary">
-              <li>
-                1.{" "}
-                {tr(
-                  fr,
-                  "Enregistrez le domaine souhaité.",
-                  "Save the requested domain.",
-                )}
-              </li>
-              <li>
-                2.{" "}
-                {tr(
-                  fr,
-                  "Le Super admin valide le domaine et prépare son hébergement.",
-                  "The Super admin validates the domain and prepares hosting.",
-                )}
-              </li>
-              <li>
-                3.{" "}
-                {tr(
-                  fr,
-                  "LiteHubs vous indique les enregistrements DNS exacts à placer.",
-                  "LiteHubs gives the exact DNS records to add.",
-                )}
-              </li>
-            </ol>
-          </div>
+          <DomainConnectionPanel orgSlug={orgSlug} savedDomain={initial?.customDomain ?? null} owner={ownerUser} fr={fr} />
         </CardContent>
       </Card>
     </section>
@@ -11287,5 +11257,131 @@ function StatesPanel({
         )}
       </p>
     </InspectorSection>
+  );
+}
+
+type DomainView = {
+  enabled: boolean;
+  domain: string | null;
+  status: "none" | "pending_dns" | "issuing_ssl" | "active" | "failed";
+  records: { type: string; host: string; name: string; value: string; ok?: boolean }[];
+  error: string | null;
+  checkedAt: string | null;
+};
+
+/** Self-service domain connection (same flow as LiteEvent): connect → DNS records → check → active. */
+function DomainConnectionPanel({ orgSlug, savedDomain, owner, fr }: { orgSlug: string; savedDomain: string | null; owner: boolean; fr: boolean }) {
+  const client = useQueryClient();
+  const key = ["website-domain", orgSlug];
+  const domain = useQuery({
+    queryKey: key,
+    queryFn: () => get<{ domain: DomainView }>(orgUrl(orgSlug, "website/domain")).then((r) => r.domain),
+  });
+  const onDone = (view: { domain: DomainView }) => client.setQueryData(key, view.domain);
+  const connect = useMutation({ mutationFn: () => post<{ domain: DomainView }>(orgUrl(orgSlug, "website/domain/connect")), onSuccess: onDone });
+  const check = useMutation({ mutationFn: () => post<{ domain: DomainView }>(orgUrl(orgSlug, "website/domain/check")), onSuccess: onDone });
+  const [copied, setCopied] = useState<string | null>(null);
+  const view = domain.data;
+  const name = savedDomain || view?.domain;
+  const error = (connect.error ?? check.error) as Error | null;
+
+  const statusLabel: Record<DomainView["status"], [string, string, string]> = {
+    none: ["Non connecté", "Not connected", "bg-surface-2 text-ink-secondary"],
+    pending_dns: ["En attente du DNS", "Waiting for DNS", "bg-amber-100 text-amber-800"],
+    issuing_ssl: ["Certificat SSL en cours", "Issuing SSL", "bg-sky-100 text-sky-800"],
+    active: ["Actif", "Active", "bg-emerald-100 text-emerald-800"],
+    failed: ["Erreur", "Error", "bg-red-100 text-red-800"],
+  };
+  const st = statusLabel[view?.status ?? "none"];
+
+  if (!name)
+    return (
+      <div className="rounded-xl border border-border p-4 text-sm leading-6 text-ink-secondary">
+        {tr(fr, "Enregistrez d’abord votre domaine (ex. monentreprise.com), puis connectez-le ici.", "Save your domain first (e.g. mycompany.com), then connect it here.")}
+      </div>
+    );
+
+  return (
+    <div className="space-y-3 rounded-xl border border-border p-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="flex min-w-0 items-center gap-2 text-sm font-semibold text-ink">
+          <Globe2 className="size-4 shrink-0 text-brand" />
+          <span className="truncate">{name}</span>
+        </p>
+        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${st[2]}`}>{fr ? st[0] : st[1]}</span>
+      </div>
+
+      {view && !view.enabled && (
+        <p className="text-xs leading-5 text-ink-secondary">
+          {tr(fr, "La connexion automatique n’est pas encore activée sur LiteHubs. Contactez le support LiteHubs.", "Automatic connection isn’t enabled on LiteHubs yet. Contact LiteHubs support.")}
+        </p>
+      )}
+
+      {view?.status === "none" ? (
+        <>
+          <p className="text-xs leading-5 text-ink-secondary">
+            {tr(fr, "Un clic : LiteHubs prépare l’hébergement de votre domaine et vous donne les enregistrements DNS à copier chez votre fournisseur (Hostinger, GoDaddy, Cloudflare…).", "One click: LiteHubs prepares hosting for your domain and gives you the DNS records to copy at your provider (Hostinger, GoDaddy, Cloudflare…).")}
+          </p>
+          <Button size="sm" disabled={!owner || connect.isPending || (view && !view.enabled)} loading={connect.isPending} onClick={() => connect.mutate()}>
+            <Link2 />
+            {tr(fr, "Connecter le domaine", "Connect the domain")}
+          </Button>
+          {!owner && <p className="text-xs text-ink-secondary">{tr(fr, "Seul le propriétaire peut connecter le domaine.", "Only the owner can connect the domain.")}</p>}
+        </>
+      ) : view ? (
+        <>
+          {view.status !== "active" && (
+            <p className="text-xs leading-5 text-ink-secondary">
+              {tr(fr, "Ajoutez ces enregistrements dans la zone DNS de votre domaine. Ne touchez pas à vos enregistrements e-mail (MX, SPF, DKIM).", "Add these records in your domain’s DNS zone. Don’t touch your e-mail records (MX, SPF, DKIM).")}
+            </p>
+          )}
+          <div className="space-y-2">
+            {view.records.map((r) => {
+              const id = `${r.type}-${r.host}-${r.value}`;
+              return (
+                <div key={id} className="rounded-lg bg-surface-2 p-2.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-ink">{r.type} · {r.name}</span>
+                    {typeof r.ok === "boolean" && (
+                      <span className={r.ok ? "text-emerald-700" : "text-amber-700"}>{r.ok ? "✓" : tr(fr, "pas encore", "not yet")}</span>
+                    )}
+                  </div>
+                  <div className="mt-1 flex items-center gap-2">
+                    <code className="min-w-0 flex-1 truncate text-ink-secondary">{r.value}</code>
+                    <button
+                      type="button"
+                      className="shrink-0 rounded p-1 text-ink-secondary hover:bg-surface-1 hover:text-ink"
+                      title={tr(fr, "Copier", "Copy")}
+                      onClick={() => { navigator.clipboard?.writeText(r.value); setCopied(id); setTimeout(() => setCopied(null), 1500); }}
+                    >
+                      {copied === id ? <CheckCircle2 className="size-3.5" /> : <Copy className="size-3.5" />}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="secondary" loading={check.isPending} onClick={() => check.mutate()}>
+              <CheckCircle2 />
+              {tr(fr, "Vérifier maintenant", "Check now")}
+            </Button>
+            {owner && view.status !== "active" && (
+              <Button size="sm" variant="ghost" loading={connect.isPending} onClick={() => connect.mutate()}>
+                {tr(fr, "Actualiser les enregistrements", "Refresh records")}
+              </Button>
+            )}
+          </div>
+          <p className="text-[11px] leading-4 text-ink-muted">
+            {view.status === "active"
+              ? tr(fr, "Votre site répond sur ce domaine.", "Your website answers on this domain.")
+              : tr(fr, "La propagation DNS prend de quelques minutes à quelques heures.", "DNS propagation takes a few minutes to a few hours.")}
+            {view.checkedAt ? ` · ${tr(fr, "Vérifié", "Checked")} ${new Date(view.checkedAt).toLocaleString(fr ? "fr-FR" : "en-US")}` : ""}
+          </p>
+        </>
+      ) : null}
+
+      {error && <p className="text-xs text-red-700">{error.message}</p>}
+    </div>
   );
 }

@@ -1160,13 +1160,12 @@ export async function saveWebsiteSettings(
     ]);
     // The public domain decides where the company website answers. Website
     // managers may edit everything else; only the owner may change the domain.
-    if (!context.isOwner) {
-      const current = await client.query<{ custom_domain: string | null }>(
-        `SELECT custom_domain FROM organization_website_settings WHERE organization_id=$1`,
-        [context.organizationId],
-      );
-      customDomain = current.rows[0]?.custom_domain ?? null;
-    }
+    const previous = await client.query<{ custom_domain: string | null }>(
+      `SELECT custom_domain FROM organization_website_settings WHERE organization_id=$1`,
+      [context.organizationId],
+    );
+    const previousDomain = previous.rows[0]?.custom_domain ?? null;
+    if (!context.isOwner) customDomain = previousDomain;
     let saved: WebsiteSettingsRow;
     try {
       const result = await client.query<WebsiteSettingsRow>(
@@ -1215,6 +1214,16 @@ export async function saveWebsiteSettings(
       throw error;
     }
 
+    // A new domain must be connected again (DNS records differ per domain).
+    if ((previousDomain ?? null) !== (customDomain ?? null)) {
+      await client.query(
+        `UPDATE organization_website_settings
+            SET domain_status='none', domain_dns_records='[]'::jsonb, domain_error=NULL,
+                domain_checked_at=NULL, domain_activated_at=NULL
+          WHERE id=$1`,
+        [saved.id],
+      );
+    }
     await addMissingStarterPages(
       client,
       context.organizationId,
