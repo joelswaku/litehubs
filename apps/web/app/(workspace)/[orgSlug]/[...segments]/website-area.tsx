@@ -117,6 +117,7 @@ import {
   zoneLookOf,
   applyZoneTemplate,
   buildZone,
+  themeZones,
   readDesign,
   zoneElement,
   type SiteDesign,
@@ -3111,8 +3112,15 @@ function VisualBuilderTab({
       ...current,
       version: 1,
       zones: Object.fromEntries(
-        ZONE_NAMES.map((name) => [name, current.zones?.[name] ?? buildZone(name, DEFAULT_TEMPLATES[name], siteFacts)]),
+        ZONE_NAMES.map((name) => [
+          name,
+          current.zones?.[name] ??
+            // The zones the site already shows (theme layouts), else the defaults.
+            (current.zonesFromTheme && current.theme ? themeZones(current.theme, siteFacts)[name] : undefined) ??
+            buildZone(name, DEFAULT_TEMPLATES[name], siteFacts),
+        ]),
       ) as SiteDesign["zones"],
+      zonesFromTheme: undefined,
     }));
   /**
    * Chooses a site theme. Its zone templates can be applied too: the zones

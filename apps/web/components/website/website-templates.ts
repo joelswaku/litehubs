@@ -242,6 +242,24 @@ export const SITE_TEMPLATES: Record<string, SiteTemplate> = {
       cta: "cta-light",
     },
   },
+  numerique: {
+    label: ["Numérique", "Digital"],
+    description: [
+      "Entreprise tech internationale : header sombre, texte + image, cartes sombres, chiffres en ligne.",
+      "Global tech company: dark header, text + image, dark cards, figures in a row.",
+    ],
+    theme: "digital",
+    blockVariants: {
+      hero: "hero-split",
+      rich_text: "text-split",
+      feature_grid: "cards-default",
+      metrics: "metrics-inline",
+      image_callout: "callout-right",
+      gallery: "gallery-grid",
+      faq: "faq-split",
+      cta: "cta-accent",
+    },
+  },
   chaleureux: {
     label: ["Chaleureux", "Warm"],
     description: ["Orange et arrondi, header flottant, grands numéros.", "Orange and rounded, floating header, large numbers."],

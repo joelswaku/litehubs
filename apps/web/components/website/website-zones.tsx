@@ -38,6 +38,11 @@ export type SiteDesign = {
    * brand settings); "theme": the theme's own palette. */
   colors?: "brand" | "theme";
   zones?: Partial<Record<ZoneName, ZoneData>>;
+  /** No zones saved yet: draw the top bar, header and footer of the theme's
+   * own layouts (set by templates applied outside the builder). */
+  zonesFromTheme?: boolean;
+  /** Small line under the company name in the original header. */
+  subtitle?: { fr?: string; en?: string };
 };
 
 export function readDesign(raw: unknown): SiteDesign {
@@ -60,7 +65,18 @@ export function readDesign(raw: unknown): SiteDesign {
     blockVariants: Object.keys(blockVariants).length ? blockVariants : undefined,
     colors: design.colors === "theme" ? "theme" : undefined,
     zones,
+    zonesFromTheme: design.zonesFromTheme === true ? true : undefined,
+    subtitle: readSubtitle(design.subtitle),
   };
+}
+
+function readSubtitle(raw: unknown): SiteDesign["subtitle"] {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const value = raw as Record<string, unknown>;
+  const clean = (text: unknown) => (typeof text === "string" && text.trim() ? text.trim().slice(0, 80) : undefined);
+  const fr = clean(value.fr);
+  const en = clean(value.en);
+  return fr || en ? { fr, en } : undefined;
 }
 
 /* ── Themes ─────────────────────────────────────────────────────────────── */
@@ -286,6 +302,35 @@ export const SITE_THEMES: Record<string, SiteTheme> = {
     looks: { topbar: "dark", header: "transparent", footer: "dark" },
     links: "caps",
     templates: { topbar: "split", header: "split", footer: "cta" },
+    hideTopbar: true,
+  },
+  digital: {
+    label: ["Numérique", "Digital"],
+    description: [
+      "Tech et international : indigo électrique et cyan, header sombre, grand footer.",
+      "Tech and global: electric indigo and cyan, dark header, large footer.",
+    ],
+    primary: "#4f46e5",
+    accent: "#06b6d4",
+    background: "#f6f7fb",
+    surface: "#ffffff",
+    alt: "#eef0ff",
+    text: "#0a0f1f",
+    muted: "#4b5470",
+    border: "#e2e5f1",
+    dark: "#070b1a",
+    darkText: "#c7cdf5",
+    headingFont: "poppins",
+    bodyFont: "inter",
+    headingCase: "none",
+    buttonRadius: 999,
+    buttonStyle: "solid",
+    cardRadius: 20,
+    panelRadius: 28,
+    cardShadow: "0 18px 40px -26px rgba(79,70,229,.45)",
+    looks: { topbar: "dark", header: "dark", footer: "dark" },
+    links: "underline",
+    templates: { topbar: "split", header: "left", footer: "cta" },
     hideTopbar: true,
   },
   entreprise: {
@@ -555,7 +600,11 @@ type Extra = {
 };
 
 let seed = 0;
-const uid = (type: string) => `${type}-${Date.now().toString(36)}${(seed++).toString(36)}`;
+// While themeZones() builds, ids are numbered from zero so the server and the
+// browser draw exactly the same zones (no hydration mismatch).
+let fixedIds: { next: number } | null = null;
+const uid = (type: string) =>
+  fixedIds ? `${type}-t${(fixedIds.next++).toString(36)}` : `${type}-${Date.now().toString(36)}${(seed++).toString(36)}`;
 
 export type SiteFacts = {
   displayName: string;
@@ -945,6 +994,48 @@ export const ZONE_TEMPLATES: Record<ZoneName, Record<string, { label: [string, s
 };
 
 export const DEFAULT_TEMPLATES: Record<ZoneName, string> = { topbar: "contact", header: "left", footer: "columns" };
+
+/** The three zones in a theme's own layouts, with stable ids. */
+export function themeZones(key: string, facts: SiteFacts): Partial<Record<ZoneName, ZoneData>> {
+  const theme = SITE_THEMES[key];
+  if (!theme) return {};
+  fixedIds = { next: 0 };
+  try {
+    return Object.fromEntries(
+      ZONE_NAMES.map((name) => {
+        const zone = buildZone(name, theme.templates[name], facts);
+        // Nothing invented on a live site: no sample phone, hours or social
+        // links, no newsletter box without a list behind it.
+        const keep = (items: Extra[]): Extra[] =>
+          items
+            .filter((item) => {
+              if (item.type === "contact") return !PLACEHOLDERS.has(String(item.value ?? "").trim());
+              if (item.type === "social" || item.type === "newsletter") return false;
+              return true;
+            })
+            .map((item) => (item.type === "group" ? { ...item, children: keep(item.children ?? []) } : item));
+        const extras = keep((zone.content.extras as Extra[]) ?? []);
+        const ids = new Set<string>();
+        const collect = (items: Extra[]) => items.forEach((item) => { ids.add(`x:${item.id}`); collect(item.children ?? []); });
+        collect(extras);
+        const cleaned: ZoneData = {
+          ...zone,
+          content: {
+            ...zone.content,
+            extras,
+            elementOrder: extras.map((item) => `x:${item.id}`),
+            elementStyles: Object.fromEntries(
+              Object.entries((zone.content.elementStyles as Record<string, StyleValues>) ?? {}).filter(([key]) => key === "canvas" || ids.has(key)),
+            ),
+          },
+        };
+        return [name, name === "topbar" && theme.hideTopbar ? { ...cleaned, hidden: true } : cleaned];
+      }),
+    ) as Partial<Record<ZoneName, ZoneData>>;
+  } finally {
+    fixedIds = null;
+  }
+}
 
 /** Builds a zone from a template. */
 export function buildZone(name: ZoneName, template: string, facts: SiteFacts): ZoneData {

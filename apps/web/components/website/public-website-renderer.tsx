@@ -59,6 +59,7 @@ import {
   ZoneNameContext,
   readDesign,
   themeCss,
+  themeZones,
   themeFontsHref,
   type SiteRenderInfo,
   type ZoneData,
@@ -1520,7 +1521,19 @@ function PublicSection({
                   >
                     {cardLinkSurface(item)}
                     <div className="mb-7 flex items-start justify-between">
-                      {item.hideNumber === true ? (
+                      {safeImage(text(item, "imageUrl")) ? (
+                        <div
+                          {...itemEl(index, "number")}
+                          className="flex h-14 min-w-14 max-w-[9rem] items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white p-2"
+                        >
+                          <img
+                            src={safeImage(text(item, "imageUrl"))!}
+                            alt={itemText(item, "title")}
+                            className="h-full w-auto max-w-full object-contain"
+                            loading="lazy"
+                          />
+                        </div>
+                      ) : item.hideNumber === true ? (
                         <span />
                       ) : (
                         <div
@@ -2529,9 +2542,31 @@ export function PublicWebsiteRenderer({
   // Site design (theme + global zones). Sites without one keep the original
   // header and footer exactly as before.
   const design = readDesign(website.design);
-  const zones = design.zones ?? {};
-  const useZones = Boolean(zones.topbar || zones.header || zones.footer);
   const theme = design.theme && SITE_THEMES[design.theme] ? design.theme : undefined;
+  const savedZones = design.zones ?? {};
+  const hasSavedZones = Boolean(savedZones.topbar || savedZones.header || savedZones.footer);
+  // A template applied outside the builder: the theme's own top bar, header
+  // and footer until the owner saves zones of their own.
+  const generatedZones = React.useMemo(
+    () =>
+      !hasSavedZones && design.zonesFromTheme && theme
+        ? themeZones(theme, {
+            displayName: website.display_name,
+            tagline: website.tagline ?? null,
+            phone: website.contact_phone ?? null,
+            email: website.contact_email ?? null,
+            address: website.address ?? null,
+          })
+        : null,
+    [hasSavedZones, design.zonesFromTheme, theme, website.display_name, website.tagline, website.contact_phone, website.contact_email, website.address],
+  );
+  const zones = generatedZones ?? savedZones;
+  const useZones = Boolean(zones.topbar || zones.header || zones.footer);
+  const brandSubtitle =
+    (language === "fr" ? design.subtitle?.fr : design.subtitle?.en) ??
+    design.subtitle?.en ??
+    design.subtitle?.fr ??
+    (language === "fr" ? "Entreprise locale" : "Local enterprise");
   const themeFonts = themeFontsHref(theme);
   const lookOf = (name: ZoneName) => zoneLookOf(name, zones[name], theme);
   // A block's own design, else the one of the site template.
@@ -2810,7 +2845,7 @@ export function PublicWebsiteRenderer({
                   {website.display_name}
                 </span>
                 <span className="mt-0.5 hidden text-[10px] font-bold uppercase tracking-[.16em] text-slate-400 sm:block">
-                  {language === "fr" ? "Entreprise locale" : "Local enterprise"}
+                  {brandSubtitle}
                 </span>
               </span>
             </WebsiteLink>

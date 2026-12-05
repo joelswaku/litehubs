@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" role="img" aria-label="Lakenah global presence: USA, China, Dubai and DR Congo">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#070b1a"/><stop offset="1" stop-color="#1e1b4b"/></linearGradient>
+    <linearGradient id="arc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#06b6d4"/><stop offset="1" stop-color="#a78bfa"/></linearGradient>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.6" fill="#ffffff" fill-opacity=".14"/></pattern>
+    <clipPath id="land">
+      <path d="M90 170 C 160 110, 300 100, 360 150 C 400 190, 380 240, 330 270 C 300 300, 290 340, 260 360 C 230 330, 190 300, 150 280 C 110 250, 70 220, 90 170 Z"/>
+      <path d="M300 400 C 340 390, 380 420, 380 470 C 380 540, 340 610, 310 660 C 290 600, 270 520, 280 460 C 285 430, 290 410, 300 400 Z"/>
+      <path d="M520 150 C 580 120, 660 120, 700 150 C 720 180, 690 210, 650 220 C 600 225, 540 215, 520 190 Z"/>
+      <path d="M540 260 C 600 240, 680 250, 710 300 C 740 360, 720 450, 680 520 C 650 570, 610 590, 590 560 C 570 500, 560 440, 540 400 C 520 350, 510 290, 540 260 Z"/>
+      <path d="M700 140 C 800 100, 960 100, 1060 150 C 1110 180, 1100 240, 1040 270 C 980 300, 930 320, 880 330 C 830 320, 780 300, 740 270 C 710 240, 690 190, 700 140 Z"/>
+      <path d="M720 250 C 760 250, 790 270, 790 300 C 780 330, 750 340, 730 320 C 715 300, 710 270, 720 250 Z"/>
+      <path d="M960 470 C 1010 450, 1080 460, 1100 500 C 1110 540, 1060 570, 1010 565 C 970 560, 945 520, 960 470 Z"/>
+    </clipPath>
+  </defs>
+  <rect width="1200" height="760" fill="url(#bg)"/>
+  <rect width="1200" height="760" fill="url(#dots)" clip-path="url(#land)"/>
+  <g fill="none" stroke="url(#arc)" stroke-width="3" stroke-linecap="round">
+    <path d="M250 230 Q 590 20 960 240"/>
+    <path d="M250 230 Q 470 180 760 290"/>
+    <path d="M250 230 Q 420 420 640 420"/>
+    <path d="M760 290 Q 860 220 960 240" stroke-dasharray="6 8"/>
+    <path d="M640 420 Q 700 340 760 290" stroke-dasharray="6 8"/>
+  </g>
+  <g font-family="Poppins,Inter,Arial,sans-serif" font-weight="700">
+    <g transform="translate(250 230)"><circle r="26" fill="#4f46e5" fill-opacity=".3"/><circle r="11" fill="#22d3ee"/><text x="-10" y="-40" fill="#fff" font-size="26" text-anchor="middle">USA · HQ</text><text x="-10" y="58" fill="#a5b4fc" font-size="18" font-weight="500" text-anchor="middle">Aurora, Colorado</text></g>
+    <g transform="translate(960 240)"><circle r="22" fill="#4f46e5" fill-opacity=".3"/><circle r="10" fill="#22d3ee"/><text y="-36" fill="#fff" font-size="24" text-anchor="middle">China</text></g>
+    <g transform="translate(760 290)"><circle r="22" fill="#4f46e5" fill-opacity=".3"/><circle r="10" fill="#22d3ee"/><text y="52" fill="#fff" font-size="24" text-anchor="middle">Dubai · UAE</text></g>
+    <g transform="translate(640 420)"><circle r="22" fill="#4f46e5" fill-opacity=".3"/><circle r="10" fill="#22d3ee"/><text y="52" fill="#fff" font-size="24" text-anchor="middle">DR Congo</text></g>
+  </g>
+</svg>
