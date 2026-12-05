@@ -13,6 +13,7 @@ import { closeExpiredJobsForOrganization } from "../careers/careers.service";
 import { sendPendingTrackingLinksForOrganization } from "../careers/candidate-portal.service";
 import { checkMailboxesForOrganization } from "../mail/mail.service";
 import { publishDuePostsForOrganization } from "../social/social.service";
+import { runPortfolioDaily } from "../portfolio/portfolio.service";
 
 let scheduled = false;
 
@@ -38,6 +39,14 @@ async function forEachOrganization(
 export function startNotificationScheduler(): void {
   if (scheduled) return;
   scheduled = true;
+  // Portfolio: renewal / legal deadline reminders and website checks, every morning.
+  cron.schedule(
+    "40 7 * * *",
+    () => {
+      void forEachOrganization("portfolio_daily", runPortfolioDaily);
+    },
+    { timezone: "America/Denver" },
+  );
   cron.schedule("*/5 * * * *", () => {
     void forEachOrganization("email_delivery", deliverPendingEmailsForOrganization);
   });

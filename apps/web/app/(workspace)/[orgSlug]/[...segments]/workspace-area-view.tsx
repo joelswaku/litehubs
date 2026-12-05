@@ -52,6 +52,7 @@ import { DisplaysArea } from "@/components/displays/displays-area";
 import { ShopArea } from "./shop-area";
 import { FleetArea } from "./fleet-area";
 import { PersonalFinanceArea } from "./personal-finance-area";
+import { PortfolioArea } from "./portfolio-area";
 import { CompanyRulesArea } from "./company-rules-area";
 import { WebsiteArea } from "./website-area";
 
@@ -126,6 +127,7 @@ export function WorkspaceAreaView({
     );
 
   if (canonicalPath === "/my-finances") return <PersonalFinanceArea orgSlug={orgSlug} />;
+  if (canonicalPath === "/portfolio") return <PortfolioArea orgSlug={orgSlug} />;
   if (path === "/poultry") return <PoultryArea orgSlug={orgSlug} />;
   if (path === "/pigs") return <PigsArea orgSlug={orgSlug} />;
   if (path === "/agriculture") return <AgricultureArea orgSlug={orgSlug} />;

@@ -2,6 +2,7 @@ import {
   Activity,
   AlertTriangle,
   Banknote,
+  Briefcase,
   BriefcaseBusiness,
   BookOpenCheck,
   BarChart3,
@@ -99,6 +100,13 @@ export const WORKSPACE_NAV: NavGroup[] = [
     label: "Overview",
     items: [
       { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
+      {
+        label: "Portfolio",
+        path: "/portfolio",
+        icon: Briefcase,
+        // Holding control centre: brands, domains, services, legal deadlines, SEO.
+        ownerOnly: true,
+      },
       {
         label: "My finances",
         path: "/my-finances",
