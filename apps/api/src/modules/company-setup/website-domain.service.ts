@@ -184,7 +184,10 @@ async function httpsLive(domain: string): Promise<boolean> {
   const timer = setTimeout(() => ctrl.abort(), 8_000);
   try {
     const res = await fetch(`https://${domain}/`, { method: "GET", redirect: "manual", signal: ctrl.signal });
-    return res.status < 500 && !res.headers.get("x-railway-fallback");
+    // The answer must come from LiteHubs on Railway, not from the old host (WordPress…).
+    const fromRailway = Boolean(res.headers.get("x-railway-request-id") || res.headers.get("x-railway-edge"))
+      || /railway/i.test(res.headers.get("server") ?? "");
+    return fromRailway && res.status < 500 && !res.headers.get("x-railway-fallback");
   } catch {
     return false;
   } finally {
@@ -296,7 +299,7 @@ export async function checkWebsiteDomain(context: SetupContext) {
     return withTenantContext(context, async (client) => {
       await client.query(
         `UPDATE organization_website_settings SET domain_status = $2, domain_checked_at = now() WHERE id = $1`,
-        [row.id, live ? "active" : row.domain_status],
+        [row.id, live ? "active" : "none"],
       );
       return publicView(await loadRow(client, context.organizationId));
     });
