@@ -20,6 +20,7 @@ const displayInput = z.object({
   message: z.string().trim().max(200).nullable().optional(),
   isActive: z.boolean().optional(),
   soundEnabled: z.boolean().optional(),
+  videoSpeed: z.number().min(0.25).max(2).optional(),
 });
 
 const context = (req: Request): service.DisplayContext => ({

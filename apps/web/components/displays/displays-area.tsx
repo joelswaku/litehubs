@@ -26,6 +26,7 @@ type Display = {
   message: string | null;
   isActive: boolean;
   soundEnabled: boolean;
+  videoSpeed: number;
   lastSeenAt: string | null;
 };
 type Overview = { displays: Display[]; videos: { id: string; title: string; sizeBytes: number }[]; sites: { id: string; name: string; code: string }[] };
@@ -53,10 +54,11 @@ function DisplayForm({ orgSlug, fr, data, initial, onClose }: { orgSlug: string;
   const [videos, setVideos] = useState<string[]>(initial?.videoDocumentIds ?? []);
   const [videosBetween, setVideosBetween] = useState(initial?.videosBetween ?? false);
   const [soundEnabled, setSoundEnabled] = useState(initial?.soundEnabled ?? true);
+  const [videoSpeed, setVideoSpeed] = useState(initial?.videoSpeed ?? 1);
   const [message, setMessage] = useState(initial?.message ?? "");
   const save = useMutation({
     mutationFn: () => {
-      const body = { name, siteId: siteId || null, sections, rotateSeconds, videoDocumentIds: videos, videosBetween, message: message.trim() || null, soundEnabled };
+      const body = { name, siteId: siteId || null, sections, rotateSeconds, videoDocumentIds: videos, videosBetween, message: message.trim() || null, soundEnabled, videoSpeed };
       return initial ? put<Overview>(orgUrl(orgSlug, `displays/${initial.id}`), body) : post<Overview>(orgUrl(orgSlug, "displays"), body);
     },
     onSuccess: (next) => {
@@ -140,6 +142,16 @@ function DisplayForm({ orgSlug, fr, data, initial, onClose }: { orgSlug: string;
                 <p className="px-2 py-3 text-xs text-ink-muted">{tr(fr, "Aucune vidéo pour l’instant : importez-en dans « Vidéos des écrans ».", "No video yet: upload one in “Screen videos”.")}</p>
               )}
             </div>
+            <label className={`mt-3 block text-xs font-semibold text-ink-secondary ${videos.length ? "" : "opacity-50"}`}>
+              {tr(fr, "Vitesse des vidéos", "Video speed")}
+              <select value={videoSpeed} disabled={!videos.length} onChange={(event) => setVideoSpeed(Number(event.target.value))} className="mt-1 h-10 w-full rounded-lg border border-border-strong bg-surface-1 px-3 text-sm text-ink">
+                {[0.5, 0.75, 1, 1.25, 1.5].map((speed) => (
+                  <option key={speed} value={speed}>
+                    {speed === 1 ? tr(fr, "Normale (1×)", "Normal (1×)") : `${String(speed).replace(".", fr ? "," : ".")}× ${speed < 1 ? tr(fr, "— plus lent", "— slower") : tr(fr, "— plus rapide", "— faster")}`}
+                  </option>
+                ))}
+              </select>
+            </label>
             <label className={`mt-2 flex items-center gap-2 text-sm text-ink ${videos.length ? "" : "opacity-50"}`}>
               <input type="checkbox" className="size-4 accent-brand" disabled={!videos.length} checked={videosBetween} onChange={(event) => setVideosBetween(event.target.checked)} />
               {tr(fr, "Passer aussi une vidéo après chaque tour des tableaux", "Also play a video after each round of boards")}

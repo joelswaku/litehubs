@@ -35,6 +35,7 @@ export type DisplayInput = {
   message?: string | null;
   isActive?: boolean;
   soundEnabled?: boolean;
+  videoSpeed?: number;
 };
 
 const VIDEO_TYPES = ["video/mp4", "video/webm"];
@@ -59,6 +60,7 @@ function mapDisplay(row: Row) {
     message: (row.message as string | null) ?? null,
     isActive: Boolean(row.is_active),
     soundEnabled: row.sound_enabled !== false,
+    videoSpeed: Number(row.video_speed ?? 1),
     lastSeenAt: (row.last_seen_at as string | null) ?? null,
     createdAt: row.created_at as string,
   };
@@ -109,8 +111,8 @@ export async function createDisplay(context: DisplayContext, input: DisplayInput
   await withTenantContext(context, async (client) => {
     await validateInput(client, context.organizationId, input);
     await client.query(
-      `INSERT INTO farm_displays (organization_id,name,site_id,token,sections,rotate_seconds,video_document_ids,videos_between,message,created_by_member_id,sound_enabled)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,COALESCE($11,true))`,
+      `INSERT INTO farm_displays (organization_id,name,site_id,token,sections,rotate_seconds,video_document_ids,videos_between,message,created_by_member_id,sound_enabled,video_speed)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,COALESCE($11,true),COALESCE($12::numeric,1))`,
       [
         context.organizationId,
         input.name.trim(),
@@ -123,6 +125,7 @@ export async function createDisplay(context: DisplayContext, input: DisplayInput
         input.message?.trim() || null,
         context.memberId,
         input.soundEnabled ?? null,
+        input.videoSpeed ?? null,
       ],
     );
   });
@@ -135,7 +138,7 @@ export async function updateDisplay(context: DisplayContext, displayId: string, 
     await validateInput(client, context.organizationId, input);
     const updated = await client.query(
       `UPDATE farm_displays SET name=$3,site_id=$4,sections=$5,rotate_seconds=$6,video_document_ids=$7,videos_between=$8,message=$9,
-              is_active=COALESCE($10,is_active),sound_enabled=COALESCE($11,sound_enabled),updated_at=now()
+              is_active=COALESCE($10,is_active),sound_enabled=COALESCE($11,sound_enabled),video_speed=COALESCE($12::numeric,video_speed),updated_at=now()
         WHERE organization_id=$1 AND id=$2`,
       [
         context.organizationId,
@@ -149,6 +152,7 @@ export async function updateDisplay(context: DisplayContext, displayId: string, 
         input.message?.trim() || null,
         input.isActive ?? null,
         input.soundEnabled ?? null,
+        input.videoSpeed ?? null,
       ],
     );
     if (!updated.rowCount) throw new NotFoundError("Écran introuvable");
@@ -390,6 +394,7 @@ export async function publicDisplay(token: string) {
         videosBetween: Boolean(display.videos_between),
         message: (display.message as string | null) ?? null,
         soundEnabled: display.sound_enabled !== false,
+        videoSpeed: Number(display.video_speed ?? 1),
         videos,
       },
       generatedAt: new Date().toISOString(),

@@ -26,7 +26,7 @@ type Crops = {
   rows: { code: string; name: string; crop: string; field: string; site: string; areaHa: number; plantedOn: string | null; expectedHarvest: string | null; daysToHarvest: number | null; harvested: number; unit: string; status: string; late: boolean }[];
 };
 type Payload = {
-  display: { name: string; company: string; logoUrl: string | null; site: string | null; sections: string[]; rotateSeconds: number; videosBetween: boolean; message: string | null; soundEnabled?: boolean; videos: { id: string; title: string }[] };
+  display: { name: string; company: string; logoUrl: string | null; site: string | null; sections: string[]; rotateSeconds: number; videosBetween: boolean; message: string | null; soundEnabled?: boolean; videoSpeed?: number; videos: { id: string; title: string }[] };
   generatedAt: string;
   version?: string;
   poultry: Poultry | null;
@@ -255,6 +255,11 @@ export function FarmDisplayBoard({ token, idleOnly = false }: { token: string; i
     return () => window.clearTimeout(timer);
   }, []);
   const videoRef = useRef<HTMLVideoElement>(null);
+  // Speed changed in LiteHubs while a video plays: apply it right away.
+  const videoSpeed = data?.display.videoSpeed ?? 1;
+  useEffect(() => {
+    if (videoRef.current) videoRef.current.playbackRate = videoSpeed;
+  }, [videoSpeed]);
 
   if (query.isLoading)
     return (
@@ -478,6 +483,7 @@ export function FarmDisplayBoard({ token, idleOnly = false }: { token: string; i
             <video
               key={`bg-${videoUrl}-${position}`}
               src={videoUrl}
+              onLoadedMetadata={(event) => (event.currentTarget.playbackRate = display.videoSpeed ?? 1)}
               autoPlay
               muted
               loop
@@ -491,6 +497,7 @@ export function FarmDisplayBoard({ token, idleOnly = false }: { token: string; i
               key={`${videoUrl}-${position}`}
               ref={videoRef}
               src={videoUrl}
+              onLoadedMetadata={(event) => (event.currentTarget.playbackRate = display.videoSpeed ?? 1)}
               autoPlay
               muted
               playsInline
