@@ -12,20 +12,34 @@
       <path d="M720 250 C 760 250, 790 270, 790 300 C 780 330, 750 340, 730 320 C 715 300, 710 270, 720 250 Z"/>
       <path d="M960 470 C 1010 450, 1080 460, 1100 500 C 1110 540, 1060 570, 1010 565 C 970 560, 945 520, 960 470 Z"/>
     </clipPath>
+    <style>
+      .flow{stroke-dasharray:10 14;animation:flow 2.2s linear infinite}
+      @keyframes flow{to{stroke-dashoffset:-96}}
+      .ring{transform-box:fill-box;transform-origin:center;animation:ring 2.6s ease-out infinite}
+      @keyframes ring{0%{transform:scale(.5);opacity:.9}100%{transform:scale(3);opacity:0}}
+      .d2{animation-delay:-.7s}.d3{animation-delay:-1.4s}.d4{animation-delay:-2s}
+      .twinkle{animation:tw 4s ease-in-out infinite alternate}
+      @keyframes tw{from{opacity:.4}to{opacity:1}}
+    </style>
   </defs>
   <rect width="1200" height="760" fill="url(#bg)"/>
-  <rect width="1200" height="760" fill="url(#dots)" clip-path="url(#land)"/>
-  <g fill="none" stroke="url(#arc)" stroke-width="3" stroke-linecap="round">
+  <rect class="twinkle" width="1200" height="760" fill="url(#dots)" clip-path="url(#land)"/>
+  <g class="flow" fill="none" stroke="url(#arc)" stroke-width="3" stroke-linecap="round">
     <path d="M250 230 Q 590 20 960 240"/>
     <path d="M250 230 Q 470 180 760 290"/>
     <path d="M250 230 Q 420 420 640 420"/>
-    <path d="M760 290 Q 860 220 960 240" stroke-dasharray="6 8"/>
-    <path d="M640 420 Q 700 340 760 290" stroke-dasharray="6 8"/>
+    <path d="M760 290 Q 860 220 960 240"/>
+    <path d="M640 420 Q 700 340 760 290"/>
+  </g>
+  <g fill="#fff">
+    <circle r="4"><animateMotion dur="3.4s" repeatCount="indefinite" path="M250 230 Q 590 20 960 240"/></circle>
+    <circle r="4"><animateMotion dur="2.8s" begin="-1s" repeatCount="indefinite" path="M250 230 Q 470 180 760 290"/></circle>
+    <circle r="4"><animateMotion dur="3s" begin="-2s" repeatCount="indefinite" path="M250 230 Q 420 420 640 420"/></circle>
   </g>
   <g font-family="Poppins,Inter,Arial,sans-serif" font-weight="700">
-    <g transform="translate(250 230)"><circle r="26" fill="#4f46e5" fill-opacity=".3"/><circle r="11" fill="#22d3ee"/><text x="-10" y="-40" fill="#fff" font-size="26" text-anchor="middle">USA · HQ</text><text x="-10" y="58" fill="#a5b4fc" font-size="18" font-weight="500" text-anchor="middle">Aurora, Colorado</text></g>
-    <g transform="translate(960 240)"><circle r="22" fill="#4f46e5" fill-opacity=".3"/><circle r="10" fill="#22d3ee"/><text y="-36" fill="#fff" font-size="24" text-anchor="middle">China</text></g>
-    <g transform="translate(760 290)"><circle r="22" fill="#4f46e5" fill-opacity=".3"/><circle r="10" fill="#22d3ee"/><text y="52" fill="#fff" font-size="24" text-anchor="middle">Dubai · UAE</text></g>
-    <g transform="translate(640 420)"><circle r="22" fill="#4f46e5" fill-opacity=".3"/><circle r="10" fill="#22d3ee"/><text y="52" fill="#fff" font-size="24" text-anchor="middle">DR Congo</text></g>
+    <g transform="translate(250 230)"><circle r="26" fill="#4f46e5" fill-opacity=".3"/><circle class="ring" r="14" fill="none" stroke="#22d3ee" stroke-width="2"/><circle r="11" fill="#22d3ee"/><text x="-10" y="-40" fill="#fff" font-size="26" text-anchor="middle">USA · HQ</text><text x="-10" y="58" fill="#a5b4fc" font-size="18" font-weight="500" text-anchor="middle">Aurora, Colorado</text></g>
+    <g transform="translate(960 240)"><circle r="22" fill="#4f46e5" fill-opacity=".3"/><circle class="ring d2" r="12" fill="none" stroke="#22d3ee" stroke-width="2"/><circle r="10" fill="#22d3ee"/><text y="-36" fill="#fff" font-size="24" text-anchor="middle">China</text></g>
+    <g transform="translate(760 290)"><circle r="22" fill="#4f46e5" fill-opacity=".3"/><circle class="ring d3" r="12" fill="none" stroke="#22d3ee" stroke-width="2"/><circle r="10" fill="#22d3ee"/><text y="52" fill="#fff" font-size="24" text-anchor="middle">Dubai · UAE</text></g>
+    <g transform="translate(640 420)"><circle r="22" fill="#4f46e5" fill-opacity=".3"/><circle class="ring d4" r="12" fill="none" stroke="#22d3ee" stroke-width="2"/><circle r="10" fill="#22d3ee"/><text y="52" fill="#fff" font-size="24" text-anchor="middle">DR Congo</text></g>
   </g>
 </svg>

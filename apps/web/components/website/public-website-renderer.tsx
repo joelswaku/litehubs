@@ -569,7 +569,7 @@ function resolveWebsiteHref(
   pageLink: (slug: string) => string,
 ) {
   if (value === "/rendezvous" || value === "/rendez-vous") return appointmentHref(website);
-  const match = value.match(/^\/(notre-entreprise|activites|projets|impact|carrieres|contact)$/);
+  const match = value.match(/^\/(notre-entreprise|activites|projets|impact|carrieres|contact|services|presence)$/);
   return match ? pageLink(match[1]!) : value;
 }
 
@@ -1275,7 +1275,7 @@ function PublicSection({
       return appointmentHref(website);
     }
     const match = value.match(
-      /^\/(notre-entreprise|activites|projets|impact|carrieres|contact)$/,
+      /^\/(notre-entreprise|activites|projets|impact|carrieres|contact|services|presence)$/,
     );
     return match ? pageLink(match[1]!) : value;
   };

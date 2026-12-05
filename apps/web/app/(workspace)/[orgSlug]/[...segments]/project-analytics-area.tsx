@@ -33,6 +33,8 @@ import { EmptyState, ErrorState, Skeleton } from "@/components/ui/states";
 import { orgUrl } from "@/lib/api";
 import { ownerManagementApi } from "@/lib/owner-management-api";
 import { useLanguage } from "@/providers/language-provider";
+import { canSeeModule } from "@/lib/permissions";
+import { useSessionUser } from "@/stores/session-store";
 
 type ProjectMetric = {
   id: string;
@@ -334,6 +336,10 @@ export function ProjectAnalyticsArea({
   const { locale } = useLanguage();
   const fr = locale.startsWith("fr");
   const reduceMotion = useReducedMotion();
+  const user = useSessionUser();
+  // The stock → feed mill → livestock chain only means something to a company
+  // that runs those modules; others get a plain project overview.
+  const physicalFlow = ["agriculture", "poultry", "pigs", "inventory"].some((code) => canSeeModule(user, code));
   const [currencyChoice, setCurrencyChoice] = useState("");
   const [view, setView] = useState<PortfolioView>("all");
   const [provinceId, setProvinceId] = useState("");
@@ -561,15 +567,19 @@ export function ProjectAnalyticsArea({
             <h1 className="mt-4 text-3xl font-semibold tracking-[-.04em] sm:text-4xl">
               {copy(
                 fr,
-                "One view of costs, production and results",
-                "Une vue des coûts, de la production et des résultats",
+                physicalFlow ? "One view of costs, production and results" : "One view of every project’s budget and results",
+                physicalFlow ? "Une vue des coûts, de la production et des résultats" : "Une vue du budget et des résultats de chaque projet",
               )}
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-blue-50/90">
               {copy(
                 fr,
-                "Each physical item exists once in company stock. This portfolio follows the cost through projects, from purchase or harvest to production and external sales, without counting it twice.",
-                "Chaque article physique existe une seule fois dans le stock de l’entreprise. Ce portefeuille suit son coût entre projets, de l’achat ou la récolte jusqu’à la production et aux ventes externes, sans double comptage.",
+                physicalFlow
+                  ? "Each physical item exists once in company stock. This portfolio follows the cost through projects, from purchase or harvest to production and external sales, without counting it twice."
+                  : "Budget, commitments, spending and what remains, for every project, with the cash forecast.",
+                physicalFlow
+                  ? "Chaque article physique existe une seule fois dans le stock de l’entreprise. Ce portefeuille suit son coût entre projets, de l’achat ou la récolte jusqu’à la production et aux ventes externes, sans double comptage."
+                  : "Budget, engagements, dépenses et reste disponible de chaque projet, avec la prévision de trésorerie.",
               )}
             </p>
           </div>
@@ -605,6 +615,7 @@ export function ProjectAnalyticsArea({
             ) : null}
           </div>
         </div>
+        {physicalFlow ? (
         <div className="relative mt-7 flex gap-3 overflow-x-auto pb-1">
           <FlowStep
             icon={Leaf}
@@ -654,6 +665,7 @@ export function ProjectAnalyticsArea({
             last
           />
         </div>
+        ) : null}
       </motion.section>
 
       {currencies.length > 1 ? (

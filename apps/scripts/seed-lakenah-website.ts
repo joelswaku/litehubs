@@ -79,10 +79,47 @@ const LOGOS = {
   congoomega:
     "https://res.cloudinary.com/aplodelx/image/upload/v1791002767/litehubs/887028f9-6367-4fa6-9e1b-5d8b10fdd9f8/public-website/media-library/purple-yellow-retro-y2k-fashion-store-logo-c913cd83-ae36-4c4d-9877-555491926a43.png",
 };
+// Animated illustrations (SVG animations run inside <img>).
 const IMAGES = {
   hero: "/website/lakenah/hero.svg",
   global: "/website/lakenah/global.svg",
+  services: "/website/lakenah/services.svg",
 };
+
+/** Scroll-reveal animations of a block (builder "Animation" settings). */
+function reveal(items = 0, extra: Record<string, unknown> = {}): Record<string, unknown> {
+  const styles: Record<string, unknown> = {
+    eyebrow: { animType: "fade", animDuration: 600 },
+    title: { animType: "slide-up", animDuration: 800 },
+    body: { animType: "fade", animDuration: 900, animDelay: 150 },
+    buttons: { animType: "slide-up", animDuration: 700, animDelay: 250 },
+    media: { animType: "zoom", animDuration: 900 },
+  };
+  for (let i = 0; i < items; i++) styles[`item:${i}`] = { animType: "slide-up", animDuration: 700, animDelay: 110 * i };
+  return { ...styles, ...extra };
+}
+/** Hero: title word by word, then text, buttons and badges. */
+const heroReveal = {
+  title: { animType: "words", animDuration: 900 },
+  body: { animType: "slide-up", animDuration: 800, animDelay: 300 },
+  buttons: { animType: "slide-up", animDuration: 700, animDelay: 500 },
+  badges: { animType: "fade", animDuration: 900, animDelay: 700 },
+};
+/** Digital badges under every hero (replaces the builder's default ones). */
+const heroBadges = {
+  badge1En: "", badge1Fr: "",
+  badge2En: "Cloud · AI · Mobile", badge2Fr: "Cloud · IA · Mobile",
+  badge3En: "USA · China · Dubai · DR Congo", badge3Fr: "USA · Chine · Dubaï · RD Congo",
+};
+
+const serviceCards = [
+  { titleEn: "Digital transformation", titleFr: "Transformation numérique", tagEn: "STRATEGY", tagFr: "STRATÉGIE", bodyEn: "We audit how your business runs today and move it to the cloud: processes, data, teams and tools.", bodyFr: "Nous analysons votre fonctionnement et passons votre entreprise au cloud : processus, données, équipes et outils." },
+  { titleEn: "Websites & apps", titleFr: "Sites et applications", tagEn: "BUILD", tagFr: "CRÉATION", bodyEn: "Fast, bilingual websites, online booking and custom web or mobile apps that convert visitors into customers.", bodyFr: "Sites rapides et bilingues, réservation en ligne, applications web et mobiles sur mesure qui convertissent." },
+  { titleEn: "Digital marketing & AI ads", titleFr: "Marketing digital et pubs IA", tagEn: "GROWTH", tagFr: "CROISSANCE", bodyEn: "Social media, SEO and AI-generated video ads with GoBrendy — campaigns that bring measurable leads.", bodyFr: "Réseaux sociaux, SEO et pubs vidéo IA avec GoBrendy : des campagnes qui rapportent des clients mesurables." },
+  { titleEn: "Business software rollout", titleFr: "Déploiement de logiciels", tagEn: "OPERATIONS", tagFr: "OPÉRATIONS", bodyEn: "We set up LiteHubs for your team — HR, attendance, payroll, projects — and train your staff.", bodyFr: "Nous installons LiteHubs pour votre équipe — RH, présences, paie, projets — et formons votre personnel." },
+  { titleEn: "Event digitalization", titleFr: "Événements numériques", tagEn: "EVENTS", tagFr: "ÉVÉNEMENTS", bodyEn: "Digital invitations, ticketing and QR check-in with LiteEvent for conferences, galas and weddings.", bodyFr: "Invitations numériques, billetterie et entrée QR avec LiteEvent pour conférences, galas et mariages." },
+  { titleEn: "Cloud, data & security", titleFr: "Cloud, données et sécurité", tagEn: "INFRASTRUCTURE", tagFr: "INFRASTRUCTURE", bodyEn: "Domains, business e-mail, hosting, backups and access control, managed for you.", bodyFr: "Domaines, e-mails professionnels, hébergement, sauvegardes et contrôle des accès, gérés pour vous." },
+];
 
 const brandCards = [
   {
@@ -109,8 +146,8 @@ const brandCards = [
   {
     titleEn: "Congo Omega", titleFr: "Congo Omega", imageUrl: LOGOS.congoomega,
     tagEn: "AGRITECH · DR CONGO", tagFr: "AGRITECH · RD CONGO",
-    bodyEn: "Our field venture in the DR Congo: data-driven agriculture, poultry and livestock, run end-to-end on LiteHubs.",
-    bodyFr: "Notre activité de terrain en RD Congo : agriculture, aviculture et élevage pilotés par les données, gérés de bout en bout sur LiteHubs.",
+    bodyEn: "Our venture in the DR Congo, run end-to-end on LiteHubs — real operations powered by Lakenah software.",
+    bodyFr: "Notre activité en RD Congo, gérée de bout en bout sur LiteHubs — de vraies opérations propulsées par nos logiciels.",
     href: BRANDS.congoomega, linkEn: "Visit congoomega.com", linkFr: "Voir congoomega.com",
   },
 ];
@@ -131,6 +168,7 @@ const ctaBlock = (en: string, fr: string): Section => ({
     bodyFr: "Clients, partenaires, investisseurs ou futurs collègues : parlons-en.",
     buttonLabelEn: "Contact Lakenah", buttonLabelFr: "Contacter Lakenah",
     buttonHref: "/contact",
+    elementStyles: reveal(),
   },
 });
 
@@ -139,22 +177,51 @@ function pages(): PageDef[] {
     {
       slug: "accueil", isHome: true, template: "company",
       navEn: "Home", navFr: "Accueil",
-      titleEn: "Lakenah — A US digital company building software for the world",
-      titleFr: "Lakenah — Une entreprise numérique américaine",
-      descEn: "Lakenah LLC is a US-based digital company behind LiteHubs, LiteEvent, GoBrendy and Congo Omega, with presence in China, Dubai and the DR Congo.",
-      descFr: "Lakenah LLC, entreprise numérique basée aux États-Unis, crée LiteHubs, LiteEvent, GoBrendy et Congo Omega, avec une présence en Chine, à Dubaï et en RD Congo.",
+      titleEn: "Lakenah — US digital company: software, AI and digital transformation",
+      titleFr: "Lakenah — Entreprise numérique américaine : logiciels, IA et transformation digitale",
+      descEn: "Lakenah LLC is a US digital company. We build LiteHubs, LiteEvent, GoBrendy and Congo Omega, and help businesses go digital — USA, China, Dubai and DR Congo.",
+      descFr: "Lakenah LLC est une entreprise numérique américaine. Nous créons LiteHubs, LiteEvent, GoBrendy et Congo Omega, et accompagnons les entreprises dans leur transformation digitale.",
       sections: [
         {
           type: "hero",
           content: {
             kickerEn: "LAKENAH · DIGITAL COMPANY · USA", kickerFr: "LAKENAH · ENTREPRISE NUMÉRIQUE · USA",
-            titleEn: "Digital platforms that power businesses worldwide.",
-            titleFr: "Des plateformes numériques au service des entreprises du monde entier.",
-            bodyEn: "Lakenah is a US technology company. We build cloud software, AI and mobile products — from Colorado to China, Dubai and Africa.",
-            bodyFr: "Lakenah est une entreprise technologique américaine. Nous créons des logiciels cloud, de l’IA et des applications mobiles — du Colorado à la Chine, Dubaï et l’Afrique.",
+            titleEn: "We build the digital future of business.",
+            titleFr: "Nous construisons l’avenir numérique des entreprises.",
+            bodyEn: "Lakenah is a US technology company. We create cloud platforms, AI products and mobile apps — and we help companies across the United States go digital.",
+            bodyFr: "Lakenah est une entreprise technologique américaine. Nous créons des plateformes cloud, des produits IA et des applications mobiles — et nous aidons les entreprises à passer au numérique.",
             imageUrl: IMAGES.hero,
-            primaryLabelEn: "Explore our platforms", primaryLabelFr: "Nos plateformes", primaryHref: "/activites",
-            secondaryLabelEn: "Talk to us", secondaryLabelFr: "Nous contacter", secondaryHref: "/contact",
+            primaryLabelEn: "Start your digital project", primaryLabelFr: "Lancer votre projet digital", primaryHref: "/services",
+            secondaryLabelEn: "Our platforms", secondaryLabelFr: "Nos plateformes", secondaryHref: "/activites",
+            ...heroBadges,
+            elementStyles: heroReveal,
+          },
+        },
+        {
+          type: "metrics",
+          content: {
+            kickerEn: "LAKENAH AT A GLANCE", kickerFr: "LAKENAH EN BREF",
+            titleEn: "Built in the USA. Working worldwide.",
+            titleFr: "Conçu aux États-Unis. Actif dans le monde.",
+            items: [
+              { value: "4", labelEn: "Digital platforms", labelFr: "Plateformes numériques" },
+              { value: "4", labelEn: "Regions · USA · China · UAE · DR Congo", labelFr: "Régions · USA · Chine · EAU · RD Congo" },
+              { value: "24/7", labelEn: "Cloud availability", labelFr: "Disponibilité cloud" },
+              { value: "EN · FR", labelEn: "Multilingual by design", labelFr: "Multilingue par conception" },
+            ],
+            elementStyles: reveal(4),
+          },
+        },
+        {
+          type: "feature_grid",
+          content: {
+            kickerEn: "DIGITAL SERVICES", kickerFr: "SERVICES NUMÉRIQUES", anchor: "services",
+            titleEn: "Your digital transformation partner in the US.",
+            titleFr: "Votre partenaire de transformation numérique aux États-Unis.",
+            bodyEn: "From the first website to a fully digital company: strategy, software, marketing and support from one team.",
+            bodyFr: "Du premier site web à l’entreprise 100 % numérique : stratégie, logiciels, marketing et accompagnement par une seule équipe.",
+            items: serviceCards.slice(0, 3).map((card) => ({ ...card, href: "/services", linkEn: "Learn more", linkFr: "En savoir plus" })),
+            elementStyles: reveal(3),
           },
         },
         {
@@ -163,23 +230,23 @@ function pages(): PageDef[] {
             kickerEn: "OUR PLATFORMS", kickerFr: "NOS PLATEFORMES", anchor: "platforms",
             titleEn: "One company. Four digital brands.",
             titleFr: "Une entreprise. Quatre marques numériques.",
-            bodyEn: "Each brand solves a real problem with the same standard: simple to use, secure, and built to scale.",
-            bodyFr: "Chaque marque résout un vrai problème avec la même exigence : simple, sécurisée et prête à grandir.",
+            bodyEn: "Products we design, build and run ourselves — trusted by businesses and event organizers.",
+            bodyFr: "Des produits que nous concevons, développons et exploitons nous-mêmes.",
             items: brandCards,
+            elementStyles: reveal(4),
           },
         },
         {
-          type: "metrics",
+          type: "image_callout",
           content: {
-            kickerEn: "LAKENAH AT A GLANCE", kickerFr: "LAKENAH EN BREF",
-            titleEn: "Built in the USA. Used around the world.",
-            titleFr: "Conçu aux États-Unis. Utilisé dans le monde.",
-            items: [
-              { value: "4", labelEn: "Digital brands", labelFr: "Marques numériques" },
-              { value: "4", labelEn: "Regions: USA · China · UAE · DR Congo", labelFr: "Régions : USA · Chine · EAU · RD Congo" },
-              { value: "EN · FR", labelEn: "Multilingual products", labelFr: "Produits multilingues" },
-              { value: "Cloud + AI", labelEn: "Web, mobile and AI", labelFr: "Web, mobile et IA" },
-            ],
+            kickerEn: "HOW WE WORK", kickerFr: "NOTRE MÉTHODE",
+            titleEn: "Strategy, build, launch, grow.",
+            titleFr: "Stratégie, création, lancement, croissance.",
+            bodyEn: "A clear four-step method: we understand your goals, build the right tools, launch them with your team, then grow your results with data and marketing.",
+            bodyFr: "Une méthode claire en quatre étapes : comprendre vos objectifs, créer les bons outils, les lancer avec votre équipe, puis faire grandir vos résultats.",
+            imageUrl: IMAGES.services,
+            buttonLabelEn: "Book a free consultation", buttonLabelFr: "Consultation gratuite", buttonHref: "/contact",
+            elementStyles: reveal(),
           },
         },
         {
@@ -189,22 +256,11 @@ function pages(): PageDef[] {
             titleEn: "Headquartered in the USA, active on three continents.",
             titleFr: "Siège aux États-Unis, actifs sur trois continents.",
             bodyEn: "Our headquarters are in Aurora, Colorado. Partners in China, a hub in Dubai and operations in the DR Congo keep us close to the businesses we serve.",
-            bodyFr: "Notre siège est à Aurora (Colorado). Des partenaires en Chine, un hub à Dubaï et des opérations en RD Congo nous rapprochent des entreprises que nous servons.",
+            bodyFr: "Notre siège est à Aurora (Colorado). Des partenaires en Chine, un hub à Dubaï et des opérations en RD Congo nous rapprochent de nos clients.",
             imageUrl: IMAGES.global,
             buttonLabelEn: "See where we work", buttonLabelFr: "Où nous travaillons", buttonHref: "/presence",
-          },
-        },
-        {
-          type: "feature_grid",
-          content: {
-            kickerEn: "WHAT WE DO", kickerFr: "CE QUE NOUS FAISONS",
-            titleEn: "Software, AI and cloud — end to end.",
-            titleFr: "Logiciel, IA et cloud — de bout en bout.",
-            items: [
-              { titleEn: "Cloud SaaS", titleFr: "SaaS cloud", tagEn: "SAAS", tagFr: "SAAS", bodyEn: "Multi-tenant platforms with role-based access, audit trails and data isolated per company.", bodyFr: "Plateformes multi-entreprises avec accès par rôle, historique et données isolées par société." },
-              { titleEn: "Artificial intelligence", titleFr: "Intelligence artificielle", tagEn: "AI", tagFr: "IA", bodyEn: "AI video, voice and analysis that help small businesses market like big brands.", bodyFr: "Vidéo, voix et analyse par IA pour que les PME communiquent comme les grandes marques." },
-              { titleEn: "Web & mobile apps", titleFr: "Web et mobile", tagEn: "APPS", tagFr: "APPS", bodyEn: "Fast, bilingual web and mobile experiences designed for real-world use.", bodyFr: "Des expériences web et mobiles rapides, bilingues et pensées pour le terrain." },
-            ],
+            blockVariant: "callout-left",
+            elementStyles: reveal(),
           },
         },
         {
@@ -213,60 +269,81 @@ function pages(): PageDef[] {
             kickerEn: "FAQ", kickerFr: "QUESTIONS FRÉQUENTES",
             titleEn: "Frequently asked questions", titleFr: "Questions fréquentes",
             items: [
-              { questionEn: "What is Lakenah?", questionFr: "Qu’est-ce que Lakenah ?", answerEn: "Lakenah LLC is a US digital company that builds and operates LiteHubs, LiteEvent, GoBrendy and Congo Omega.", answerFr: "Lakenah LLC est une entreprise numérique américaine qui crée et exploite LiteHubs, LiteEvent, GoBrendy et Congo Omega." },
-              { questionEn: "Where is Lakenah based?", questionFr: "Où est basée Lakenah ?", answerEn: "Our headquarters are in Aurora, Colorado, USA. We also work with partners in China, from a hub in Dubai (UAE) and on the ground in the DR Congo.", answerFr: "Notre siège est à Aurora (Colorado, États-Unis). Nous travaillons aussi avec des partenaires en Chine, depuis Dubaï (EAU) et sur le terrain en RD Congo." },
-              { questionEn: "How do I start with one of your products?", questionFr: "Comment utiliser l’un de vos produits ?", answerEn: "Each brand has its own website and plans. Visit it directly, or write to us from the Contact page.", answerFr: "Chaque marque a son site et ses offres. Rendez-vous sur son site ou écrivez-nous depuis la page Contact." },
+              { questionEn: "What is Lakenah?", questionFr: "Qu’est-ce que Lakenah ?", answerEn: "Lakenah LLC is a US digital company. We build and operate LiteHubs, LiteEvent, GoBrendy and Congo Omega, and we deliver digital transformation and marketing projects for businesses.", answerFr: "Lakenah LLC est une entreprise numérique américaine. Nous créons et exploitons LiteHubs, LiteEvent, GoBrendy et Congo Omega, et réalisons des projets de transformation numérique et de marketing." },
+              { questionEn: "Can Lakenah digitalize my business?", questionFr: "Lakenah peut-elle digitaliser mon entreprise ?", answerEn: "Yes. We build websites and apps, set up business software, run digital marketing and AI video campaigns, and train your team. Start with a free consultation.", answerFr: "Oui. Sites et applications, logiciels de gestion, marketing digital et campagnes vidéo IA, formation de vos équipes. Commencez par une consultation gratuite." },
+              { questionEn: "Where is Lakenah based?", questionFr: "Où est basée Lakenah ?", answerEn: "Our headquarters are in Aurora, Colorado, USA, with partners in China, a hub in Dubai (UAE) and operations in the DR Congo.", answerFr: "Notre siège est à Aurora (Colorado, États-Unis), avec des partenaires en Chine, un hub à Dubaï (EAU) et des opérations en RD Congo." },
               { questionEn: "Do you offer partnerships?", questionFr: "Proposez-vous des partenariats ?", answerEn: "Yes — distribution, integration, reseller or investment. Tell us about your project from the Contact page.", answerFr: "Oui : distribution, intégration, revente ou investissement. Présentez-nous votre projet depuis la page Contact." },
             ],
+            elementStyles: reveal(),
           },
         },
-        ctaBlock("Have a project or a partnership in mind?", "Un projet ou un partenariat en tête ?"),
+        ctaBlock("Ready to take your business digital?", "Prêt à passer votre entreprise au numérique ?"),
       ],
     },
     {
-      slug: "notre-entreprise", template: "company",
-      navEn: "Company", navFr: "Entreprise",
-      titleEn: "About Lakenah", titleFr: "À propos de Lakenah",
-      descEn: "Lakenah LLC: a US digital company, its mission, its values and its global footprint.",
-      descFr: "Lakenah LLC : entreprise numérique américaine, sa mission, ses valeurs et sa présence mondiale.",
+      slug: "services", template: "company",
+      navEn: "Services", navFr: "Services",
+      titleEn: "Digital transformation & marketing services — Lakenah", titleFr: "Services de transformation numérique et marketing — Lakenah",
+      descEn: "Websites, apps, business software, digital marketing and AI video ads for US businesses — by Lakenah LLC.",
+      descFr: "Sites, applications, logiciels de gestion, marketing digital et pubs vidéo IA pour les entreprises — par Lakenah LLC.",
       sections: [
         {
           type: "hero",
           content: {
-            kickerEn: "ABOUT LAKENAH", kickerFr: "À PROPOS",
-            titleEn: "A US technology company with a global mindset.",
-            titleFr: "Une entreprise technologique américaine, ouverte sur le monde.",
-            bodyEn: "Lakenah LLC designs, builds and operates digital products. We run our own businesses on our software — that is how we keep it simple, reliable and useful.",
-            bodyFr: "Lakenah LLC conçoit, développe et exploite des produits numériques. Nous faisons tourner nos propres activités sur nos logiciels : c’est ainsi qu’ils restent simples, fiables et utiles.",
-            imageUrl: IMAGES.hero,
-            primaryLabelEn: "Our platforms", primaryLabelFr: "Nos plateformes", primaryHref: "/activites",
-            secondaryLabelEn: "Global presence", secondaryLabelFr: "Présence mondiale", secondaryHref: "/presence",
-          },
-        },
-        {
-          type: "rich_text",
-          content: {
-            kickerEn: "OUR MISSION", kickerFr: "NOTRE MISSION",
-            titleEn: "Make world-class technology accessible to every business.",
-            titleFr: "Rendre la technologie de pointe accessible à toutes les entreprises.",
-            bodyEn: "Too many tools are complex, expensive or designed for a single market. Lakenah builds clear, multilingual and affordable platforms — for a startup in the United States, a trader in Dubai or a farm in the DR Congo.\n\nWe are an American company, registered and headquartered in Colorado, and we design every product to work across borders from day one.",
-            bodyFr: "Trop d’outils sont complexes, chers ou pensés pour un seul marché. Lakenah crée des plateformes claires, multilingues et abordables — pour une startup aux États-Unis, un commerçant à Dubaï ou une ferme en RD Congo.\n\nNous sommes une entreprise américaine, enregistrée et basée au Colorado, et chaque produit est pensé dès le départ pour fonctionner au-delà des frontières.",
+            kickerEn: "DIGITAL SERVICES · USA", kickerFr: "SERVICES NUMÉRIQUES · USA",
+            titleEn: "Take your business digital — with one partner.",
+            titleFr: "Passez votre entreprise au numérique — avec un seul partenaire.",
+            bodyEn: "Lakenah helps American small and mid-size businesses modernize: websites, apps, cloud software, digital marketing and AI-powered advertising.",
+            bodyFr: "Lakenah aide les PME à se moderniser : sites, applications, logiciels cloud, marketing digital et publicité propulsée par l’IA.",
+            imageUrl: IMAGES.services,
+            primaryLabelEn: "Book a free consultation", primaryLabelFr: "Consultation gratuite", primaryHref: "/contact",
+            secondaryLabelEn: "See our services", secondaryLabelFr: "Voir nos services", secondaryHref: "#offer",
+            ...heroBadges,
+            elementStyles: heroReveal,
           },
         },
         {
           type: "feature_grid",
           content: {
-            kickerEn: "OUR VALUES", kickerFr: "NOS VALEURS",
-            titleEn: "What drives us.", titleFr: "Ce qui nous guide.",
-            items: [
-              { titleEn: "Simplicity", titleFr: "Simplicité", bodyEn: "Fewer screens, fewer clicks, more results.", bodyFr: "Moins d’écrans, moins de clics, plus de résultats." },
-              { titleEn: "Security", titleFr: "Sécurité", bodyEn: "Data isolated per company, role-based access, encryption and audit trails.", bodyFr: "Données isolées, accès par rôle, chiffrement et historique." },
-              { titleEn: "Global by design", titleFr: "Global dès la conception", bodyEn: "Multilingual, multi-currency products built for many markets.", bodyFr: "Des produits multilingues et multidevises pour plusieurs marchés." },
-              { titleEn: "Real impact", titleFr: "Impact réel", bodyEn: "Technology that creates value and jobs where we operate.", bodyFr: "Une technologie qui crée de la valeur et des emplois là où nous sommes." },
-            ],
+            kickerEn: "WHAT WE DO", kickerFr: "CE QUE NOUS FAISONS", anchor: "offer",
+            titleEn: "Everything you need to go digital.",
+            titleFr: "Tout ce qu’il faut pour passer au numérique.",
+            items: serviceCards,
+            elementStyles: reveal(6),
           },
         },
-        ctaBlock("Want to know more about Lakenah?", "Envie d’en savoir plus sur Lakenah ?"),
+        {
+          type: "feature_grid",
+          content: {
+            kickerEn: "OUR PROCESS", kickerFr: "NOTRE MÉTHODE",
+            titleEn: "From idea to measurable results.",
+            titleFr: "De l’idée aux résultats mesurables.",
+            blockVariant: "cards-numbered",
+            items: [
+              { titleEn: "Discover", titleFr: "Comprendre", bodyEn: "A free call to understand your business, goals and budget.", bodyFr: "Un appel gratuit pour comprendre votre activité, vos objectifs et votre budget." },
+              { titleEn: "Design & build", titleFr: "Concevoir et créer", bodyEn: "We design and build your website, app or software setup.", bodyFr: "Nous concevons et créons votre site, application ou logiciel." },
+              { titleEn: "Launch & train", titleFr: "Lancer et former", bodyEn: "We go live with you and train your team.", bodyFr: "Nous lançons avec vous et formons votre équipe." },
+              { titleEn: "Grow", titleFr: "Faire grandir", bodyEn: "Marketing, AI ads and monthly reports to keep growing.", bodyFr: "Marketing, pubs IA et rapports mensuels pour continuer à grandir." },
+            ],
+            elementStyles: reveal(4),
+          },
+        },
+        {
+          type: "metrics",
+          content: {
+            kickerEn: "WHY LAKENAH", kickerFr: "POURQUOI LAKENAH",
+            titleEn: "We use the tools we sell.",
+            titleFr: "Nous utilisons les outils que nous vendons.",
+            items: [
+              { value: "1", labelEn: "Partner for strategy, tech and marketing", labelFr: "Partenaire pour stratégie, tech et marketing" },
+              { value: "4", labelEn: "In-house platforms", labelFr: "Plateformes maison" },
+              { value: "EN · FR", labelEn: "Bilingual team", labelFr: "Équipe bilingue" },
+              { value: "USA", labelEn: "US company, global reach", labelFr: "Société américaine, portée mondiale" },
+            ],
+            elementStyles: reveal(4),
+          },
+        },
+        ctaBlock("Let’s plan your digital project.", "Planifions votre projet numérique."),
       ],
     },
     {
@@ -287,6 +364,8 @@ function pages(): PageDef[] {
             imageUrl: IMAGES.hero,
             primaryLabelEn: "LiteHubs", primaryLabelFr: "LiteHubs", primaryHref: "#litehubs",
             secondaryLabelEn: "GoBrendy", secondaryLabelFr: "GoBrendy", secondaryHref: "#gobrendy",
+            ...heroBadges,
+            elementStyles: heroReveal,
           },
         },
         brandSection("litehubs", LOGOS.litehubs, "LITEHUBS · SAAS BUSINESS PLATFORM", "LITEHUBS · PLATEFORME SAAS",
@@ -295,13 +374,13 @@ function pages(): PageDef[] {
           "LiteHubs remplace les fichiers Excel et les outils éparpillés. Chaque entreprise a son espace sécurisé avec les modules dont elle a besoin.",
           [
             ["People & attendance", "Équipes et présences", "Employee records, clock-in, shifts, leave and payroll.", "Fiches employés, pointage, horaires, congés et paie."],
-            ["Inventory, sales & finance", "Stock, ventes et finances", "Products, sales, expenses, suppliers and reports.", "Produits, ventes, dépenses, fournisseurs et rapports."],
+            ["Projects & tasks", "Projets et tâches", "Plan projects, assign tasks and follow budgets.", "Planifiez les projets, assignez les tâches, suivez les budgets."],
             ["Hiring & website", "Recrutement et site web", "Job posts, applications and a built-in website builder.", "Offres, candidatures et créateur de site intégré."],
           ], BRANDS.litehubs, "Go to litehubs.com", "Aller sur litehubs.com"),
         brandSection("liteevent", LOGOS.liteevent, "LITEEVENT · EVENT TECH", "LITEEVENT · TECH ÉVÉNEMENTIELLE",
           "Flawless events, from the first invite to the last ticket.", "Des événements réussis, de la première invitation au dernier billet.",
-          "LiteEvent powers weddings, parties and business events on the web and in its mobile app.",
-          "LiteEvent accompagne mariages, fêtes et événements professionnels sur le web et sur mobile.",
+          "LiteEvent powers weddings, conferences and business events on the web and in its mobile app.",
+          "LiteEvent accompagne mariages, conférences et événements professionnels sur le web et sur mobile.",
           [
             ["Invitations & RSVPs", "Invitations et confirmations", "Send digital invitations and track who’s coming in real time.", "Invitations numériques et suivi des confirmations en temps réel."],
             ["Seating plans", "Plan de table", "Seat hundreds of guests in minutes.", "Placez des centaines d’invités en quelques minutes."],
@@ -309,28 +388,78 @@ function pages(): PageDef[] {
           ], BRANDS.liteevent, "Go to liteevent.com", "Aller sur liteevent.com"),
         brandSection("gobrendy", LOGOS.gobrendy, "GOBRENDY · AI MARKETING", "GOBRENDY · MARKETING IA",
           "Ads that stop the scroll, made in minutes with AI.", "Des pubs qui arrêtent le scroll, créées en minutes par l’IA.",
-          "GoBrendy is our AI marketing studio for small businesses that want professional video without an agency.",
-          "GoBrendy est notre studio marketing IA pour les PME qui veulent des vidéos professionnelles sans agence.",
+          "GoBrendy is our AI marketing studio for businesses that want professional video without an agency.",
+          "GoBrendy est notre studio marketing IA pour les entreprises qui veulent des vidéos professionnelles sans agence.",
           [
             ["AI video ads", "Pubs vidéo IA", "Realistic videos with voice-over for TikTok, Instagram and Facebook.", "Vidéos réalistes avec voix off pour TikTok, Instagram et Facebook."],
             ["Video Analyzer", "Analyse vidéo", "Understand why a video goes viral, second by second.", "Comprendre pourquoi une vidéo devient virale, seconde par seconde."],
             ["Hook Lab", "Hook Lab", "Hooks built to win the first 3 seconds.", "Des accroches pour gagner les 3 premières secondes."],
           ], BRANDS.gobrendy, "Go to gobrendy.com", "Aller sur gobrendy.com"),
         brandSection("congo-omega", LOGOS.congoomega, "CONGO OMEGA · AGRITECH · DR CONGO", "CONGO OMEGA · AGRITECH · RD CONGO",
-          "Data-driven agriculture in the heart of Africa.", "Une agriculture pilotée par les données, au cœur de l’Afrique.",
-          "Congo Omega is Lakenah’s field venture: crops, poultry, livestock and animal feed, managed end-to-end on LiteHubs.",
-          "Congo Omega est l’activité de terrain de Lakenah : cultures, aviculture, élevage et aliments, gérés de bout en bout sur LiteHubs.",
+          "Technology applied to the field in Africa.", "La technologie appliquée au terrain en Afrique.",
+          "Congo Omega is Lakenah’s venture in the DR Congo, run end-to-end on LiteHubs — proof that our software works in real operations.",
+          "Congo Omega est l’activité de Lakenah en RD Congo, gérée de bout en bout sur LiteHubs — la preuve que nos logiciels fonctionnent sur le terrain.",
           [
-            ["Crops", "Cultures", "Planned by season and real demand.", "Planifiées selon les saisons et la demande."],
-            ["Poultry & livestock", "Aviculture et élevage", "Daily tracking from animal health to sale.", "Suivi quotidien, de la santé animale à la vente."],
-            ["Traceable feed", "Aliments traçables", "Controlled inputs for traceable production.", "Des intrants maîtrisés pour une production traçable."],
+            ["Run on LiteHubs", "Géré sur LiteHubs", "Teams, projects and reporting in one workspace.", "Équipes, projets et rapports dans un seul espace."],
+            ["Data-driven", "Piloté par les données", "Daily figures and dashboards for every decision.", "Chiffres quotidiens et tableaux de bord pour décider."],
+            ["Local jobs", "Emplois locaux", "Creating value and jobs in Kinshasa.", "Créer de la valeur et des emplois à Kinshasa."],
           ], BRANDS.congoomega, "Go to congoomega.com", "Aller sur congoomega.com"),
         ctaBlock("Questions about one of our platforms?", "Une question sur l’une de nos plateformes ?"),
       ],
     },
     {
+      slug: "notre-entreprise", template: "company",
+      navEn: "Company", navFr: "Entreprise",
+      titleEn: "About Lakenah", titleFr: "À propos de Lakenah",
+      descEn: "Lakenah LLC: a US digital company, its mission, its values and its global footprint.",
+      descFr: "Lakenah LLC : entreprise numérique américaine, sa mission, ses valeurs et sa présence mondiale.",
+      sections: [
+        {
+          type: "hero",
+          content: {
+            kickerEn: "ABOUT LAKENAH", kickerFr: "À PROPOS",
+            titleEn: "A US technology company with a global mindset.",
+            titleFr: "Une entreprise technologique américaine, ouverte sur le monde.",
+            bodyEn: "Lakenah LLC designs, builds and operates digital products, and helps businesses go digital. We run our own companies on our software — that is how we keep it simple, reliable and useful.",
+            bodyFr: "Lakenah LLC conçoit, développe et exploite des produits numériques, et accompagne les entreprises vers le numérique. Nos propres activités tournent sur nos logiciels.",
+            imageUrl: IMAGES.hero,
+            primaryLabelEn: "Our services", primaryLabelFr: "Nos services", primaryHref: "/services",
+            secondaryLabelEn: "Global presence", secondaryLabelFr: "Présence mondiale", secondaryHref: "/presence",
+            ...heroBadges,
+            elementStyles: heroReveal,
+          },
+        },
+        {
+          type: "rich_text",
+          content: {
+            kickerEn: "OUR MISSION", kickerFr: "NOTRE MISSION",
+            titleEn: "Make world-class technology accessible to every business.",
+            titleFr: "Rendre la technologie de pointe accessible à toutes les entreprises.",
+            bodyEn: "Too many tools are complex, expensive or designed for a single market. Lakenah builds clear, multilingual and affordable platforms — for a startup in the United States, a trader in Dubai or a company in Africa.\n\nWe are an American company, registered and headquartered in Colorado, and we design every product to work across borders from day one.",
+            bodyFr: "Trop d’outils sont complexes, chers ou pensés pour un seul marché. Lakenah crée des plateformes claires, multilingues et abordables — pour une startup aux États-Unis, un commerçant à Dubaï ou une entreprise en Afrique.\n\nNous sommes une entreprise américaine, enregistrée et basée au Colorado, et chaque produit est pensé pour fonctionner au-delà des frontières.",
+            elementStyles: reveal(),
+          },
+        },
+        {
+          type: "feature_grid",
+          content: {
+            kickerEn: "OUR VALUES", kickerFr: "NOS VALEURS",
+            titleEn: "What drives us.", titleFr: "Ce qui nous guide.",
+            items: [
+              { titleEn: "Simplicity", titleFr: "Simplicité", bodyEn: "Fewer screens, fewer clicks, more results.", bodyFr: "Moins d’écrans, moins de clics, plus de résultats." },
+              { titleEn: "Security", titleFr: "Sécurité", bodyEn: "Data isolated per company, role-based access, encryption and audit trails.", bodyFr: "Données isolées, accès par rôle, chiffrement et historique." },
+              { titleEn: "Global by design", titleFr: "Global dès la conception", bodyEn: "Multilingual, multi-currency products built for many markets.", bodyFr: "Des produits multilingues et multidevises pour plusieurs marchés." },
+              { titleEn: "Real impact", titleFr: "Impact réel", bodyEn: "Technology that creates value and jobs where we operate.", bodyFr: "Une technologie qui crée de la valeur et des emplois là où nous sommes." },
+            ],
+            elementStyles: reveal(4),
+          },
+        },
+        ctaBlock("Want to know more about Lakenah?", "Envie d’en savoir plus sur Lakenah ?"),
+      ],
+    },
+    {
       slug: "presence", template: "company",
-      navEn: "Global presence", navFr: "Présence mondiale",
+      navEn: "Global", navFr: "International",
       titleEn: "Global presence — USA, China, Dubai, DR Congo", titleFr: "Présence mondiale — USA, Chine, Dubaï, RD Congo",
       descEn: "Lakenah is headquartered in the United States with presence in China, Dubai (UAE) and the DR Congo.",
       descFr: "Lakenah a son siège aux États-Unis et une présence en Chine, à Dubaï (EAU) et en RD Congo.",
@@ -344,7 +473,10 @@ function pages(): PageDef[] {
             bodyEn: "Lakenah LLC is headquartered in Aurora, Colorado, and works with partners and teams in China, Dubai and the DR Congo.",
             bodyFr: "Lakenah LLC a son siège à Aurora (Colorado) et travaille avec des partenaires et des équipes en Chine, à Dubaï et en RD Congo.",
             imageUrl: IMAGES.global,
-            primaryLabelEn: "Contact a region", primaryLabelFr: "Contacter une région", primaryHref: "/contact",
+            primaryLabelEn: "Contact our team", primaryLabelFr: "Contacter l’équipe", primaryHref: "/contact",
+            secondaryLabelEn: "Our services", secondaryLabelFr: "Nos services", secondaryHref: "/services",
+            ...heroBadges,
+            elementStyles: heroReveal,
           },
         },
         {
@@ -353,6 +485,7 @@ function pages(): PageDef[] {
             kickerEn: "WHERE WE WORK", kickerFr: "OÙ NOUS TRAVAILLONS",
             titleEn: "Four regions, one team.", titleFr: "Quatre régions, une équipe.",
             items: presenceCards,
+            elementStyles: reveal(4),
           },
         },
         ctaBlock("Want to work with us in your region?", "Travailler avec nous dans votre région ?"),
@@ -362,26 +495,63 @@ function pages(): PageDef[] {
       slug: "contact", template: "contact",
       navEn: "Contact", navFr: "Contact",
       titleEn: "Contact Lakenah", titleFr: "Contacter Lakenah",
-      descEn: "Write to Lakenah LLC about a product, a partnership or a project.",
-      descFr: "Écrivez à Lakenah LLC pour un produit, un partenariat ou un projet.",
+      descEn: "Talk to Lakenah LLC about a digital project, a platform, a partnership or press.",
+      descFr: "Parlez à Lakenah LLC d’un projet numérique, d’une plateforme, d’un partenariat ou de presse.",
       sections: [
         {
           type: "hero",
           content: {
-            kickerEn: "CONTACT", kickerFr: "CONTACT",
-            titleEn: "Let’s talk.", titleFr: "Parlons-en.",
-            bodyEn: "Customers, partners, press or candidates — send us a message and our team will get back to you quickly.",
-            bodyFr: "Clients, partenaires, presse ou candidats : envoyez-nous un message, notre équipe vous répond rapidement.",
+            kickerEn: "CONTACT LAKENAH", kickerFr: "CONTACTER LAKENAH",
+            titleEn: "Let’s build something great together.",
+            titleFr: "Construisons quelque chose de grand ensemble.",
+            bodyEn: "Tell us about your project. A Lakenah specialist replies within one business day.",
+            bodyFr: "Parlez-nous de votre projet. Un spécialiste Lakenah vous répond sous un jour ouvré.",
+            imageUrl: IMAGES.global,
+            primaryLabelEn: "Send a message", primaryLabelFr: "Envoyer un message", primaryHref: "#contact",
+            secondaryLabelEn: "Our services", secondaryLabelFr: "Nos services", secondaryHref: "/services",
+            badge1En: "", badge1Fr: "",
+            badge2En: "Reply within 1 business day", badge2Fr: "Réponse sous 1 jour ouvré",
+            badge3En: "Mon–Fri · 9am–6pm MT", badge3Fr: "Lun–Ven · 9h–18h (heure des Rocheuses)",
+            elementStyles: heroReveal,
+          },
+        },
+        {
+          type: "feature_grid",
+          content: {
+            kickerEn: "HOW CAN WE HELP?", kickerFr: "COMMENT POUVONS-NOUS AIDER ?",
+            titleEn: "Choose the right team.", titleFr: "Choisissez la bonne équipe.",
+            items: [
+              { titleEn: "New digital project", titleFr: "Nouveau projet numérique", tagEn: "SALES", tagFr: "VENTES", bodyEn: "Website, app, software rollout or marketing campaign — get a free consultation and a quote.", bodyFr: "Site, application, logiciel ou campagne marketing : consultation gratuite et devis.", href: "#contact", linkEn: "Write to us", linkFr: "Nous écrire" },
+              { titleEn: "Our platforms", titleFr: "Nos plateformes", tagEn: "SUPPORT", tagFr: "SUPPORT", bodyEn: "Questions about LiteHubs, LiteEvent or GoBrendy: plans, onboarding or help.", bodyFr: "Questions sur LiteHubs, LiteEvent ou GoBrendy : offres, démarrage ou aide.", href: "/activites", linkEn: "See platforms", linkFr: "Voir les plateformes" },
+              { titleEn: "Partners & investors", titleFr: "Partenaires et investisseurs", tagEn: "PARTNERSHIPS", tagFr: "PARTENARIATS", bodyEn: "Distribution, integration, reseller programs and investment in the US, China, Dubai and Africa.", bodyFr: "Distribution, intégration, revente et investissement aux États-Unis, en Chine, à Dubaï et en Afrique.", href: "#contact", linkEn: "Start a conversation", linkFr: "Démarrer l’échange" },
+            ],
+            elementStyles: reveal(3),
           },
         },
         {
           type: "contact",
           content: {
-            titleEn: "Send us a message", titleFr: "Envoyez-nous un message",
-            bodyEn: "Lakenah LLC · 17200 E Iliff Ave, Ste A12 PMB 1011, Aurora, CO 80013, USA. Presence in China, Dubai (UAE) and the DR Congo.",
-            bodyFr: "Lakenah LLC · 17200 E Iliff Ave, Ste A12 PMB 1011, Aurora, CO 80013, USA. Présence en Chine, à Dubaï (EAU) et en RD Congo.",
-            buttonLabelEn: "Write to Lakenah", buttonLabelFr: "Écrire à Lakenah",
-            buttonHref: "/contact",
+            kickerEn: "SEND US A MESSAGE", kickerFr: "ENVOYEZ-NOUS UN MESSAGE",
+            titleEn: "Tell us about your project", titleFr: "Parlez-nous de votre projet",
+            bodyEn: "Lakenah LLC — headquarters: 17200 E Iliff Ave, Ste A12 PMB 1011, Aurora, CO 80013, USA. Presence in China, Dubai (UAE) and the DR Congo.",
+            bodyFr: "Lakenah LLC — siège : 17200 E Iliff Ave, Ste A12 PMB 1011, Aurora, CO 80013, USA. Présence en Chine, à Dubaï (EAU) et en RD Congo.",
+            sideTextEn: "Business hours: Monday–Friday, 9am–6pm Mountain Time.",
+            sideTextFr: "Horaires : lundi–vendredi, 9h–18h (heure des Rocheuses).",
+            hiddenElements: ["primaryButton"],
+            elementStyles: reveal(),
+          },
+        },
+        {
+          type: "faq",
+          content: {
+            kickerEn: "BEFORE YOU WRITE", kickerFr: "AVANT D’ÉCRIRE",
+            titleEn: "Quick answers", titleFr: "Réponses rapides",
+            items: [
+              { questionEn: "How fast do you reply?", questionFr: "En combien de temps répondez-vous ?", answerEn: "Within one business day, Monday to Friday.", answerFr: "Sous un jour ouvré, du lundi au vendredi." },
+              { questionEn: "Is the first consultation free?", questionFr: "La première consultation est-elle gratuite ?", answerEn: "Yes. We review your needs and send a clear proposal at no cost.", answerFr: "Oui. Nous étudions vos besoins et envoyons une proposition claire, sans frais." },
+              { questionEn: "Do you work outside the United States?", questionFr: "Travaillez-vous hors des États-Unis ?", answerEn: "Yes — with partners in China, from our Dubai hub and with our teams in the DR Congo.", answerFr: "Oui : avec nos partenaires en Chine, depuis Dubaï et avec nos équipes en RD Congo." },
+            ],
+            elementStyles: reveal(),
           },
         },
       ],
@@ -406,6 +576,7 @@ function brandSection(
     type: "feature_grid",
     content: {
       anchor, kickerEn, kickerFr, titleEn, titleFr, bodyEn, bodyFr,
+      elementStyles: reveal(features.length + 1),
       items: [
         ...features.map(([tEn, tFr, bEn, bFr]) => ({ titleEn: tEn, titleFr: tFr, bodyEn: bEn, bodyFr: bFr, tagEn: "", tagFr: "" })),
         { titleEn: linkEn, titleFr: linkFr, bodyEn: href.replace("https://", ""), bodyFr: href.replace("https://", ""), href, linkEn, linkFr, imageUrl: logo, tagEn: "", tagFr: "" },

@@ -540,6 +540,8 @@ export const ZONE_CSS = [
   '.wb-z-newsletter input{flex:1 1 170px}',
   '.wb-z-newsletter button{flex:0 0 auto}',
   '[data-zone][data-look="accent"] .wb-z-logo>span.grid{background:#fff!important;color:var(--website-primary)!important}',
+  // A logo image (often dark on transparent) stays readable on dark zones.
+  '[data-zone]:is([data-look="dark"],[data-look="accent"]) .wb-z-logo>img{background:#fff;border-radius:12px;padding:5px 10px;box-shadow:0 6px 18px -10px rgba(0,0,0,.6)}',
   '[data-zone][data-look="accent"] .wb-z-newsletter button,[data-zone][data-look="dark"] .wb-z-newsletter button{background:#fff!important;color:var(--t-text,#0f172a)!important}',
   '[data-zone="footer"] :where(.wb-menu-list a){font-size:14px;transition:opacity .2s,transform .2s,color .2s}',
   '[data-zone="footer"] :where(.wb-menu-list.flex-col a:hover){transform:translateX(3px)}',

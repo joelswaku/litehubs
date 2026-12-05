@@ -424,6 +424,7 @@ function ExecutiveLayout(data: DashboardContext) {
             orgSlug={orgSlug}
           />
         </Panel>
+        {["poultry", "pigs", "agriculture"].some((code) => canSeeModule(data.user, code)) ? (
         <Panel
           className="xl:col-span-5"
           eyebrow={copy(fr, "Operating picture", "Situation opérationnelle")}
@@ -486,6 +487,7 @@ function ExecutiveLayout(data: DashboardContext) {
             />
           </div>
         </Panel>
+        ) : null}
       </section>
 
       <section className="grid gap-5 xl:grid-cols-12">
