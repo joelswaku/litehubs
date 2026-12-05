@@ -8,11 +8,8 @@ import {
   CalendarCheck2,
   CheckCircle2,
   Loader2,
-  MonitorPlay,
   QrCode,
   UsersRound,
-  Volume2,
-  VolumeX,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -745,7 +742,7 @@ export function PublicQueuePage({
   siteCode: string;
 }) {
   const [fr, setFr] = useState(true);
-  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [audioUnlocked, setAudioUnlocked] = useState(false);
   const audioContext = useRef<AudioContext | null>(null);
   const announcedCalls = useRef(new Set<string>());
   const hasSeenQueueState = useRef(false);
@@ -756,6 +753,7 @@ export function PublicQueuePage({
     refetchIntervalInBackground: true,
     refetchOnWindowFocus: true,
   });
+  const soundEnabled = audioUnlocked && queue.data?.soundEnabled !== false;
   const waiting = queue.data?.waiting ?? [];
   const activeCalls = queue.data?.nowServing ?? [];
   const activeCallKey = activeCalls
@@ -821,34 +819,25 @@ export function PublicQueuePage({
       })
       .catch(() => undefined);
   }, [activeCallKey, fr, soundEnabled]);
-  const toggleSound = async () => {
-    if (soundEnabled) {
-      setSoundEnabled(false);
-      return;
-    }
-    const AudioContextConstructor =
-      window.AudioContext ??
-      (window as typeof window & { webkitAudioContext?: typeof AudioContext })
-        .webkitAudioContext;
-    if (!AudioContextConstructor) return;
-    audioContext.current ??= new AudioContextConstructor();
-    await audioContext.current.resume();
-    setSoundEnabled(true);
-    playQueueCallChime(audioContext.current);
-    activeCalls.forEach((call: any, index: number) => {
-      announcedCalls.current.add(`${call.ticket}:${call.deskName ?? ""}`);
-      window.setTimeout(
-        () =>
-          announceQueueTicket(
-            Number(call.ticket),
-            call.deskName,
-            call.message,
-            fr,
-          ),
-        index * 2_800,
-      );
-    });
-  };
+  // Sound is switched on/off in Rendez-vous → Configurer. Browsers only play
+  // audio after one click/key on the page, so the first touch unlocks it.
+  useEffect(() => {
+    const unlock = () => {
+      const AudioContextConstructor =
+        window.AudioContext ??
+        (window as typeof window & { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
+      if (!AudioContextConstructor) return;
+      audioContext.current ??= new AudioContextConstructor();
+      void audioContext.current.resume().then(() => setAudioUnlocked(true)).catch(() => undefined);
+    };
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("keydown", unlock);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
 
   const hasMultipleActiveCalls = activeCalls.length > 1;
   const isQueueIdle = !activeCalls.length && !waiting.length;
@@ -880,16 +869,6 @@ export function PublicQueuePage({
     return (
       <div className="relative">
         <FarmDisplayBoard token={idleScreenToken} idleOnly />
-        {!soundEnabled ? (
-          <button
-            type="button"
-            onClick={() => void toggleSound()}
-            className="fixed bottom-14 right-5 z-50 inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/25 bg-black/50 px-4 text-sm font-bold text-white backdrop-blur transition hover:bg-black/70"
-          >
-            <MonitorPlay className="size-4" />
-            {label(fr, "Activer le son des appels", "Enable call sound")}
-          </button>
-        ) : null}
       </div>
     );
 
@@ -930,17 +909,6 @@ export function PublicQueuePage({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-          <button
-            type="button"
-            onClick={() => void toggleSound()}
-            aria-pressed={soundEnabled}
-            className={`inline-flex items-center gap-2 rounded-full border-2 px-3 py-2 text-xs font-bold uppercase tracking-wide transition sm:px-4 sm:text-sm ${soundEnabled ? "border-emerald-300/60 text-emerald-200" : "animate-pulse border-amber-300 bg-amber-400 text-[#0a1a44]"}`}
-          >
-            {soundEnabled ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
-            <span className="hidden sm:inline">
-              {soundEnabled ? label(fr, "Son activé", "Sound on") : label(fr, "Activer le son", "Enable sound")}
-            </span>
-          </button>
           <button
             type="button"
             onClick={() => setFr((value) => !value)}

@@ -19,6 +19,7 @@ const displayInput = z.object({
   videosBetween: z.boolean(),
   message: z.string().trim().max(200).nullable().optional(),
   isActive: z.boolean().optional(),
+  soundEnabled: z.boolean().optional(),
 });
 
 const context = (req: Request): service.DisplayContext => ({
@@ -61,6 +62,13 @@ displayRoutes.get("/public/displays/:token", screenLimiter, async (req, res) => 
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Robots-Tag", "noindex");
   res.json(await service.publicDisplay(param(req, "token")));
+});
+/* Cheap check every few seconds: the TV reloads its settings (videos, message,
+ * boards) as soon as they change, without anyone pressing Ctrl+F5. */
+const versionLimiter = rateLimit({ windowMs: 60_000, limit: 90, standardHeaders: "draft-7", legacyHeaders: false });
+displayRoutes.get("/public/displays/:token/version", versionLimiter, async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json(await service.publicDisplayVersion(param(req, "token")));
 });
 const queueLimiter = rateLimit({ windowMs: 60_000, limit: 150, standardHeaders: "draft-7", legacyHeaders: false });
 displayRoutes.get("/public/displays/:token/queue", queueLimiter, async (req, res) => {

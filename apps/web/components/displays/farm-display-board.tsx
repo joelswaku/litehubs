@@ -9,7 +9,6 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Volume2, VolumeX } from "lucide-react";
 import { get } from "@/lib/api";
 import { API_PREFIX } from "@/lib/constants";
 
@@ -27,8 +26,9 @@ type Crops = {
   rows: { code: string; name: string; crop: string; field: string; site: string; areaHa: number; plantedOn: string | null; expectedHarvest: string | null; daysToHarvest: number | null; harvested: number; unit: string; status: string; late: boolean }[];
 };
 type Payload = {
-  display: { name: string; company: string; logoUrl: string | null; site: string | null; sections: string[]; rotateSeconds: number; videosBetween: boolean; message: string | null; videos: { id: string; title: string }[] };
+  display: { name: string; company: string; logoUrl: string | null; site: string | null; sections: string[]; rotateSeconds: number; videosBetween: boolean; message: string | null; soundEnabled?: boolean; videos: { id: string; title: string }[] };
   generatedAt: string;
+  version?: string;
   poultry: Poultry | null;
   pigs: Pigs | null;
   agriculture: Crops | null;
@@ -159,6 +159,20 @@ export function FarmDisplayBoard({ token, idleOnly = false }: { token: string; i
     retryDelay: 30_000,
   });
   const data = query.data;
+  // Settings changed in LiteHubs (videos, message, boards)? Reload within ~15 s, no Ctrl+F5.
+  const version = useQuery({
+    queryKey: ["farm-display-version", token],
+    queryFn: () => get<{ version: string }>(`/public/displays/${token}/version`),
+    refetchInterval: 15_000,
+    refetchIntervalInBackground: true,
+    retry: false,
+    enabled: Boolean(data),
+  });
+  const latestVersion = version.data?.version;
+  const refetchBoard = query.refetch;
+  useEffect(() => {
+    if (latestVersion && data?.version && latestVersion !== data.version) void refetchBoard();
+  }, [latestVersion, data?.version, refetchBoard]);
   const queueEnabled = !idleOnly && Boolean(data?.display.sections.includes("appointments"));
   const queue = useQuery({
     queryKey: ["farm-display-queue", token],
@@ -168,7 +182,10 @@ export function FarmDisplayBoard({ token, idleOnly = false }: { token: string; i
     enabled: queueEnabled,
   });
   const queueData = queueEnabled ? queue.data : undefined;
-  const [soundOn, setSoundOn] = useState(false);
+  // Sound is switched on/off in LiteHubs; browsers still need one click (the
+  // fullscreen click) on the TV before they let the page play it.
+  const [audioUnlocked, setAudioUnlocked] = useState(false);
+  const soundOn = audioUnlocked && data?.display.soundEnabled !== false;
   const hasQueue = Boolean(queueData && (queueData.nowServing.length || queueData.waiting.length || queueData.upcoming.length));
   // A newly called ticket takes over the screen for a few seconds.
   const seenCalls = useRef<Map<string, string> | null>(null);
@@ -412,7 +429,7 @@ export function FarmDisplayBoard({ token, idleOnly = false }: { token: string; i
     <main
       className="relative flex h-dvh flex-col overflow-hidden bg-[radial-gradient(ellipse_at_top,#12307a,#071433_60%)] text-white"
       onClick={() => {
-        if (queueEnabled && unlockAudio()) setSoundOn(true);
+        if (queueEnabled && unlockAudio()) setAudioUnlocked(true);
         if (!document.fullscreenElement) void document.documentElement.requestFullscreen?.().catch(() => undefined);
       }}
     >
@@ -434,23 +451,6 @@ export function FarmDisplayBoard({ token, idleOnly = false }: { token: string; i
           </div>
         </div>
         <div className="flex items-center gap-5">
-          {queueEnabled ? (
-            <button
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation();
-                if (soundOn) setSoundOn(false);
-                else if (unlockAudio()) {
-                  setSoundOn(true);
-                  chime();
-                }
-              }}
-              className={`inline-flex items-center gap-2 rounded-full border-2 px-4 py-2 text-sm font-bold uppercase tracking-wide transition ${soundOn ? "border-emerald-300/60 text-emerald-200" : "animate-pulse border-amber-300 bg-amber-400 text-[#0a1a44]"}`}
-            >
-              {soundOn ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
-              {soundOn ? "Son activé" : "Activer le son"}
-            </button>
-          ) : null}
           <Clock />
         </div>
       </header>
@@ -499,7 +499,6 @@ export function FarmDisplayBoard({ token, idleOnly = false }: { token: string; i
               loop={slides.length === 1}
               className="relative z-10 h-full w-full object-contain drop-shadow-[0_20px_60px_rgba(0,0,0,0.6)]"
             />
-            <p className="absolute left-5 top-4 z-20 rounded-full bg-black/50 px-4 py-1.5 text-sm font-semibold text-white/80">{video?.title}</p>
           </div>
         ) : (
           <div className="grid flex-1 place-items-center text-center">

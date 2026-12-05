@@ -2454,6 +2454,7 @@ function CallMessageEditor({ item, sites, fr, saving, onSave, onCancel }: any) {
     publicBookingEnabled: value.publicBookingEnabled,
     qrCheckinEnabled: value.qrCheckinEnabled,
     queueDisplayEnabled: value.queueDisplayEnabled,
+    queueSoundEnabled: value.queueSoundEnabled !== false,
     bookingOpensAt: value.bookingOpensAt,
     bookingClosesAt: value.bookingClosesAt,
     slotIntervalMinutes: Number(value.slotIntervalMinutes),
@@ -2630,6 +2631,7 @@ function SettingsEditor({
     publicBookingEnabled: value.publicBookingEnabled,
     qrCheckinEnabled: value.qrCheckinEnabled,
     queueDisplayEnabled: value.queueDisplayEnabled,
+    queueSoundEnabled: value.queueSoundEnabled !== false,
     bookingOpensAt: value.bookingOpensAt,
     bookingClosesAt: value.bookingClosesAt,
     slotIntervalMinutes: Number(value.slotIntervalMinutes),
@@ -2889,6 +2891,21 @@ function SettingsEditor({
                 setState((previous: any) => ({
                   ...previous,
                   queueDisplayEnabled: value,
+                }))
+              }
+            />
+            <ChannelOption
+              checked={state.queueSoundEnabled !== false}
+              title={tr(fr, "Son des appels (TV)", "Call sound (TV)")}
+              description={tr(
+                fr,
+                "Sonnerie et voix sur l’écran TV quand un numéro est appelé. Un clic sur la TV suffit à autoriser le son.",
+                "Chime and voice on the TV when a number is called. One click on the TV allows the sound.",
+              )}
+              onChange={(value) =>
+                setState((previous: any) => ({
+                  ...previous,
+                  queueSoundEnabled: value,
                 }))
               }
             />

@@ -65,6 +65,8 @@ export const appointmentSiteSettingsInput = z.object({
   publicBookingEnabled: z.boolean().default(false),
   qrCheckinEnabled: z.boolean().default(false),
   queueDisplayEnabled: z.boolean().default(false),
+  // Call chime + voice on the queue TV; left out = unchanged.
+  queueSoundEnabled: z.boolean().optional(),
   bookingOpensAt: time.default("08:00"),
   bookingClosesAt: time.default("17:00"),
   slotIntervalMinutes: z.coerce.number().int().min(5).max(240).default(30),

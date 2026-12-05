@@ -34,6 +34,7 @@ export type DisplayInput = {
   videosBetween: boolean;
   message?: string | null;
   isActive?: boolean;
+  soundEnabled?: boolean;
 };
 
 const VIDEO_TYPES = ["video/mp4", "video/webm"];
@@ -57,6 +58,7 @@ function mapDisplay(row: Row) {
     videosBetween: Boolean(row.videos_between),
     message: (row.message as string | null) ?? null,
     isActive: Boolean(row.is_active),
+    soundEnabled: row.sound_enabled !== false,
     lastSeenAt: (row.last_seen_at as string | null) ?? null,
     createdAt: row.created_at as string,
   };
@@ -107,8 +109,8 @@ export async function createDisplay(context: DisplayContext, input: DisplayInput
   await withTenantContext(context, async (client) => {
     await validateInput(client, context.organizationId, input);
     await client.query(
-      `INSERT INTO farm_displays (organization_id,name,site_id,token,sections,rotate_seconds,video_document_ids,videos_between,message,created_by_member_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      `INSERT INTO farm_displays (organization_id,name,site_id,token,sections,rotate_seconds,video_document_ids,videos_between,message,created_by_member_id,sound_enabled)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,COALESCE($11,true))`,
       [
         context.organizationId,
         input.name.trim(),
@@ -120,6 +122,7 @@ export async function createDisplay(context: DisplayContext, input: DisplayInput
         input.videosBetween,
         input.message?.trim() || null,
         context.memberId,
+        input.soundEnabled ?? null,
       ],
     );
   });
@@ -132,7 +135,7 @@ export async function updateDisplay(context: DisplayContext, displayId: string, 
     await validateInput(client, context.organizationId, input);
     const updated = await client.query(
       `UPDATE farm_displays SET name=$3,site_id=$4,sections=$5,rotate_seconds=$6,video_document_ids=$7,videos_between=$8,message=$9,
-              is_active=COALESCE($10,is_active),updated_at=now()
+              is_active=COALESCE($10,is_active),sound_enabled=COALESCE($11,sound_enabled),updated_at=now()
         WHERE organization_id=$1 AND id=$2`,
       [
         context.organizationId,
@@ -145,6 +148,7 @@ export async function updateDisplay(context: DisplayContext, displayId: string, 
         input.videosBetween,
         input.message?.trim() || null,
         input.isActive ?? null,
+        input.soundEnabled ?? null,
       ],
     );
     if (!updated.rowCount) throw new NotFoundError("Écran introuvable");
@@ -385,13 +389,28 @@ export async function publicDisplay(token: string) {
         rotateSeconds: Number(display.rotate_seconds),
         videosBetween: Boolean(display.videos_between),
         message: (display.message as string | null) ?? null,
+        soundEnabled: display.sound_enabled !== false,
         videos,
       },
       generatedAt: new Date().toISOString(),
+      // Changes whenever the screen's settings are saved (see publicDisplayVersion).
+      version: new Date(display.updated_at as string).toISOString(),
       poultry: sections.includes("poultry") ? await poultryBoard(client, found.organizationId, siteId) : null,
       pigs: sections.includes("pigs") ? await pigBoard(client, found.organizationId, siteId) : null,
       agriculture: sections.includes("agriculture") ? await agricultureBoard(client, found.organizationId, siteId) : null,
     };
+  });
+}
+
+/** The screen's settings version, polled by the TV every few seconds. */
+export async function publicDisplayVersion(token: string) {
+  const found = await lookup(token);
+  return withTenantContext(systemContext(found.organizationId), async (client) => {
+    const row = (
+      await client.query<Row>(`SELECT updated_at FROM farm_displays WHERE organization_id=$1 AND id=$2`, [found.organizationId, found.id])
+    ).rows[0];
+    if (!row) throw new NotFoundError("Écran introuvable ou désactivé");
+    return { version: new Date(row.updated_at as string).toISOString() };
   });
 }
 

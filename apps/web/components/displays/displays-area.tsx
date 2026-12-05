@@ -3,9 +3,9 @@
  * Display screens management: create a TV screen, choose what it shows
  * (poultry, pigs, crops, videos) and copy its secret link to open on the TV.
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bird, CalendarClock, Copy, ExternalLink, Film, MonitorPlay, Pencil, PiggyBank, Plus, RefreshCw, Sprout, Trash2, X } from "lucide-react";
+import { Bird, CalendarClock, Copy, ExternalLink, Film, MonitorPlay, Pencil, PiggyBank, Plus, RefreshCw, Sprout, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ErrorState, SkeletonCard } from "@/components/ui/states";
@@ -25,6 +25,7 @@ type Display = {
   videosBetween: boolean;
   message: string | null;
   isActive: boolean;
+  soundEnabled: boolean;
   lastSeenAt: string | null;
 };
 type Overview = { displays: Display[]; videos: { id: string; title: string; sizeBytes: number }[]; sites: { id: string; name: string; code: string }[] };
@@ -51,10 +52,11 @@ function DisplayForm({ orgSlug, fr, data, initial, onClose }: { orgSlug: string;
   const [rotateSeconds, setRotateSeconds] = useState(initial?.rotateSeconds ?? 20);
   const [videos, setVideos] = useState<string[]>(initial?.videoDocumentIds ?? []);
   const [videosBetween, setVideosBetween] = useState(initial?.videosBetween ?? false);
+  const [soundEnabled, setSoundEnabled] = useState(initial?.soundEnabled ?? true);
   const [message, setMessage] = useState(initial?.message ?? "");
   const save = useMutation({
     mutationFn: () => {
-      const body = { name, siteId: siteId || null, sections, rotateSeconds, videoDocumentIds: videos, videosBetween, message: message.trim() || null };
+      const body = { name, siteId: siteId || null, sections, rotateSeconds, videoDocumentIds: videos, videosBetween, message: message.trim() || null, soundEnabled };
       return initial ? put<Overview>(orgUrl(orgSlug, `displays/${initial.id}`), body) : post<Overview>(orgUrl(orgSlug, "displays"), body);
     },
     onSuccess: (next) => {
@@ -123,7 +125,7 @@ function DisplayForm({ orgSlug, fr, data, initial, onClose }: { orgSlug: string;
               {tr(fr, "Vidéos de l’entreprise", "Company videos")}
             </p>
             <p className="mt-0.5 text-xs text-ink-muted">
-              {tr(fr, "Jouées quand il n’y a aucune statistique à montrer. Importez vos vidéos MP4 ou WebM dans Documents.", "Played when there are no statistics. Upload MP4 or WebM videos in Documents.")}
+              {tr(fr, "Jouées quand il n’y a aucune statistique à montrer. Importez vos vidéos dans « Vidéos des écrans », sur cette page.", "Played when there are no statistics. Upload videos in “Screen videos” on this page.")}
             </p>
             <div className="mt-2 max-h-44 space-y-1 overflow-y-auto rounded-xl border border-border p-2">
               {data.videos.length ? (
@@ -135,7 +137,7 @@ function DisplayForm({ orgSlug, fr, data, initial, onClose }: { orgSlug: string;
                   </label>
                 ))
               ) : (
-                <p className="px-2 py-3 text-xs text-ink-muted">{tr(fr, "Aucune vidéo dans Documents pour l’instant.", "No video in Documents yet.")}</p>
+                <p className="px-2 py-3 text-xs text-ink-muted">{tr(fr, "Aucune vidéo pour l’instant : importez-en dans « Vidéos des écrans ».", "No video yet: upload one in “Screen videos”.")}</p>
               )}
             </div>
             <label className={`mt-2 flex items-center gap-2 text-sm text-ink ${videos.length ? "" : "opacity-50"}`}>
@@ -143,6 +145,15 @@ function DisplayForm({ orgSlug, fr, data, initial, onClose }: { orgSlug: string;
               {tr(fr, "Passer aussi une vidéo après chaque tour des tableaux", "Also play a video after each round of boards")}
             </label>
           </div>
+          <label className="flex items-start gap-2 rounded-xl border border-border bg-surface-2 p-3 text-sm text-ink">
+            <input type="checkbox" className="mt-0.5 size-4 accent-brand" checked={soundEnabled} onChange={(event) => setSoundEnabled(event.target.checked)} />
+            <span>
+              <span className="font-semibold">{tr(fr, "Son des appels activé", "Call sound on")}</span>
+              <span className="block text-xs text-ink-secondary">
+                {tr(fr, "Sonnerie et voix quand un numéro de rendez-vous est appelé. Sur la TV, un seul clic (plein écran) suffit à autoriser le son.", "Chime and voice when an appointment number is called. On the TV, one click (fullscreen) allows the sound.")}
+              </span>
+            </span>
+          </label>
           <label className="block text-xs font-semibold text-ink-secondary">
             {tr(fr, "Message défilant (facultatif)", "Scrolling message (optional)")}
             <input value={message} maxLength={200} onChange={(event) => setMessage(event.target.value)} placeholder={tr(fr, "Ex. : Sécurité d’abord — portez vos équipements de protection.", "E.g. Safety first.")} className="mt-1 h-10 w-full rounded-lg border border-border-strong bg-surface-1 px-3 text-sm text-ink" />
@@ -156,6 +167,105 @@ function DisplayForm({ orgSlug, fr, data, initial, onClose }: { orgSlug: string;
         </div>
       </div>
     </div>
+  );
+}
+
+const sizeLabel = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} Mo` : `${Math.max(1, Math.round(bytes / 1024))} Ko`);
+
+/** The screens' own video library (stored with the documents, shown here). */
+function VideosPanel({ orgSlug, fr, data }: { orgSlug: string; fr: boolean; data: Overview }) {
+  const client = useQueryClient();
+  const input = useRef<HTMLInputElement>(null);
+  const refresh = () => client.invalidateQueries({ queryKey: ["displays", orgSlug] });
+  const upload = useMutation({
+    mutationFn: async (files: File[]) => {
+      for (const file of files) {
+        const form = new FormData();
+        form.set("file", file);
+        form.set("title", file.name.replace(/\.[^.]+$/, "").slice(0, 300) || "Vidéo");
+        form.set("category", "general");
+        form.set("description", "Vidéo des écrans d’affichage");
+        await post(orgUrl(orgSlug, "documents"), form, { headers: { "Content-Type": "multipart/form-data" } });
+      }
+    },
+    onSuccess: () => toast.success(tr(fr, "Vidéo importée. Cochez-la dans l’écran voulu (Modifier).", "Video uploaded. Tick it in the screen you want (Edit).")),
+    onError: (error) => toast.error(failed(error, fr)),
+    onSettled: () => {
+      if (input.current) input.current.value = "";
+      void refresh();
+    },
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => del(orgUrl(orgSlug, `documents/${id}`)),
+    onSuccess: () => toast.success(tr(fr, "Vidéo supprimée.", "Video deleted.")),
+    onError: (error) => toast.error(failed(error, fr)),
+    onSettled: () => void refresh(),
+  });
+  const usedBy = (id: string) => data.displays.filter((display) => display.videoDocumentIds.includes(id)).map((display) => display.name);
+  return (
+    <section className="rounded-3xl border border-border bg-surface-1 p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="flex items-center gap-2 text-base font-semibold text-ink">
+            <Film className="size-4 text-amber-500" />
+            {tr(fr, "Vidéos des écrans", "Screen videos")}
+          </p>
+          <p className="text-xs text-ink-secondary">
+            {tr(fr, "MP4 ou WebM, courtes et légères (quelques Mo). Après l’import, cochez la vidéo dans l’écran (Modifier).", "MP4 or WebM, short and light (a few MB). After uploading, tick the video in the screen (Edit).")}
+          </p>
+        </div>
+        <input
+          ref={input}
+          type="file"
+          accept="video/mp4,video/webm"
+          multiple
+          className="hidden"
+          onChange={(event) => {
+            const files = Array.from(event.target.files ?? []);
+            if (files.length) upload.mutate(files);
+          }}
+        />
+        <Button size="sm" onClick={() => input.current?.click()} disabled={upload.isPending}>
+          <Upload className="size-4" />
+          {upload.isPending ? tr(fr, "Import en cours…", "Uploading…") : tr(fr, "Importer une vidéo", "Upload a video")}
+        </Button>
+      </div>
+      {data.videos.length ? (
+        <ul className="mt-4 divide-y divide-border">
+          {data.videos.map((video) => {
+            const screens = usedBy(video.id);
+            return (
+              <li key={video.id} className="flex items-center justify-between gap-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-ink">{video.title}</p>
+                  <p className="truncate text-xs text-ink-secondary">
+                    {sizeLabel(video.sizeBytes)} · {screens.length ? `${tr(fr, "Sur", "On")} : ${screens.join(", ")}` : tr(fr, "Sur aucun écran", "On no screen")}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={remove.isPending}
+                  onClick={() => {
+                    if (screens.length) {
+                      toast.error(tr(fr, `Retirez-la d’abord de : ${screens.join(", ")} (Modifier l’écran).`, `Remove it first from: ${screens.join(", ")} (Edit screen).`));
+                      return;
+                    }
+                    if (window.confirm(tr(fr, `Supprimer la vidéo « ${video.title} » ?`, `Delete video “${video.title}”?`))) remove.mutate(video.id);
+                  }}
+                >
+                  <Trash2 className="size-4" />
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="mt-4 rounded-2xl border border-dashed border-border-strong p-6 text-center text-sm text-ink-secondary">
+          {tr(fr, "Aucune vidéo pour l’instant. Importez votre première vidéo.", "No video yet. Upload your first video.")}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -188,6 +298,7 @@ export function DisplaysArea({ orgSlug }: { orgSlug: string }) {
         rotateSeconds: display.rotateSeconds,
         videoDocumentIds: display.videoDocumentIds,
         videosBetween: display.videosBetween,
+        soundEnabled: display.soundEnabled,
         message: display.message,
         isActive: !display.isActive,
       }),
@@ -216,8 +327,8 @@ export function DisplaysArea({ orgSlug }: { orgSlug: string }) {
             <p className="mt-2 text-sm leading-6 text-white/70">
               {tr(
                 fr,
-                "Volaille, porcs et cultures façon tableau d’aéroport, mis à jour chaque heure. Sans statistique, l’écran passe vos vidéos. Ouvrez le lien de l’écran sur la TV : aucune connexion LiteHubs n’est nécessaire.",
-                "Poultry, pigs and crops like an airport board, refreshed every hour. Without statistics the screen plays your videos. Open the screen's link on the TV: no LiteHubs login needed.",
+                "Volaille, porcs et cultures façon tableau d’aéroport (chiffres mis à jour chaque heure). Vos changements — vidéos, message, tableaux — arrivent sur la TV en moins de 30 secondes, sans Ctrl+F5. Ouvrez le lien de l’écran sur la TV : aucune connexion LiteHubs n’est nécessaire.",
+                "Poultry, pigs and crops like an airport board (figures refreshed hourly). Your changes — videos, message, boards — reach the TV in under 30 seconds, no Ctrl+F5. Open the screen's link on the TV: no LiteHubs login needed.",
               )}
             </p>
           </div>
@@ -317,6 +428,7 @@ export function DisplaysArea({ orgSlug }: { orgSlug: string }) {
           </Button>
         </div>
       )}
+      <VideosPanel orgSlug={orgSlug} fr={fr} data={data} />
       {editing ? <DisplayForm orgSlug={orgSlug} fr={fr} data={data} initial={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}
     </div>
   );

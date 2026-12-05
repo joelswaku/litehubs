@@ -332,7 +332,7 @@ function settingsMap(row: Row) {
     id: row.id ?? null,
     site: { id: row.site_id, code: row.site_code, name: row.site_name, provinceId: row.province_id, provinceName: row.province_name },
     publicBookingEnabled: Boolean(row.public_booking_enabled), qrCheckinEnabled: Boolean(row.qr_checkin_enabled),
-    queueDisplayEnabled: Boolean(row.queue_display_enabled), checkinToken: row.checkin_token ?? null,
+    queueDisplayEnabled: Boolean(row.queue_display_enabled), queueSoundEnabled: row.queue_sound_enabled !== false, checkinToken: row.checkin_token ?? null,
     bookingOpensAt: String(row.booking_opens_at ?? "08:00").slice(0, 5), bookingClosesAt: String(row.booking_closes_at ?? "17:00").slice(0, 5),
     slotIntervalMinutes: Number(row.slot_interval_minutes ?? 30), defaultServiceMinutes: Number(row.default_service_minutes ?? 20), welcomeMessage: row.welcome_message ?? null, queueCallMessage: row.default_queue_call_message ?? null, idleDisplayTitle: row.idle_display_title ?? null, idleDisplayMessage: row.idle_display_message ?? null,
     idleDisplayDocument: row.idle_display_document_id ? {
@@ -455,14 +455,15 @@ export async function saveSiteSettings(context: AppointmentContext, input: Appoi
         throw new BadRequestError("Choose a private MP4 or WebM video from this company", { field: "idleDisplayDocumentId" });
     }
     const result = await client.query<Row>(
-      `INSERT INTO appointment_site_settings(organization_id,site_id,public_booking_enabled,qr_checkin_enabled,queue_display_enabled,booking_opens_at,booking_closes_at,slot_interval_minutes,default_service_minutes,welcome_message,default_queue_call_message,idle_display_title,idle_display_message,idle_display_document_id,created_by)
-       VALUES($1,$2,$3,$4,$5,$6::time,$7::time,$8,$9,$10,$11,$12,$13,$14,$15)
+      `INSERT INTO appointment_site_settings(organization_id,site_id,public_booking_enabled,qr_checkin_enabled,queue_display_enabled,booking_opens_at,booking_closes_at,slot_interval_minutes,default_service_minutes,welcome_message,default_queue_call_message,idle_display_title,idle_display_message,idle_display_document_id,created_by,queue_sound_enabled)
+       VALUES($1,$2,$3,$4,$5,$6::time,$7::time,$8,$9,$10,$11,$12,$13,$14,$15,COALESCE($16::boolean,true))
        ON CONFLICT(organization_id,site_id) DO UPDATE SET public_booking_enabled=EXCLUDED.public_booking_enabled,qr_checkin_enabled=EXCLUDED.qr_checkin_enabled,
          queue_display_enabled=EXCLUDED.queue_display_enabled,booking_opens_at=EXCLUDED.booking_opens_at,booking_closes_at=EXCLUDED.booking_closes_at,
          slot_interval_minutes=EXCLUDED.slot_interval_minutes,default_service_minutes=EXCLUDED.default_service_minutes,welcome_message=EXCLUDED.welcome_message,default_queue_call_message=EXCLUDED.default_queue_call_message,
-         idle_display_title=EXCLUDED.idle_display_title,idle_display_message=EXCLUDED.idle_display_message,idle_display_document_id=EXCLUDED.idle_display_document_id
+         idle_display_title=EXCLUDED.idle_display_title,idle_display_message=EXCLUDED.idle_display_message,idle_display_document_id=EXCLUDED.idle_display_document_id,
+         queue_sound_enabled=COALESCE($16::boolean,appointment_site_settings.queue_sound_enabled)
        RETURNING *`,
-      [context.organizationId,input.siteId,input.publicBookingEnabled,input.qrCheckinEnabled,input.queueDisplayEnabled,input.bookingOpensAt,input.bookingClosesAt,input.slotIntervalMinutes,input.defaultServiceMinutes,input.welcomeMessage ?? null,input.queueCallMessage ?? null,input.idleDisplayTitle ?? null,input.idleDisplayMessage ?? null,input.idleDisplayDocumentId ?? null,context.userId],
+      [context.organizationId,input.siteId,input.publicBookingEnabled,input.qrCheckinEnabled,input.queueDisplayEnabled,input.bookingOpensAt,input.bookingClosesAt,input.slotIntervalMinutes,input.defaultServiceMinutes,input.welcomeMessage ?? null,input.queueCallMessage ?? null,input.idleDisplayTitle ?? null,input.idleDisplayMessage ?? null,input.idleDisplayDocumentId ?? null,context.userId,input.queueSoundEnabled ?? null],
     );
     if (input.idleScreen) await saveIdleScreen(client, context, input.siteId, input.idleScreen);
     const site = await client.query<Row>(`SELECT s.code AS site_code,s.name AS site_name,s.province_id,p.name AS province_name,idle_document.title AS idle_display_document_title,idle_document.file_name AS idle_display_document_file_name,idle_document.mime_type AS idle_display_document_mime_type,idle_screen.id AS idle_screen_id,idle_screen.site_id AS idle_screen_site_id,idle_screen.sections AS idle_screen_sections,idle_screen.video_document_ids AS idle_screen_video_ids,idle_screen.rotate_seconds AS idle_screen_rotate_seconds,idle_screen.videos_between AS idle_screen_videos_between,idle_screen.message AS idle_screen_message FROM sites s JOIN provinces p ON p.organization_id=s.organization_id AND p.id=s.province_id LEFT JOIN appointment_site_settings settings ON settings.organization_id=s.organization_id AND settings.site_id=s.id LEFT JOIN documents idle_document ON idle_document.organization_id=settings.organization_id AND idle_document.id=settings.idle_display_document_id LEFT JOIN farm_displays idle_screen ON idle_screen.organization_id=s.organization_id AND idle_screen.appointment_site_id=s.id WHERE s.organization_id=$1 AND s.id=$2`,[context.organizationId,input.siteId]);
@@ -1083,7 +1084,7 @@ export async function publicQueueDisplay(orgSlug: string, siteCode: string) {
   const context = publicContext(site);
   return withTenantContext(context, async (client) => {
     const idleSettings = await client.query<Row>(
-      `SELECT settings.idle_display_title,settings.idle_display_message,settings.idle_display_document_id,screen.token AS idle_screen_token
+      `SELECT settings.idle_display_title,settings.idle_display_message,settings.idle_display_document_id,settings.queue_sound_enabled,screen.token AS idle_screen_token
          FROM appointment_site_settings settings
          LEFT JOIN farm_displays screen ON screen.organization_id=settings.organization_id AND screen.appointment_site_id=settings.site_id AND screen.is_active
               AND (cardinality(screen.sections) > 0 OR cardinality(screen.video_document_ids) > 0)
@@ -1109,6 +1110,8 @@ export async function publicQueueDisplay(orgSlug: string, siteCode: string) {
     return {
       organizationName: site.display_name,
       siteName: site.site_name,
+      // Switched on/off in Rendez-vous → Configurer (no button on the TV).
+      soundEnabled: idleSettings.rows[0]?.queue_sound_enabled !== false,
       nowServing,
       waiting: rows.rows.filter((row) => ["waiting", "checked_in"].includes(row.status)).map((row) => ({
         ticket: Number(row.queue_number), visitorName: queueDisplayName(row.visitor_name as string | null), serviceName: row.service_name,

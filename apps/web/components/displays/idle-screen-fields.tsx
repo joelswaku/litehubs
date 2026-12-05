@@ -46,7 +46,7 @@ export function IdleScreenFields({
           {tr(fr, "Vidéos", "Videos")}
         </p>
         <p className="mt-0.5 text-xs text-ink-muted">
-          {tr(fr, "Cochez une ou plusieurs vidéos. Importez vos vidéos MP4 ou WebM dans Documents.", "Tick one or more videos. Upload MP4 or WebM videos in Documents.")}
+          {tr(fr, "Cochez une ou plusieurs vidéos. Importez vos vidéos dans Écrans d’affichage › Vidéos des écrans.", "Tick one or more videos. Upload videos in Display screens › Screen videos.")}
         </p>
         <div className="mt-2 max-h-44 space-y-1 overflow-y-auto rounded-xl border border-border bg-surface-1 p-2">
           {videos.length ? (
@@ -63,7 +63,7 @@ export function IdleScreenFields({
               </label>
             ))
           ) : (
-            <p className="px-2 py-3 text-xs text-ink-muted">{tr(fr, "Aucune vidéo dans Documents pour l’instant.", "No video in Documents yet.")}</p>
+            <p className="px-2 py-3 text-xs text-ink-muted">{tr(fr, "Aucune vidéo pour l’instant : importez-en dans Écrans d’affichage › Vidéos des écrans.", "No video yet: upload one in Display screens › Screen videos.")}</p>
           )}
         </div>
       </div>
