@@ -207,7 +207,7 @@ type TemplateCode =
   | "contact"
   | "careers"
   | "shop";
-type Tab = "pages" | "media" | "activities" | "appearance" | "preview";
+type Tab = "simple" | "pages" | "media" | "activities" | "appearance" | "preview";
 type WebsiteMedia = {
   id: string;
   title: string;
@@ -519,7 +519,7 @@ export function WebsiteArea({ orgSlug }: { orgSlug: string }) {
   const { locale } = useLanguage();
   const fr = locale === "fr";
   const client = useQueryClient();
-  const [tab, setTab] = useState<Tab>("pages");
+  const [tab, setTab] = useState<Tab>("simple");
   const [selectedPageId, setSelectedPageId] = useState<string | null>(null);
   const query = useQuery({
     queryKey: ["website-builder", orgSlug],
@@ -615,10 +615,12 @@ export function WebsiteArea({ orgSlug }: { orgSlug: string }) {
       sections: WebsiteSection[];
     }) =>
       put(orgUrl(orgSlug, `website/pages/${id}/sections`), {
-        sections: sections.map(({ section_type, content }) => ({
+        // Blocks hidden in simple mode stay hidden.
+        sections: sections.map(({ id: sectionId, section_type, content }) => ({
           type: section_type,
           content,
-          isVisible: true,
+          isVisible:
+            pages.find((candidate) => candidate.id === id)?.sections.find((section) => section.id === sectionId)?.isVisible ?? true,
         })),
       }),
     onSuccess: () => {
@@ -758,6 +760,12 @@ export function WebsiteArea({ orgSlug }: { orgSlug: string }) {
         <>
           <div className="flex gap-1 overflow-x-auto rounded-xl border border-border bg-surface-1 p-1">
             <TabButton
+              active={tab === "simple"}
+              onClick={() => setTab("simple")}
+              icon={LayoutPanelTop}
+              label={tr(fr, "Mon site", "My site")}
+            />
+            <TabButton
               active={tab === "pages"}
               onClick={() => setTab("pages")}
               icon={FilePlus2}
@@ -767,7 +775,7 @@ export function WebsiteArea({ orgSlug }: { orgSlug: string }) {
               active={tab === "preview"}
               onClick={() => setTab("preview")}
               icon={PencilLine}
-              label={tr(fr, "Éditeur visuel", "Visual editor")}
+              label={tr(fr, "Mode avancé", "Advanced mode")}
             />
             <TabButton
               active={tab === "media"}
@@ -804,6 +812,18 @@ export function WebsiteArea({ orgSlug }: { orgSlug: string }) {
               reordering={reorderPages.isPending}
               onCreate={(payload) => createPage.mutateAsync(payload).then(() => undefined)}
               creating={createPage.isPending}
+              fr={fr}
+            />
+          ) : null}
+          {tab === "simple" ? (
+            <SimpleBuilderTab
+              orgSlug={orgSlug}
+              website={builder.website}
+              pages={pages}
+              page={selected && selected.status !== "archived" ? selected : activePages[0] ?? null}
+              onSelectPage={setSelectedPageId}
+              onAdvanced={() => setTab("preview")}
+              onManagePages={() => setTab("pages")}
               fr={fr}
             />
           ) : null}
@@ -1313,6 +1333,7 @@ function BlockEditor({
   onReplay,
   linkPages = [],
   areaStyle,
+  simple = false,
 }: {
   orgSlug: string;
   block: WebsiteSection;
@@ -1334,6 +1355,8 @@ function BlockEditor({
   linkPages?: LinkPage[];
   /** Full style of the block's div, shown right in the Style tab. */
   areaStyle?: ReactNode;
+  /** Simple mode: content only (texts, images, buttons, items), no styling. */
+  simple?: boolean;
 }) {
   const [open, setOpen] = useState(embedded || index === 0);
   // The visual builder shows one group at a time and one language at a time,
@@ -1346,8 +1369,8 @@ function BlockEditor({
     { key: "images", label: tr(fr, "Images", "Images"), on: hasImages },
     { key: "button", label: tr(fr, "Bouton", "Button"), on: hasButton },
     { key: "items", label: tr(fr, "Éléments", "Items"), on: hasItems },
-    { key: "style", label: tr(fr, "Style", "Style"), on: true },
-    { key: "link", label: tr(fr, "Lien", "Link"), on: embedded },
+    { key: "style", label: tr(fr, "Style", "Style"), on: !simple },
+    { key: "link", label: tr(fr, "Lien", "Link"), on: embedded && !simple },
   ].filter((group) => group.on);
   const [group, setGroup] = useState(
     block.section_type === "container" ? "style" : "text",
@@ -1479,6 +1502,14 @@ function BlockEditor({
           ) : null}
           {show("text") ? (
             <>
+              {simple && block.section_type !== "contact" ? (
+                <Field label={tr(fr, `Petit titre au-dessus (${lang.toUpperCase()})`, `Small label above (${lang.toUpperCase()})`)}>
+                  <Input
+                    value={read(lang === "fr" ? "kickerFr" : "kickerEn")}
+                    onChange={(event) => set(lang === "fr" ? "kickerFr" : "kickerEn", event.target.value)}
+                  />
+                </Field>
+              ) : null}
               <div className={embedded ? "space-y-3" : "grid gap-3 sm:grid-cols-2"}>
                 {showLang("fr") ? (
                   <Field label={tr(fr, "Titre français", "French title")}>
@@ -2881,6 +2912,499 @@ function BuilderPreviewFrame({
         </span>
       ) : null}
       {mountNode ? createPortal(children, mountNode) : null}
+    </div>
+  );
+}
+
+/* ── Simple mode (like LiteEvent): choose a design, arrange blocks, edit texts ── */
+
+/** Blocks offered in simple mode's "Add a block" gallery. */
+const SIMPLE_BLOCKS: SectionType[] = [
+  "hero",
+  "rich_text",
+  "feature_grid",
+  "metrics",
+  "image_callout",
+  "gallery",
+  "faq",
+  "cta",
+  "contact",
+  "careers",
+  "shop",
+];
+
+/** A small drawing of a site template, in its theme's colours. */
+function TemplateSwatch({ themeKey }: { themeKey: string }) {
+  const theme = SITE_THEMES[themeKey];
+  if (!theme) return <div className="h-28 rounded-lg bg-surface-2" />;
+  const darkHeader = theme.looks.header === "dark" || theme.looks.header === "transparent";
+  return (
+    <div className="h-28 overflow-hidden rounded-lg border border-border" style={{ background: theme.background }}>
+      <div
+        className="flex h-4 items-center justify-between px-2"
+        style={{ background: darkHeader ? theme.dark : theme.surface, borderBottom: `1px solid ${theme.border}` }}
+      >
+        <span className="h-1.5 w-6 rounded-full" style={{ background: darkHeader ? "#fff" : theme.text, opacity: 0.8 }} />
+        <span className="h-1.5 w-4 rounded-full" style={{ background: theme.primary }} />
+      </div>
+      <div className="mx-1.5 mt-1.5 flex h-11 flex-col justify-center gap-1 px-2" style={{ background: theme.dark, borderRadius: Math.min(theme.panelRadius, 10) }}>
+        <span className="h-1.5 w-16 rounded-full bg-white/90" />
+        <span className="h-1 w-10 rounded-full bg-white/50" />
+        <span className="h-2 w-7" style={{ background: theme.primary, borderRadius: Math.min(theme.buttonRadius, 6) }} />
+      </div>
+      <div className="mx-1.5 mt-1.5 grid grid-cols-3 gap-1">
+        {[0, 1, 2].map((index) => (
+          <span
+            key={index}
+            className="h-6"
+            style={{ background: theme.surface, border: `1px solid ${theme.border}`, borderRadius: Math.min(theme.cardRadius, 6) }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function SimpleBuilderTab({
+  orgSlug,
+  website,
+  pages,
+  page,
+  onSelectPage,
+  onAdvanced,
+  onManagePages,
+  fr,
+}: {
+  orgSlug: string;
+  website: BuilderWebsite;
+  pages: BuilderPage[];
+  page: BuilderPage | null;
+  onSelectPage: (id: string) => void;
+  onAdvanced: () => void;
+  onManagePages: () => void;
+  fr: boolean;
+}) {
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["website-builder", orgSlug] });
+  const visiblePages = pages.filter((candidate) => candidate.status !== "archived");
+
+  // Blocks of the page being edited, with their visibility.
+  const fromPage = (target: BuilderPage | null) =>
+    (target?.sections ?? []).map((section, index) => ({
+      block: { id: section.id, section_type: section.type, content: section.content, sort_order: index } as WebsiteSection,
+      visible: section.isVisible !== false,
+    }));
+  const [rows, setRows] = useState(() => fromPage(page));
+  const [dirty, setDirty] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [panel, setPanel] = useState<"blocks" | "add" | "design">("blocks");
+  const [device, setDevice] = useState<PreviewDevice>("desktop");
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [overIndex, setOverIndex] = useState<number | null>(null);
+  const loadedPage = useRef(page?.id ?? null);
+  const selectedIndexRef = useRef(-1);
+  const serverJson = JSON.stringify(page?.sections ?? []);
+  useEffect(() => {
+    // A new page, or fresh server data while nothing is being edited.
+    const pageChanged = loadedPage.current !== (page?.id ?? null);
+    if (pageChanged || !dirty) {
+      loadedPage.current = page?.id ?? null;
+      const next = fromPage(page);
+      setRows(next);
+      setDirty(false);
+      // Saved blocks get new ids: keep the same block open by its position.
+      setSelectedId((current) => {
+        if (pageChanged || !current) return null;
+        if (next.some((row) => row.block.id === current)) return current;
+        return next[selectedIndexRef.current]?.block.id ?? null;
+      });
+    }
+  }, [page?.id, serverJson]);
+  const change = (next: typeof rows) => {
+    setRows(next);
+    setDirty(true);
+  };
+
+  const save = useMutation({
+    mutationFn: async (publish: boolean) => {
+      if (!page) return;
+      await put(orgUrl(orgSlug, `website/pages/${page.id}/sections`), {
+        sections: rows.map(({ block, visible }) => ({ type: block.section_type, content: block.content, isVisible: visible })),
+      });
+      if (publish) await post(orgUrl(orgSlug, `website/pages/${page.id}/publish`));
+    },
+    onSuccess: async (_data, publish) => {
+      setDirty(false);
+      await refresh();
+      toast.success(
+        publish
+          ? tr(fr, "Page publiée : vos visiteurs voient les changements", "Page published: visitors now see your changes")
+          : tr(fr, "Modifications enregistrées", "Changes saved"),
+      );
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  // ── Design: one click applies a complete site template ──
+  const design = readDesign(website.designDraft);
+  const applyTemplate = useMutation({
+    mutationFn: async (key: string) => {
+      const template = SITE_TEMPLATES[key];
+      if (!template) return;
+      const next: SiteDesign = {
+        ...design,
+        version: 1,
+        theme: template.theme,
+        template: key,
+        colors: "theme",
+        blockVariants: { ...template.blockVariants },
+        // The header and footer come from the template itself.
+        zones: {},
+        zonesFromTheme: true,
+      };
+      await put(orgUrl(orgSlug, "website/design"), { design: next });
+      await post(orgUrl(orgSlug, "website/design/publish"));
+    },
+    onSuccess: async () => {
+      await refresh();
+      toast.success(tr(fr, "Design appliqué sur tout le site", "Design applied to the whole site"));
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+  const chooseTemplate = async (key: string) => {
+    const template = SITE_TEMPLATES[key];
+    if (!template) return;
+    const customZones = Boolean(design.zones && ZONE_NAMES.some((name) => design.zones?.[name]));
+    const ok = await confirmDialog({
+      title: tr(fr, `Appliquer le design « ${template.label[0]} » ?`, `Apply the “${template.label[1]}” design?`),
+      message: tr(
+        fr,
+        `Couleurs, polices, menu, bas de page et style des blocs changent sur toutes les pages, en ligne tout de suite. Vos textes, images et pages sont gardés.${customZones ? "\n\nLe menu et le bas de page personnalisés dans le mode avancé seront remplacés par ceux du design." : ""}`,
+        `Colours, fonts, menu, footer and block styles change on every page, live right away. Your texts, images and pages are kept.${customZones ? "\n\nThe menu and footer customised in advanced mode will be replaced by the design’s own." : ""}`,
+      ),
+      confirmLabel: tr(fr, "Appliquer", "Apply"),
+      cancelLabel: tr(fr, "Annuler", "Cancel"),
+    });
+    if (ok) applyTemplate.mutate(key);
+  };
+
+  if (!page)
+    return (
+      <EmptyState
+        title={tr(fr, "Aucune page", "No page yet")}
+        description={tr(fr, "Ajoutez d’abord des pages à votre site.", "Add pages to your website first.")}
+        action={{ label: tr(fr, "Gérer les pages", "Manage pages"), onClick: onManagePages }}
+      />
+    );
+
+  const selectedIndex = rows.findIndex((row) => row.block.id === selectedId);
+  selectedIndexRef.current = selectedIndex;
+  const selected = selectedIndex >= 0 ? rows[selectedIndex] : null;
+  const move = (from: number, to: number) => {
+    if (to < 0 || to >= rows.length || from === to) return;
+    const next = [...rows];
+    const [row] = next.splice(from, 1);
+    next.splice(to, 0, row!);
+    change(next);
+  };
+  const addBlock = (type: SectionType) => {
+    const block = { ...sectionSeed(type), id: `local-${Date.now()}-${type}` };
+    const at = selectedIndex >= 0 ? selectedIndex + 1 : rows.length;
+    const next = [...rows];
+    next.splice(at, 0, { block, visible: true });
+    change(next);
+    setSelectedId(block.id);
+    setPanel("blocks");
+  };
+  const removeBlock = async (index: number) => {
+    const row = rows[index];
+    if (!row) return;
+    if (!(await ask(tr(fr, `Supprimer le bloc « ${blockLabel(row.block, fr)} » ?`, `Delete the “${blockLabel(row.block, fr)}” block?`)))) return;
+    change(rows.filter((_, rowIndex) => rowIndex !== index));
+    if (row.block.id === selectedId) setSelectedId(null);
+  };
+
+  const previewWebsite = builderPreviewWebsite(orgSlug, website, pages, design);
+  const previewPage: PublicWebsitePage = {
+    slug: page.slug,
+    title_fr: page.titleFr,
+    title_en: page.titleEn,
+    description_fr: page.descriptionFr,
+    description_en: page.descriptionEn,
+    settings: page.settings,
+    sections: rows.filter((row) => row.visible).map((row, index) => ({ ...row.block, sort_order: index })),
+  };
+  const currentTemplate = design.template && SITE_TEMPLATES[design.template] ? design.template : null;
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
+      {/* ── Left: design, page, blocks ── */}
+      <aside className="flex min-h-[640px] flex-col overflow-hidden rounded-2xl border border-border bg-surface-1 lg:h-[calc(100vh-15rem)]">
+        <div className="space-y-3 border-b border-border p-3">
+          <div className="flex items-center gap-2">
+            <select
+              className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-surface-1 px-3 text-sm font-semibold text-ink"
+              value={page.id}
+              onChange={async (event) => {
+                if (dirty && !(await ask(tr(fr, "Quitter cette page sans enregistrer ?", "Leave this page without saving?")))) return;
+                setDirty(false);
+                onSelectPage(event.target.value);
+              }}
+              aria-label={tr(fr, "Page modifiée", "Page being edited")}
+            >
+              {visiblePages.map((candidate) => (
+                <option key={candidate.id} value={candidate.id}>
+                  {(fr ? candidate.navigationLabelFr : candidate.navigationLabelEn) || candidate.titleFr}
+                  {candidate.status === "published" ? "" : tr(fr, " (brouillon)", " (draft)")}
+                </option>
+              ))}
+            </select>
+            <Button size="sm" variant="secondary" onClick={onManagePages} title={tr(fr, "Ajouter ou gérer les pages", "Add or manage pages")}>
+              <FilePlus2 />
+            </Button>
+          </div>
+          <div className="grid grid-cols-3 gap-1 rounded-lg bg-surface-2 p-1">
+            {(
+              [
+                ["blocks", tr(fr, "Blocs", "Blocks")],
+                ["add", tr(fr, "+ Ajouter", "+ Add")],
+                ["design", tr(fr, "Design", "Design")],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  setPanel(key);
+                  if (key !== "blocks") setSelectedId(null);
+                }}
+                className={`rounded-md px-2 py-1.5 text-xs font-semibold transition ${
+                  panel === key && !(key === "blocks" && selected) ? "bg-surface-1 text-brand shadow-sm" : "text-ink-secondary hover:text-ink"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto p-3">
+          {panel === "blocks" && selected ? (
+            <div className="space-y-3">
+              <button
+                type="button"
+                onClick={() => setSelectedId(null)}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
+              >
+                ← {tr(fr, "Tous les blocs", "All blocks")}
+              </button>
+              <p className="text-sm font-semibold text-ink">{blockLabel(selected.block, fr)}</p>
+              <BlockEditor
+                key={selected.block.id}
+                orgSlug={orgSlug}
+                block={selected.block}
+                index={selectedIndex}
+                count={rows.length}
+                onChange={(block) => change(rows.map((row, index) => (index === selectedIndex ? { ...row, block } : row)))}
+                onMove={(index, direction) => move(index, index + direction)}
+                onRemove={(index) => void removeBlock(index)}
+                onDragStart={() => undefined}
+                onDragEnd={() => undefined}
+                onDragOver={() => undefined}
+                onDrop={() => undefined}
+                isDragging={false}
+                isDropTarget={false}
+                embedded
+                simple
+                fr={fr}
+              />
+            </div>
+          ) : panel === "blocks" ? (
+            <div className="space-y-2">
+              <p className="text-xs text-ink-muted">
+                {tr(fr, "Glissez pour changer l’ordre. Cliquez sur un bloc pour modifier ses textes et images.", "Drag to reorder. Click a block to edit its texts and images.")}
+              </p>
+              {rows.length === 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setPanel("add")}
+                  className="w-full rounded-xl border-2 border-dashed border-border p-6 text-sm font-semibold text-ink-secondary hover:border-brand hover:text-brand"
+                >
+                  + {tr(fr, "Ajouter un premier bloc", "Add a first block")}
+                </button>
+              ) : null}
+              {rows.map((row, index) => (
+                <div
+                  key={row.block.id}
+                  draggable
+                  onDragStart={() => setDragIndex(index)}
+                  onDragEnd={() => {
+                    setDragIndex(null);
+                    setOverIndex(null);
+                  }}
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    setOverIndex(index);
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    if (dragIndex !== null) move(dragIndex, index);
+                    setDragIndex(null);
+                    setOverIndex(null);
+                  }}
+                  className={`group flex items-center gap-1.5 rounded-xl border bg-surface-1 p-2 transition ${
+                    dragIndex === index ? "opacity-40" : overIndex === index && dragIndex !== null ? "border-brand ring-2 ring-brand/20" : "border-border hover:border-brand/40"
+                  } ${row.visible ? "" : "opacity-60"}`}
+                >
+                  <GripVertical className="size-4 shrink-0 cursor-grab text-ink-muted" />
+                  <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setSelectedId(row.block.id)}>
+                    <p className="truncate text-sm font-semibold text-ink">{sectionLabels[row.block.section_type]?.[fr ? 0 : 1] ?? row.block.section_type}</p>
+                    <p className="truncate text-xs text-ink-muted">{blockSummary(row.block) || tr(fr, "Sans titre", "Untitled")}</p>
+                  </button>
+                  <Button size="icon-sm" variant="ghost" disabled={index === 0} onClick={() => move(index, index - 1)} aria-label={tr(fr, "Monter", "Move up")}>
+                    <ChevronUp />
+                  </Button>
+                  <Button size="icon-sm" variant="ghost" disabled={index === rows.length - 1} onClick={() => move(index, index + 1)} aria-label={tr(fr, "Descendre", "Move down")}>
+                    <ChevronDown />
+                  </Button>
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    onClick={() => change(rows.map((candidate, rowIndex) => (rowIndex === index ? { ...candidate, visible: !candidate.visible } : candidate)))}
+                    aria-label={row.visible ? tr(fr, "Cacher", "Hide") : tr(fr, "Afficher", "Show")}
+                    title={row.visible ? tr(fr, "Cacher ce bloc", "Hide this block") : tr(fr, "Afficher ce bloc", "Show this block")}
+                  >
+                    {row.visible ? <Eye /> : <EyeOff />}
+                  </Button>
+                  <Button size="icon-sm" variant="ghost" onClick={() => void removeBlock(index)} aria-label={tr(fr, "Supprimer", "Delete")}>
+                    <Trash2 />
+                  </Button>
+                </div>
+              ))}
+              {rows.length ? (
+                <button
+                  type="button"
+                  onClick={() => setPanel("add")}
+                  className="w-full rounded-xl border-2 border-dashed border-border p-3 text-sm font-semibold text-ink-secondary hover:border-brand hover:text-brand"
+                >
+                  + {tr(fr, "Ajouter un bloc", "Add a block")}
+                </button>
+              ) : null}
+            </div>
+          ) : panel === "add" ? (
+            <div className="grid gap-2">
+              <p className="text-xs text-ink-muted">
+                {tr(fr, "Choisissez un bloc prêt à l’emploi. Il prend le design du site automatiquement.", "Pick a ready-made block. It takes the site design automatically.")}
+              </p>
+              {SIMPLE_BLOCKS.map((type) => (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => addBlock(type)}
+                  className="rounded-xl border border-border bg-surface-1 p-3 text-left transition hover:border-brand hover:bg-brand/[.04]"
+                >
+                  <p className="text-sm font-semibold text-ink">{sectionLabels[type][fr ? 0 : 1]}</p>
+                  <p className="mt-0.5 text-xs leading-5 text-ink-muted">{sectionHints[type][fr ? 0 : 1]}</p>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <p className="text-xs text-ink-muted">
+                {tr(fr, "Un clic suffit : couleurs, polices, menu, bas de page et style des blocs sont déjà réglés.", "One click is enough: colours, fonts, menu, footer and block styles are already set.")}
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {Object.entries(SITE_TEMPLATES).map(([key, template]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    disabled={applyTemplate.isPending}
+                    onClick={() => void chooseTemplate(key)}
+                    className={`rounded-xl border p-2 text-left transition hover:border-brand ${
+                      currentTemplate === key ? "border-brand ring-2 ring-brand/25" : "border-border"
+                    }`}
+                  >
+                    <TemplateSwatch themeKey={template.theme} />
+                    <p className="mt-2 flex items-center gap-1 text-sm font-semibold text-ink">
+                      {template.label[fr ? 0 : 1]}
+                      {currentTemplate === key ? <Check className="size-3.5 text-brand" /> : null}
+                    </p>
+                    <p className="line-clamp-2 text-[11px] leading-4 text-ink-muted">{template.description[fr ? 0 : 1]}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-2 border-t border-border p-3">
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="secondary" disabled={!dirty} loading={save.isPending && save.variables === false} onClick={() => save.mutate(false)}>
+              <Save />
+              {tr(fr, "Enregistrer", "Save")}
+            </Button>
+            <Button loading={save.isPending && save.variables === true} onClick={() => save.mutate(true)}>
+              <Send />
+              {tr(fr, "Publier", "Publish")}
+            </Button>
+          </div>
+          <button type="button" onClick={onAdvanced} className="w-full text-center text-xs font-medium text-ink-muted hover:text-brand">
+            {tr(fr, "Mode avancé (tous les réglages) →", "Advanced mode (all settings) →")}
+          </button>
+        </div>
+      </aside>
+
+      {/* ── Right: live preview ── */}
+      <section className="flex min-h-[640px] flex-col overflow-hidden rounded-2xl border border-border bg-surface-2 lg:h-[calc(100vh-15rem)]">
+        <div className="flex items-center justify-between gap-2 border-b border-border bg-surface-1 px-3 py-2">
+          <p className="truncate text-xs text-ink-secondary">
+            {dirty ? (
+              <span className="font-semibold text-amber-600">{tr(fr, "● Modifications non enregistrées", "● Unsaved changes")}</span>
+            ) : page.status === "published" ? (
+              tr(fr, "Page en ligne", "Page is live")
+            ) : (
+              tr(fr, "Brouillon : cliquez sur Publier pour la mettre en ligne", "Draft: click Publish to put it live")
+            )}
+          </p>
+          <div className="flex rounded-lg border border-border p-0.5">
+            {(
+              [
+                ["desktop", Monitor],
+                ["tablet", Tablet],
+                ["mobile", Smartphone],
+              ] as const
+            ).map(([key, Icon]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setDevice(key)}
+                className={`rounded-md px-2 py-1 transition ${device === key ? "bg-brand text-brand-ink" : "text-ink-secondary hover:text-ink"}`}
+                aria-label={key}
+              >
+                <Icon className="size-4" />
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="min-h-0 flex-1 p-3">
+          <BuilderPreviewFrame key={device} width={previewDeviceWidth[device]} title={tr(fr, "Aperçu du site", "Website preview")}>
+            <PublicWebsiteRenderer
+              website={previewWebsite}
+              page={previewPage}
+              initialLanguage={website.defaultLocale ?? (fr ? "fr" : "en")}
+              editor={{
+                selectedSectionId: selectedId,
+                onSelectSection: (id) => {
+                  setSelectedId(id);
+                  setPanel("blocks");
+                },
+                sectionLabel: (section) => blockLabel(section, fr),
+                preview: false,
+              }}
+            />
+          </BuilderPreviewFrame>
+        </div>
+      </section>
     </div>
   );
 }
