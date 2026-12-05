@@ -26,6 +26,7 @@ import { ApiError, get, patch, post, put } from "@/lib/api";
 import { canPlatform } from "@/lib/permissions";
 import { useLanguage } from "@/providers/language-provider";
 import { useSessionUser } from "@/stores/session-store";
+import { useSwitchOrganization } from "@/hooks/useAuth";
 
 type Tenant = {
   id: string;
@@ -237,6 +238,8 @@ export function PlatformDashboard() {
           </div>
         </div>
       </section>
+
+      <MyWorkspaces />
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {canReadTenants ? (
@@ -1447,5 +1450,50 @@ function NoPlatformAccess() {
         </p>
       </div>
     </main>
+  );
+}
+
+/** The owner's own companies: one click to enter a workspace, no sign-out. */
+function MyWorkspaces() {
+  const { locale } = useLanguage();
+  const fr = locale === "fr";
+  const user = useSessionUser();
+  const switchOrganization = useSwitchOrganization();
+  const organizations = user?.organizations ?? [];
+  if (!organizations.length) return null;
+  return (
+    <section className="rounded-2xl border border-border bg-surface-1 p-4 shadow-[0_12px_32px_-28px_rgba(11,11,11,0.55)] sm:p-5">
+      <div className="mb-3 flex items-baseline justify-between gap-3">
+        <h2 className="text-base font-semibold text-ink">{fr ? "Mes entreprises" : "My companies"}</h2>
+        <p className="text-xs text-ink-muted">{fr ? "Un clic pour entrer dans l’espace, sans vous déconnecter." : "One click to enter the workspace, no sign-out."}</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {organizations.map((organization) => (
+          <button
+            key={organization.id}
+            type="button"
+            onClick={() => switchOrganization.mutate(organization.slug)}
+            disabled={switchOrganization.isPending}
+            className="group flex items-center gap-3 rounded-xl border border-border bg-surface-1 p-4 text-left transition hover:border-brand/50 hover:bg-surface-2 disabled:opacity-60"
+          >
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-subtle text-brand">
+              <Building2 className="size-5" aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold text-ink">{organization.displayName}</span>
+              <span className="block truncate text-xs text-ink-muted">
+                /{organization.slug}{organization.isOwner ? ` · ${fr ? "Propriétaire" : "Owner"}` : ""}
+              </span>
+            </span>
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand">
+              {switchOrganization.isPending && switchOrganization.variables === organization.slug
+                ? (fr ? "Ouverture…" : "Opening…")
+                : (fr ? "Ouvrir" : "Open")}
+              <ChevronRight className="size-3.5 transition group-hover:translate-x-0.5" aria-hidden />
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
