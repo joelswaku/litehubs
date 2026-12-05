@@ -196,7 +196,23 @@ function VideosPanel({ orgSlug, fr, data }: { orgSlug: string; fr: boolean; data
     },
   });
   const remove = useMutation({
-    mutationFn: (id: string) => del(orgUrl(orgSlug, `documents/${id}`)),
+    // Takes the video off every screen that plays it, then deletes it.
+    mutationFn: async (id: string) => {
+      for (const display of data.displays.filter((item) => item.videoDocumentIds.includes(id))) {
+        const videoDocumentIds = display.videoDocumentIds.filter((videoId) => videoId !== id);
+        await put(orgUrl(orgSlug, `displays/${display.id}`), {
+          name: display.name,
+          siteId: display.siteId,
+          sections: display.sections,
+          rotateSeconds: display.rotateSeconds,
+          videoDocumentIds,
+          videosBetween: videoDocumentIds.length ? display.videosBetween : false,
+          message: display.message,
+          soundEnabled: display.soundEnabled,
+        });
+      }
+      await del(orgUrl(orgSlug, `documents/${id}`));
+    },
     onSuccess: () => toast.success(tr(fr, "Vidéo supprimée.", "Video deleted.")),
     onError: (error) => toast.error(failed(error, fr)),
     onSettled: () => void refresh(),
@@ -247,11 +263,10 @@ function VideosPanel({ orgSlug, fr, data }: { orgSlug: string; fr: boolean; data
                   variant="ghost"
                   disabled={remove.isPending}
                   onClick={() => {
-                    if (screens.length) {
-                      toast.error(tr(fr, `Retirez-la d’abord de : ${screens.join(", ")} (Modifier l’écran).`, `Remove it first from: ${screens.join(", ")} (Edit screen).`));
-                      return;
-                    }
-                    if (window.confirm(tr(fr, `Supprimer la vidéo « ${video.title} » ?`, `Delete video “${video.title}”?`))) remove.mutate(video.id);
+                    const question = screens.length
+                      ? tr(fr, `Supprimer « ${video.title} » ? Elle sera aussi retirée de : ${screens.join(", ")}.`, `Delete “${video.title}”? It will also be removed from: ${screens.join(", ")}.`)
+                      : tr(fr, `Supprimer la vidéo « ${video.title} » ?`, `Delete video “${video.title}”?`);
+                    if (window.confirm(question)) remove.mutate(video.id);
                   }}
                 >
                   <Trash2 className="size-4" />
