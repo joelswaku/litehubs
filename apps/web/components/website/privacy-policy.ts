@@ -24,7 +24,7 @@ export function isPrivacySlug(slug: string | undefined | null): boolean {
 /** Legal entity behind a public brand, when it differs from the brand. */
 export function legalOwnerForHost(host: string | undefined | null): string | null {
   const clean = (host ?? "").replace(/^www\./i, "").toLowerCase();
-  return clean === "congoomega.com" ? "Lakenah LLC" : null;
+  return clean === "congoomega.com" || clean === "lakenah.com" ? "Lakenah LLC" : null;
 }
 
 type Company = {
