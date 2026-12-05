@@ -367,6 +367,10 @@ export function themeCss(key: string | undefined): string {
     // (last, so it also wins over the theme's text colours).
     `${root} :where(.wb-hero .wb-btn:not(.wb-btn-secondary)),${root} :where(.wb-hero .wb-btn:not(.wb-btn-secondary)) *{color:#fff}`,
     `${root} :where(.wb-hero .wb-btn:not(.wb-btn-secondary)){background:var(--website-primary);border:1px solid var(--website-primary)}`,
+    // Same on dark panels (contact, call to action): soft or outline buttons
+    // had dark text on a dark background. White button, dark text there.
+    `${root} :where([data-el="panel"].text-white,[data-el="panel"][class*="bg-slate-950"]) :where(.wb-btn:not(.wb-btn-secondary)),${root} :where([data-el="panel"].text-white,[data-el="panel"][class*="bg-slate-950"]) :where(.wb-btn:not(.wb-btn-secondary)) *{color:#0f172a}`,
+    `${root} :where([data-el="panel"].text-white,[data-el="panel"][class*="bg-slate-950"]) :where(.wb-btn:not(.wb-btn-secondary)){background:#fff;border:1px solid #fff}`,
   ].join("");
 }
 

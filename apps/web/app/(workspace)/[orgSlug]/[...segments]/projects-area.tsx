@@ -2512,7 +2512,8 @@ function ProjectHeader({
       <div className="pointer-events-none absolute -right-8 bottom-0 size-40 rounded-full border border-white/10" />
       <div className="relative flex flex-wrap items-start justify-between gap-5">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Dark header: badges get light text (amber/neutral ones were dark on dark). */}
+          <div className="flex flex-wrap items-center gap-2 [&>*]:text-white! [&>.bg-surface-2]:bg-white/10!">
             <span className="rounded-md border border-white/15 bg-white/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-[.14em] text-emerald-50">
               {project.code}
             </span>
