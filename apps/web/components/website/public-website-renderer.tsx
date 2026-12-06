@@ -1243,6 +1243,8 @@ function PublicSection({
       </div>
     );
   const source = safeImage(text(c, "image"));
+  // Only pages of LiteHubs' own /website/ folder can be embedded.
+  const heroEmbed = /^\/website\/[a-z0-9/_-]+(\.html)?(\?[a-z0-9=&]*)?$/i.test(text(c, "embedUrl")) ? text(c, "embedUrl") : null;
   const secondarySource = safeImage(text(c, "secondary_image"));
   const tertiarySource = safeImage(text(c, "tertiary_image"));
   const heading = text(
@@ -1285,7 +1287,17 @@ function PublicSection({
       return (
         <section className="mx-auto max-w-[1500px] px-3 pt-3 sm:px-6 sm:pt-6 lg:px-8">
           <div data-el="panel" className="wb-hero relative isolate min-h-[590px] overflow-hidden rounded-[2rem] bg-slate-950 text-white shadow-[0_36px_80px_-46px_rgba(15,23,42,.88)] sm:min-h-[650px] sm:rounded-[2.5rem]">
-            {source ? (
+            {heroEmbed ? (
+              // A live animation (3D scene…) served by LiteHubs itself, in place of the photo.
+              <iframe
+                src={heroEmbed}
+                title={heading || website.display_name}
+                loading="lazy"
+                tabIndex={-1}
+                aria-hidden="true"
+                className="wb-hero-img pointer-events-none absolute inset-0 -z-30 size-full border-0 bg-slate-950"
+              />
+            ) : source ? (
               <img
                 src={source}
                 alt={heading || website.display_name}
@@ -1294,7 +1306,7 @@ function PublicSection({
             ) : null}
             {/* The dark shade keeps the text readable over a photo; without a
                 photo it would hide the frame's own colour (same look as before). */}
-            {source ? (
+            {source || heroEmbed ? (
               <div className="wb-hero-shade absolute inset-0 -z-20 bg-gradient-to-r from-slate-950/[.94] via-slate-950/[.66] to-slate-950/[.14]" />
             ) : null}
             <div className="wb-hero-ring absolute -right-24 top-0 -z-10 size-[28rem] rounded-full border border-white/10" />

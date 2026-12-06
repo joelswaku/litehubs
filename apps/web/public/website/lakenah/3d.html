@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Lakenah — Digital Company</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+/* VOICE: confident, global, engineered — a US tech company.
+   IDEA: mission control of a digital company: the planet is the product map.
+   PICTURE: a live 3D globe, arcs from Colorado to China, Dubai and Kinshasa, brand satellites in orbit.
+   COLOUR and TYPE: deep space #050816, electric indigo #6366f1, cyan #22d3ee, one hot accent #f472b6; Space Grotesk + Inter.
+   LAYOUT: fixed full-bleed canvas, scroll chapters drive the camera; text panels slide over it. */
+:root{color-scheme:dark;--bg:#050816;--ink:#eef1ff;--mute:#a3abd6;--ind:#6366f1;--cy:#22d3ee;--pk:#f472b6}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0;text-wrap:balance;letter-spacing:-.02em}
+a{color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<script>if (/[?&]embed=1/.test(location.search)) document.documentElement.classList.add("embed");</script>
+<style>
+.embed header,.embed main,.embed footer,.embed .veil,.embed #loader{display:none!important}
+.embed,.embed body{overflow:hidden;background:transparent}
+#stage{position:fixed;inset:0;z-index:0;display:block;width:100vw;height:100vh}
+.veil{position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(90% 70% at 15% 50%,rgba(5,8,22,.78),transparent 60%),linear-gradient(180deg,rgba(5,8,22,.6),transparent 18%,transparent 82%,rgba(5,8,22,.9))}
+header{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px max(4vw,16px);backdrop-filter:blur(10px);background:rgba(5,8,22,.45);border-bottom:1px solid rgba(255,255,255,.06)}
+.brand{display:flex;align-items:center;gap:10px;font:700 20px "Space Grotesk",sans-serif;text-decoration:none}
+.brand i{width:30px;height:30px;border-radius:9px;background:conic-gradient(from 200deg,var(--cy),var(--ind),var(--pk),var(--cy));display:grid;place-items:center;font-style:normal;font-size:15px;color:#050816}
+.brand small{font:500 11px Inter;color:var(--mute);letter-spacing:.06em}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav a{text-decoration:none;font-size:14px;color:var(--mute);padding:8px 12px;border-radius:99px;transition:.2s}
+nav a:hover{color:var(--ink);background:rgba(255,255,255,.07)}
+.cta{background:var(--ink);color:#050816!important;font-weight:600}
+@media(max-width:720px){nav a:not(.cta){display:none}}
+#loader{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:var(--bg);transition:opacity .8s}
+#loader p{font:500 13px Inter;color:var(--mute)}
+#loader b{display:block;width:180px;height:2px;margin:12px auto 0;background:linear-gradient(90deg,var(--cy),var(--ind));transform-origin:left;animation:ld 1.4s ease-in-out infinite}
+@keyframes ld{0%{transform:scaleX(0)}60%{transform:scaleX(1)}100%{transform:scaleX(1);opacity:0}}
+</style>
+<div id="loader"><p>Booting Lakenah systems<b></b></p></div>
+<canvas id="stage" aria-label="3D globe showing Lakenah's presence in the USA, China, Dubai and DR Congo"></canvas>
+<div class="veil"></div>
+<header>
+  <a class="brand" href="#top"><i>L</i><span>Lakenah<br><small>DIGITAL COMPANY · USA</small></span></a>
+  <nav><a href="#platforms">Platforms</a><a href="#services">Services</a><a href="#global">Global</a><a class="cta" href="#contact">Start a project</a></nav>
+</header>
+
+<style>
+main{position:relative;z-index:2}
+.ch{min-height:100vh;display:flex;align-items:center;padding:110px max(5vw,16px) 60px}
+.panel{max-width:560px}
+.ch.right{justify-content:flex-end}
+.kick{display:inline-flex;align-items:center;gap:8px;font:600 13px Inter;color:var(--cy);margin-bottom:18px;padding:6px 12px;border-radius:99px;background:rgba(34,211,238,.08);border:1px solid rgba(34,211,238,.25)}
+.kick:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--cy);box-shadow:0 0 12px var(--cy)}
+.hero h1{font-size:clamp(40px,6.4vw,84px);margin-bottom:22px}
+.hero h1 em{font-style:normal;background:linear-gradient(90deg,var(--cy),var(--ind) 55%,var(--pk));-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:clamp(32px,4.4vw,52px);margin-bottom:16px}
+.lead{font-size:18px;color:var(--mute);max-width:52ch}
+.btns{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 22px;border-radius:99px;font-weight:600;text-decoration:none;transition:transform .2s,box-shadow .2s}
+.btn.p{background:linear-gradient(90deg,var(--ind),#8b5cf6);box-shadow:0 12px 40px -12px rgba(99,102,241,.8)}
+.btn.s{border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.04)}
+.btn:hover{transform:translateY(-2px)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:34px;max-width:520px}
+.stats div{padding:14px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.stats b{display:block;font:700 26px "Space Grotesk",Inter,sans-serif;color:var(--ink)}
+.stats span{font-size:13px;color:var(--mute)}
+.glass{padding:clamp(22px,3vw,36px);border-radius:28px;background:rgba(10,14,40,.55);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(14px);box-shadow:0 30px 80px -40px rgba(0,0,0,.9)}
+.loc{display:flex;gap:10px;align-items:center;font:600 14px Inter;color:var(--pk);margin-bottom:10px}
+.scrollhint{position:absolute;bottom:26px;left:max(5vw,16px);font-size:13px;color:var(--mute);display:flex;gap:10px;align-items:center}
+.scrollhint i{width:22px;height:34px;border:2px solid var(--mute);border-radius:12px;position:relative}
+.scrollhint i:after{content:"";position:absolute;left:50%;top:6px;width:3px;height:7px;margin-left:-1.5px;border-radius:2px;background:var(--cy);animation:wh 1.6s infinite}
+@keyframes wh{0%{transform:translateY(0);opacity:1}100%{transform:translateY(12px);opacity:0}}
+@media(max-width:720px){.veil{background:linear-gradient(180deg,rgba(5,8,22,.35),rgba(5,8,22,.55) 45%,rgba(5,8,22,.92))}.ch{align-items:flex-end;padding-bottom:40px}.ch.right{justify-content:flex-start}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.lead{font-size:16px}}
+</style>
+<main id="top">
+  <section class="ch hero" data-ch="0">
+    <div class="panel">
+      <span class="kick">US digital company · since day one global</span>
+      <h1>We build the <em>digital future</em> of business.</h1>
+      <p class="lead">Lakenah designs cloud platforms, AI products and mobile apps — and helps companies across the United States go digital. Headquartered in Colorado, working from China to Dubai and Africa.</p>
+      <div class="btns"><a class="btn p" href="#contact">Start your digital project →</a><a class="btn s" href="#platforms">Explore platforms</a></div>
+      <div class="stats"><div><b>4</b><span>Digital platforms</span></div><div><b>4</b><span>Regions</span></div><div><b>EN · FR</b><span>Multilingual</span></div></div>
+    </div>
+    <div class="scrollhint"><i></i>Scroll to fly around the world</div>
+  </section>
+
+  <section class="ch right" data-ch="1">
+    <div class="panel glass">
+      <div class="loc">● Aurora, Colorado — USA</div>
+      <h2>Headquarters. Product. Engineering.</h2>
+      <p class="lead">Lakenah LLC is an American company. Our product, engineering and cloud infrastructure teams are based in Colorado — where every platform is designed, built and secured.</p>
+    </div>
+  </section>
+
+  <section class="ch" data-ch="2">
+    <div class="panel glass">
+      <div class="loc">● China</div>
+      <h2>Technology partners & supply chain.</h2>
+      <p class="lead">Hardware sourcing, manufacturing and technology partners that support our products and our clients’ digital projects.</p>
+    </div>
+  </section>
+
+  <section class="ch right" data-ch="3">
+    <div class="panel glass">
+      <div class="loc">● Dubai — UAE</div>
+      <h2>Our hub between three continents.</h2>
+      <p class="lead">A business hub connecting partners across the Middle East, Africa and Asia for trade, distribution and growth.</p>
+    </div>
+  </section>
+
+  <section class="ch" data-ch="4">
+    <div class="panel glass">
+      <div class="loc">● Kinshasa — DR Congo</div>
+      <h2>Real operations, run on our software.</h2>
+      <p class="lead">Congo Omega and our local teams prove our platforms in the field every day — and bring LiteHubs to African businesses.</p>
+    </div>
+  </section>
+
+  <style>
+  .grid4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:22px}
+  .card{padding:20px;border-radius:20px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);transition:transform .25s,border-color .25s;text-decoration:none;display:block}
+  .card:hover{transform:translateY(-4px);border-color:var(--c)}
+  .card b{display:flex;align-items:center;gap:10px;font:700 19px "Space Grotesk",Inter,sans-serif}
+  .card b:before{content:"";width:12px;height:12px;border-radius:4px;background:var(--c);box-shadow:0 0 16px var(--c)}
+  .card p{margin:8px 0 0;font-size:14px;color:var(--mute)}
+  .card small{display:block;margin-top:10px;font-size:13px;color:var(--c)}
+  @media(max-width:600px){.grid4{grid-template-columns:minmax(0,1fr)}}
+  </style>
+  <section class="ch right" data-ch="5" id="platforms">
+    <div class="panel glass" style="max-width:640px">
+      <span class="kick">Our platforms</span>
+      <h2>Four brands in orbit.</h2>
+      <div class="grid4">
+        <a class="card" style="--c:#6366f1" href="https://litehubs.com"><b>LiteHubs</b><p>Cloud business OS: people, attendance, payroll, projects, hiring and website.</p><small>litehubs.com ↗</small></a>
+        <a class="card" style="--c:#f472b6" href="https://liteevent.com"><b>LiteEvent</b><p>Digital invitations, RSVPs, seating, ticketing and QR check-in.</p><small>liteevent.com ↗</small></a>
+        <a class="card" style="--c:#a855f7" href="https://gobrendy.com"><b>GoBrendy</b><p>AI marketing studio: video ads with voice-over, viral analysis, hooks.</p><small>gobrendy.com ↗</small></a>
+        <a class="card" style="--c:#facc15" href="https://congoomega.com"><b>Congo Omega</b><p>Our venture in the DR Congo, run end-to-end on LiteHubs.</p><small>congoomega.com ↗</small></a>
+      </div>
+    </div>
+  </section>
+
+  <style>
+  .svc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:22px}
+  .svc div{padding:16px;border-radius:18px;background:rgba(99,102,241,.08);border:1px solid rgba(99,102,241,.25)}
+  .svc b{font:700 16px "Space Grotesk",Inter,sans-serif}
+  .svc p{margin:6px 0 0;font-size:13.5px;color:var(--mute)}
+  @media(max-width:600px){.svc{grid-template-columns:minmax(0,1fr)}}
+  </style>
+  <section class="ch" data-ch="6" id="services">
+    <div class="panel glass" style="max-width:720px">
+      <span class="kick">Digital services · USA</span>
+      <h2>Take your business digital — with one partner.</h2>
+      <p class="lead">Strategy, software, marketing and support from the team that builds its own platforms.</p>
+      <div class="svc">
+        <div><b>Digital transformation</b><p>Audit, cloud migration, processes and data.</p></div>
+        <div><b>Websites & apps</b><p>Fast bilingual sites, booking, web and mobile apps.</p></div>
+        <div><b>AI marketing</b><p>Social, SEO and AI video ads with GoBrendy.</p></div>
+        <div><b>Software rollout</b><p>LiteHubs for HR, attendance, payroll, projects.</p></div>
+        <div><b>Event tech</b><p>Invitations, ticketing and QR check-in.</p></div>
+        <div><b>Cloud & security</b><p>Domains, e-mail, hosting, backups, access.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <style>
+  .contact{min-height:100vh;display:grid;place-items:center;text-align:center;padding:120px max(5vw,16px) 40px}
+  .contact h2{font-size:clamp(36px,5.6vw,72px)}
+  .contact .lead{margin:0 auto}
+  footer{position:relative;z-index:2;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:22px max(5vw,16px);font-size:13px;color:var(--mute);border-top:1px solid rgba(255,255,255,.08);background:rgba(5,8,22,.8)}
+  </style>
+  <section class="contact" data-ch="7" id="contact">
+    <div>
+      <span class="kick">Let’s build together</span>
+      <h2>Ready to take your business digital?</h2>
+      <p class="lead">Free consultation · reply within one business day · admin@lakenah.com</p>
+      <div class="btns" style="justify-content:center"><a class="btn p" href="https://lakenah.com/contact">Book a free consultation →</a><a class="btn s" href="https://lakenah.com">Visit lakenah.com</a></div>
+    </div>
+  </section>
+</main>
+<footer><span>© 2026 Lakenah LLC · 17200 E Iliff Ave, Aurora, CO 80013, USA</span><span>USA · China · Dubai · DR Congo</span></footer>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script type="module">
+import * as THREE from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+
+const canvas = document.getElementById("stage");
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setClearColor(0x050816);
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x050816, 0.018);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
+camera.position.set(0, 0, 15);
+
+// ── Stars ──
+{
+  const n = 2600, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const r = 60 + Math.random() * 120, t = Math.random() * Math.PI * 2, p = Math.acos(2 * Math.random() - 1);
+    pos.set([r * Math.sin(p) * Math.cos(t), r * Math.cos(p), r * Math.sin(p) * Math.sin(t)], i * 3);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0x9aa6ff, size: 0.18, transparent: true, opacity: 0.7, fog: false })));
+}
+
+// ── Globe ──
+const R = 4;
+const world = new THREE.Group();
+world.position.set(3.2, 0, 0);
+scene.add(world);
+const globe = new THREE.Group();
+world.add(globe);
+
+const ll = (lat, lon, r = R) => {
+  const phi = (90 - lat) * Math.PI / 180, th = (lon + 180) * Math.PI / 180;
+  return new THREE.Vector3(-r * Math.sin(phi) * Math.cos(th), r * Math.cos(phi), r * Math.sin(phi) * Math.sin(th));
+};
+
+// Land mask: [row, fromCol, toCol] on a 5° grid (row 0 = 90°N, col 0 = 180°W).
+const LAND = [[1,20,32],[2,12,24],[2,22,32],[2,39,41],[2,55,64],[3,3,8],[3,11,22],[3,25,32],[3,40,42],[3,48,71],[4,3,24],[4,26,33],[4,38,71],[5,3,23],[5,26,27],[5,37,70],[6,4,6],[6,9,24],[6,34,35],[6,37,68],[7,10,24],[7,34,64],[7,67,67],[8,11,25],[8,35,64],[9,11,22],[9,34,36],[9,37,62],[9,64,65],[10,11,20],[10,34,35],[10,41,60],[10,61,61],[10,63,64],[11,12,20],[11,34,60],[12,14,16],[12,19,19],[12,33,60],[13,15,16],[13,20,20],[13,32,47],[13,50,54],[13,55,59],[14,17,18],[14,32,46],[14,50,52],[14,55,57],[14,60,60],[15,18,19],[15,32,44],[15,46,46],[15,51,51],[15,55,57],[15,60,60],[16,20,24],[16,33,45],[16,52,52],[16,56,56],[16,61,61],[17,20,26],[17,37,44],[17,55,60],[18,20,28],[18,38,44],[18,56,64],[19,20,29],[19,38,44],[19,57,66],[20,20,28],[20,38,45],[20,62,64],[21,22,28],[21,38,43],[21,45,45],[21,60,65],[22,22,27],[22,38,43],[22,44,45],[22,58,66],[23,22,26],[23,39,42],[23,58,66],[24,21,25],[24,39,41],[24,59,66],[25,21,24],[25,64,65],[25,71,71],[26,21,23],[26,65,65],[26,70,70],[27,21,22],[28,21,21],[33,0,71],[34,0,71],[35,0,71]];
+const isLand = (lat, lon) => {
+  const row = Math.floor((90 - lat) / 5), col = Math.floor((lon + 180) / 5);
+  return LAND.some(([r, a, b]) => r === row && col >= a && col <= b);
+};
+{
+  const N = 16000, land = [], sea = [];
+  for (let i = 0; i < N; i++) {
+    const y = 1 - (i / (N - 1)) * 2, lat = Math.asin(y) * 180 / Math.PI;
+    const lon = ((i * 137.50776) % 360) - 180;
+    (isLand(lat, lon) ? land : sea).push(...ll(lat, lon, R + 0.01).toArray());
+  }
+  const mk = (arr, color, size, op) => {
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3));
+    return new THREE.Points(g, new THREE.PointsMaterial({ color, size, transparent: true, opacity: op, sizeAttenuation: true }));
+  };
+  globe.add(mk(land, 0x8fa2ff, 0.075, 0.95));
+  globe.add(mk(sea.filter((_, i) => Math.floor(i / 3) % 5 === 0), 0x2a3170, 0.04, 0.5));
+}
+// Core sphere + fresnel atmosphere
+globe.add(new THREE.Mesh(new THREE.SphereGeometry(R * 0.995, 64, 64), new THREE.MeshBasicMaterial({ color: 0x070b24 })));
+const atmo = new THREE.Mesh(
+  new THREE.SphereGeometry(R * 1.12, 64, 64),
+  new THREE.ShaderMaterial({
+    transparent: true, side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: "varying vec3 vN;void main(){vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader: "varying vec3 vN;void main(){float i=pow(.72-dot(vN,vec3(0,0,1.)),3.);gl_FragColor=vec4(.3,.55,1.,1.)*i*.75;}",
+  }),
+);
+world.add(atmo);
+
+// ── Locations, pulses, arcs ──
+const PLACES = [
+  { key: "usa", name: "Aurora, CO · HQ", lat: 39.7, lon: -104.8, color: 0x22d3ee },
+  { key: "china", name: "China", lat: 31.2, lon: 121.5, color: 0xa78bfa },
+  { key: "dubai", name: "Dubai · UAE", lat: 25.2, lon: 55.3, color: 0xf472b6 },
+  { key: "congo", name: "Kinshasa · DR Congo", lat: -4.3, lon: 15.3, color: 0xfacc15 },
+];
+const label = (text, color) => {
+  const c = document.createElement("canvas"); c.width = 512; c.height = 128;
+  const x = c.getContext("2d");
+  x.font = "600 46px Inter, sans-serif";
+  const w = x.measureText(text).width + 60;
+  x.fillStyle = "rgba(8,12,36,.82)"; x.strokeStyle = "#" + color.toString(16).padStart(6, "0"); x.lineWidth = 3;
+  x.beginPath(); x.roundRect(4, 24, w, 80, 40); x.fill(); x.stroke();
+  x.fillStyle = "#fff"; x.fillText(text, 34, 80);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
+  s.scale.set(2.4, 0.6, 1); s.center.set(0.02, 0.5);
+  return s;
+};
+const pulses = [];
+PLACES.forEach((p) => {
+  const v = ll(p.lat, p.lon);
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 16), new THREE.MeshBasicMaterial({ color: p.color }));
+  dot.position.copy(v); globe.add(dot);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.14, 40), new THREE.MeshBasicMaterial({ color: p.color, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+  ring.position.copy(v.clone().multiplyScalar(1.002)); ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), v.clone().normalize()); globe.add(ring);
+  pulses.push({ ring, off: Math.random() });
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.7, 6), new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.7 }));
+  beam.position.copy(v.clone().multiplyScalar(1.087)); beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.clone().normalize()); globe.add(beam);
+  const l = label(p.name, p.color); l.position.copy(v.clone().multiplyScalar(1.2)); globe.add(l);
+  p.vec = v;
+});
+const arcMat = (color) => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  uniforms: { t: { value: 0 }, c: { value: new THREE.Color(color) } },
+  vertexShader: "varying float vU;void main(){vU=uv.x;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+  fragmentShader: "uniform float t;uniform vec3 c;varying float vU;void main(){float h=fract(vU-t);float g=smoothstep(.0,.25,h)*smoothstep(.45,.25,h);gl_FragColor=vec4(c,.18+g*1.2);}",
+});
+const arcs = [], travelers = [];
+const hq = PLACES[0];
+PLACES.slice(1).concat([{ vec: PLACES[3].vec, color: 0xfacc15, from: PLACES[2] }]).forEach((p, i) => {
+  const a = (p.from ?? hq).vec, b = p.vec;
+  const pts = [];
+  for (let k = 0; k <= 64; k++) {
+    const t = k / 64, v = a.clone().lerp(b, t).normalize();
+    pts.push(v.multiplyScalar(R + Math.sin(Math.PI * t) * (p.from ? 0.9 : 2.0)));
+  }
+  const curve = new THREE.CatmullRomCurve3(pts);
+  const m = arcMat(p.color);
+  globe.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 96, 0.022, 8), m));
+  arcs.push({ m, speed: 0.25 + i * 0.05 });
+  const tr = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  globe.add(tr); travelers.push({ tr, curve, off: i * 0.27 });
+});
+
+// ── Brand satellites in orbit ──
+const brandTex = (name, sub, c1, c2) => {
+  const c = document.createElement("canvas"); c.width = 640; c.height = 260;
+  const x = c.getContext("2d");
+  const g = x.createLinearGradient(0, 0, 640, 260); g.addColorStop(0, c1); g.addColorStop(1, c2);
+  x.fillStyle = "rgba(10,14,40,.92)"; x.beginPath(); x.roundRect(6, 6, 628, 248, 46); x.fill();
+  x.lineWidth = 6; x.strokeStyle = g; x.stroke();
+  x.fillStyle = g; x.beginPath(); x.roundRect(40, 66, 128, 128, 34); x.fill();
+  x.fillStyle = "#fff"; x.font = "700 74px 'Space Grotesk', sans-serif"; x.textAlign = "center"; x.fillText(name[0], 104, 156);
+  x.textAlign = "left"; x.font = "700 66px 'Space Grotesk', sans-serif"; x.fillText(name, 196, 132);
+  x.fillStyle = "#a3abd6"; x.font = "500 34px Inter, sans-serif"; x.fillText(sub, 198, 184);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+};
+const orbit = new THREE.Group();
+orbit.rotation.set(0.5, 0, -0.32);
+world.add(orbit);
+const BRANDS = [
+  ["LiteHubs", "Business OS", "#6366f1", "#22d3ee"],
+  ["LiteEvent", "Event tech", "#f472b6", "#a855f7"],
+  ["GoBrendy", "AI marketing", "#7c5cff", "#ff5ca8"],
+  ["Congo Omega", "Field venture", "#8b5cf6", "#facc15"],
+];
+const sats = BRANDS.map(([n, s, a, b], i) => {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: brandTex(n, s, a, b), transparent: true, depthWrite: false }));
+  sp.scale.set(2.2, 0.9, 1);
+  orbit.add(sp);
+  return { sp, a: (i / BRANDS.length) * Math.PI * 2 };
+});
+const ringGeo = new THREE.RingGeometry(5.39, 5.41, 180);
+const orbitRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x6366f1, transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
+orbitRing.rotation.x = Math.PI / 2; orbit.add(orbitRing);
+// data particles flowing on the orbit
+const flowN = 160, flowPos = new Float32Array(flowN * 3);
+const flowGeo = new THREE.BufferGeometry(); flowGeo.setAttribute("position", new THREE.BufferAttribute(flowPos, 3));
+orbit.add(new THREE.Points(flowGeo, new THREE.PointsMaterial({ color: 0x22d3ee, size: 0.06, transparent: true, opacity: 0.9 })));
+
+// ── Post-processing ──
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.55, 0.5, 0.3);
+composer.addPass(bloom);
+
+const resize = () => {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); composer.setSize(w, h); bloom.setSize(w, h);
+  camera.aspect = w / h;
+  // Phones: globe centred and a bit further.
+  camera.fov = w < 720 ? 58 : 42;
+  camera.updateProjectionMatrix();
+  world.position.y = w < 720 && !document.documentElement.classList.contains("embed") ? 3.2 : 0;
+};
+addEventListener("resize", resize); resize();
+
+// ── Camera chapters (scroll) ──
+// Rotation of the globe that brings a place to face the camera.
+const faceY = (lon) => -((lon + 180) * Math.PI / 180) + Math.PI / 2 * 3 - Math.PI;
+const state = { rotY: faceY(-50), rotX: 0.3, dist: 15, auto: 1, wx: 3.6 };
+const CH = [
+  { rotY: faceY(-50), rotX: 0.3, dist: 15, wx: 3.6 },
+  { rotY: faceY(hq.lon), rotX: 0.55, dist: 11.5, wx: -3.4 },
+  { rotY: faceY(121.5), rotX: 0.45, dist: 11.5, wx: 3.4 },
+  { rotY: faceY(55.3), rotX: 0.35, dist: 11.5, wx: -3.4 },
+  { rotY: faceY(15.3), rotX: 0.05, dist: 11.5, wx: 3.4 },
+  { rotY: faceY(15.3) + 1.2, rotX: 0.3, dist: 16, wx: -3.8 },
+  { rotY: faceY(15.3) + 2.4, rotX: 0.2, dist: 15, wx: 4.2 },
+  { rotY: faceY(15.3) + 3.4, rotX: 0.3, dist: 19, wx: 0 },
+];
+const { gsap } = window;
+const embed = document.documentElement.classList.contains("embed");
+if (embed && gsap) {
+  // Inside a website hero: the globe tours the four places by itself.
+  let i = 0;
+  const tour = () => {
+    i = (i % 4) + 1;
+    state.auto = 0;
+    gsap.to(state, { ...CH[i], rotY: CH[i].rotY - spin, dist: 13.5, duration: reduce ? 0 : 2.4, ease: "power3.inOut", overwrite: true });
+  };
+  state.dist = 13.5;
+  setInterval(tour, 4200);
+} else if (gsap && window.ScrollTrigger) {
+  gsap.registerPlugin(window.ScrollTrigger);
+  document.querySelectorAll("[data-ch]").forEach((el) => {
+    const target = CH[+el.dataset.ch];
+    window.ScrollTrigger.create({
+      trigger: el, start: "top 60%", end: "bottom 40%",
+      onToggle: (st) => {
+        if (!st.isActive) return;
+        // A place chapter stops the slow spin and brings that place to the front.
+        const place = +el.dataset.ch >= 1 && +el.dataset.ch <= 4;
+        state.auto = place ? 0 : 1;
+        gsap.to(state, { ...target, rotY: target.rotY - (place ? spin : 0), duration: reduce ? 0 : 2.2, ease: "power3.inOut", overwrite: true });
+      },
+    });
+    const panel = el.querySelector(".panel, div");
+    if (panel && !reduce) gsap.from(panel, { y: 60, opacity: 0, duration: 1, ease: "power3.out", scrollTrigger: { trigger: el, start: "top 75%" } });
+  });
+  if (!reduce) gsap.from(".hero .panel > *", { y: 30, opacity: 0, duration: 1, stagger: 0.12, ease: "power3.out", delay: 0.3 });
+}
+
+// ── Pointer parallax ──
+const mouse = { x: 0, y: 0 };
+addEventListener("pointermove", (e) => { mouse.x = e.clientX / innerWidth - 0.5; mouse.y = e.clientY / innerHeight - 0.5; });
+
+const clock = new THREE.Clock();
+let spin = 0;
+const loop = () => {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  if (!reduce) spin += dt * 0.04 * state.auto;
+  const narrow = innerWidth < 720 || embed;
+  world.position.x = narrow ? 0 : state.wx;
+  globe.rotation.y = state.rotY + spin;
+  globe.rotation.x = state.rotX;
+  camera.position.lerp(new THREE.Vector3(mouse.x * 1.2, -mouse.y * 0.8, state.dist), 0.06);
+  camera.lookAt(world.position.x * 0.35, world.position.y * 0.5, 0);
+  arcs.forEach((a) => (a.m.uniforms.t.value = t * a.speed));
+  travelers.forEach((v) => v.tr.position.copy(v.curve.getPoint((t * 0.22 + v.off) % 1)));
+  pulses.forEach((p) => { const k = (t * 0.6 + p.off) % 1; p.ring.scale.setScalar(1 + k * 4); p.ring.material.opacity = 1 - k; });
+  sats.forEach((s, i) => { const a = s.a + t * 0.18; s.sp.position.set(Math.cos(a) * 5.4, Math.sin(t * 0.8 + i) * 0.25, Math.sin(a) * 5.4); });
+  for (let i = 0; i < flowN; i++) { const a = (i / flowN) * Math.PI * 2 + t * 0.5; flowPos.set([Math.cos(a) * 5.4, 0, Math.sin(a) * 5.4], i * 3); }
+  flowGeo.attributes.position.needsUpdate = true;
+  atmo.rotation.y = t * 0.02;
+  composer.render();
+  requestAnimationFrame(loop);
+};
+loop();
+requestAnimationFrame(() => { const l = document.getElementById("loader"); l.style.opacity = 0; setTimeout(() => l.remove(), 900); });
+</script>
+</body>
+</html>

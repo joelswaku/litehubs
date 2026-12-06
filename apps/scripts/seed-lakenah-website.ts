@@ -191,6 +191,8 @@ function pages(): PageDef[] {
             bodyEn: "Lakenah is a US technology company. We create cloud platforms, AI products and mobile apps — and we help companies across the United States go digital.",
             bodyFr: "Lakenah est une entreprise technologique américaine. Nous créons des plateformes cloud, des produits IA et des applications mobiles — et nous aidons les entreprises à passer au numérique.",
             imageUrl: IMAGES.hero,
+            // Live 3D globe (USA HQ → China, Dubai, DR Congo, brands in orbit).
+            embedUrl: "/website/lakenah/3d.html?embed=1",
             primaryLabelEn: "Start your digital project", primaryLabelFr: "Lancer votre projet digital", primaryHref: "/services",
             secondaryLabelEn: "Our platforms", secondaryLabelFr: "Nos plateformes", secondaryHref: "/activites",
             ...heroBadges,

@@ -54,6 +54,12 @@ const nextConfig: NextConfig = {
           { key: "X-DNS-Prefetch-Control", value: "off" },
         ],
       },
+      {
+        // Website animations (3D scenes) are shown inside the sites' own
+        // pages: same-origin framing only.
+        source: "/website/:path*",
+        headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }],
+      },
     ];
   },
 
