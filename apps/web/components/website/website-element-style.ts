@@ -694,6 +694,7 @@ const ANIMATIONS: Record<string, { hidden?: string; hover?: string; text?: "word
   "slide-left": { hidden: "opacity:0;transform:translateX(28px)", hover: "transform:translateX(-6px)" },
   "slide-right": { hidden: "opacity:0;transform:translateX(-28px)", hover: "transform:translateX(6px)" },
   zoom: { hidden: "opacity:0;transform:scale(.94)", hover: "transform:scale(1.035)" },
+  "tilt-up": { hidden: "opacity:0;transform:perspective(900px) rotateX(28deg) translateY(48px)", hover: "transform:perspective(900px) rotateX(5deg) rotateY(-6deg)" },
   words: { text: "words" },
   typewriter: { text: "type" },
 };

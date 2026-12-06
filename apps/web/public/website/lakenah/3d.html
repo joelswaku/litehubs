@@ -51,7 +51,7 @@ nav a:hover{color:var(--ink);background:rgba(255,255,255,.07)}
 
 <style>
 main{position:relative;z-index:2}
-.ch{min-height:100vh;display:flex;align-items:center;padding:110px max(5vw,16px) 60px}
+.ch{position:relative;min-height:100vh;display:flex;align-items:center;padding:110px max(5vw,16px) 60px}
 .panel{max-width:560px}
 .ch.right{justify-content:flex-end}
 .kick{display:inline-flex;align-items:center;gap:8px;font:600 13px Inter;color:var(--cy);margin-bottom:18px;padding:6px 12px;border-radius:99px;background:rgba(34,211,238,.08);border:1px solid rgba(34,211,238,.25)}
@@ -86,7 +86,7 @@ h2{font-size:clamp(32px,4.4vw,52px);margin-bottom:16px}
       <div class="btns"><a class="btn p" href="#contact">Start your digital project →</a><a class="btn s" href="#platforms">Explore platforms</a></div>
       <div class="stats"><div><b>4</b><span>Digital platforms</span></div><div><b>4</b><span>Regions</span></div><div><b>EN · FR</b><span>Multilingual</span></div></div>
     </div>
-    <div class="scrollhint"><i></i>Scroll to fly around the world</div>
+    <div class="scrollhint" style="position:absolute"><i></i>Scroll to fly around the world</div>
   </section>
 
   <section class="ch right" data-ch="1">
@@ -174,7 +174,7 @@ h2{font-size:clamp(32px,4.4vw,52px);margin-bottom:16px}
   footer{position:relative;z-index:2;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:22px max(5vw,16px);font-size:13px;color:var(--mute);border-top:1px solid rgba(255,255,255,.08);background:rgba(5,8,22,.8)}
   </style>
   <section class="contact" data-ch="7" id="contact">
-    <div>
+    <div class="glass" style="max-width:860px">
       <span class="kick">Let’s build together</span>
       <h2>Ready to take your business digital?</h2>
       <p class="lead">Free consultation · reply within one business day · admin@lakenah.com</p>
@@ -383,7 +383,7 @@ const CH = [
   { rotY: faceY(15.3), rotX: 0.05, dist: 11.5, wx: 3.4 },
   { rotY: faceY(15.3) + 1.2, rotX: 0.3, dist: 16, wx: -3.8 },
   { rotY: faceY(15.3) + 2.4, rotX: 0.2, dist: 15, wx: 4.2 },
-  { rotY: faceY(15.3) + 3.4, rotX: 0.3, dist: 19, wx: 0 },
+  { rotY: faceY(15.3) + 3.4, rotX: 0.3, dist: 30, wx: 0 },
 ];
 const { gsap } = window;
 const embed = document.documentElement.classList.contains("embed");

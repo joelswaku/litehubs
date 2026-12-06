@@ -57,8 +57,10 @@ type PageDef = {
   navFr: string; navEn: string;
   titleFr: string; titleEn: string;
   descFr: string; descEn: string;
-  template: "company" | "operations" | "contact" | "legal" | "blank";
+  template: "company" | "operations" | "contact" | "legal" | "blank" | "careers";
   isHome?: boolean;
+  /** Menus showing the link (default: every menu). */
+  menu?: Array<"topbar" | "header" | "footer">;
   sections?: Section[]; // omitted = keep the builder's own blocks (legal page)
 };
 
@@ -95,7 +97,7 @@ function reveal(items = 0, extra: Record<string, unknown> = {}): Record<string, 
     buttons: { animType: "slide-up", animDuration: 700, animDelay: 250 },
     media: { animType: "zoom", animDuration: 900 },
   };
-  for (let i = 0; i < items; i++) styles[`item:${i}`] = { animType: "slide-up", animDuration: 700, animDelay: 110 * i };
+  for (let i = 0; i < items; i++) styles[`item:${i}`] = { animType: "tilt-up", animDuration: 900, animDelay: 120 * i };
   return { ...styles, ...extra };
 }
 /** Hero: title word by word, then text, buttons and badges. */
@@ -283,62 +285,6 @@ function pages(): PageDef[] {
       ],
     },
     {
-      slug: "experience", template: "company",
-      navEn: "Experience", navFr: "Expérience",
-      titleEn: "Lakenah in 3D — fly around our digital world", titleFr: "Lakenah en 3D — survolez notre monde numérique",
-      descEn: "An interactive 3D globe: Lakenah’s headquarters in the USA, our presence in China, Dubai and DR Congo, and our four platforms in orbit.",
-      descFr: "Un globe 3D interactif : le siège de Lakenah aux États-Unis, notre présence en Chine, à Dubaï et en RD Congo, et nos quatre plateformes en orbite.",
-      sections: [
-        {
-          type: "hero",
-          content: {
-            kickerEn: "LAKENAH EXPERIENCE · 3D", kickerFr: "EXPÉRIENCE LAKENAH · 3D",
-            titleEn: "Fly around the Lakenah digital world.",
-            titleFr: "Survolez le monde numérique de Lakenah.",
-            bodyEn: "A live 3D globe built with WebGL: data flows from our US headquarters to China, Dubai and the DR Congo, with our four platforms in orbit. Launch the full experience and scroll to travel.",
-            bodyFr: "Un globe 3D en direct, construit en WebGL : les données partent de notre siège américain vers la Chine, Dubaï et la RD Congo, avec nos quatre plateformes en orbite. Lancez l’expérience complète et faites défiler pour voyager.",
-            imageUrl: IMAGES.global,
-            embedUrl: "/website/lakenah/3d.html?embed=1",
-            primaryLabelEn: "Launch the full 3D experience", primaryLabelFr: "Lancer l’expérience 3D complète", primaryHref: "/website/lakenah/3d.html",
-            secondaryLabelEn: "Build yours with us", secondaryLabelFr: "Créons la vôtre", secondaryHref: "/contact",
-            badge1En: "", badge1Fr: "",
-            badge2En: "three.js · WebGL · GSAP", badge2Fr: "three.js · WebGL · GSAP",
-            badge3En: "Works on phone and desktop", badge3Fr: "Sur téléphone et ordinateur",
-            elementStyles: heroReveal,
-          },
-        },
-        {
-          type: "feature_grid",
-          content: {
-            kickerEn: "WHAT YOU ARE SEEING", kickerFr: "CE QUE VOUS VOYEZ",
-            titleEn: "Our company, as a living map.", titleFr: "Notre entreprise, en carte vivante.",
-            items: [
-              { titleEn: "Four regions", titleFr: "Quatre régions", tagEn: "GLOBE", tagFr: "GLOBE", bodyEn: "Aurora, Colorado (HQ), China, Dubai and Kinshasa light up where Lakenah works.", bodyFr: "Aurora (Colorado, siège), la Chine, Dubaï et Kinshasa s’allument là où Lakenah travaille." },
-              { titleEn: "Live data flows", titleFr: "Flux de données", tagEn: "ARCS", tagFr: "ARCS", bodyEn: "Glowing arcs carry data from our US headquarters to every region, in real time.", bodyFr: "Des arcs lumineux transportent les données de notre siège américain vers chaque région." },
-              { titleEn: "Platforms in orbit", titleFr: "Plateformes en orbite", tagEn: "SATELLITES", tagFr: "SATELLITES", bodyEn: "LiteHubs, LiteEvent, GoBrendy and Congo Omega circle the planet like satellites.", bodyFr: "LiteHubs, LiteEvent, GoBrendy et Congo Omega tournent autour de la planète comme des satellites." },
-            ],
-            elementStyles: reveal(3),
-          },
-        },
-        {
-          type: "feature_grid",
-          content: {
-            kickerEn: "FOR YOUR BRAND", kickerFr: "POUR VOTRE MARQUE",
-            titleEn: "Interactive 3D for your business.", titleFr: "De la 3D interactive pour votre entreprise.",
-            bodyEn: "We create the same kind of experience for your products and launches: 3D product viewers, animated landing pages and scroll stories that make visitors stop and stay.",
-            bodyFr: "Nous créons le même type d’expérience pour vos produits et lancements : produits en 3D, pages animées et histoires au défilement qui retiennent les visiteurs.",
-            items: [
-              { titleEn: "3D product viewer", titleFr: "Produit en 3D", bodyEn: "Your product rotating in the browser, from every angle.", bodyFr: "Votre produit qui tourne dans le navigateur, sous tous les angles." },
-              { titleEn: "Animated landing pages", titleFr: "Pages animées", bodyEn: "Launch pages with motion that tells your story.", bodyFr: "Des pages de lancement animées qui racontent votre histoire." },
-              { titleEn: "Scroll experiences", titleFr: "Expériences au défilement", bodyEn: "The camera moves as visitors scroll — memorable and shareable.", bodyFr: "La caméra bouge au défilement — mémorable et partageable." },
-            ],
-            elementStyles: reveal(3),
-          },
-        },
-        ctaBlock("Want a 3D experience for your brand?", "Une expérience 3D pour votre marque ?"),
-      ],
-    },
-    {
       slug: "services", template: "company",
       navEn: "Services", navFr: "Services",
       titleEn: "Digital transformation & marketing services — Lakenah", titleFr: "Services de transformation numérique et marketing — Lakenah",
@@ -466,7 +412,7 @@ function pages(): PageDef[] {
       ],
     },
     {
-      slug: "notre-entreprise", template: "company",
+      slug: "notre-entreprise", template: "company", menu: ["footer"],
       navEn: "Company", navFr: "Entreprise",
       titleEn: "About Lakenah", titleFr: "À propos de Lakenah",
       descEn: "Lakenah LLC: a US digital company, its mission, its values and its global footprint.",
@@ -516,7 +462,7 @@ function pages(): PageDef[] {
       ],
     },
     {
-      slug: "presence", template: "company",
+      slug: "presence", template: "company", menu: ["footer"],
       navEn: "Global", navFr: "International",
       titleEn: "Global presence — USA, China, Dubai, DR Congo", titleFr: "Présence mondiale — USA, Chine, Dubaï, RD Congo",
       descEn: "Lakenah is headquartered in the United States with presence in China, Dubai (UAE) and the DR Congo.",
@@ -547,6 +493,211 @@ function pages(): PageDef[] {
           },
         },
         ctaBlock("Want to work with us in your region?", "Travailler avec nous dans votre région ?"),
+      ],
+    },
+    {
+      slug: "realisations", template: "company",
+      navEn: "Our work", navFr: "Réalisations",
+      titleEn: "Our work — products and projects built by Lakenah", titleFr: "Nos réalisations — produits et projets créés par Lakenah",
+      descEn: "Platforms, apps, AI tools and websites designed, built and run by Lakenah.",
+      descFr: "Plateformes, applications, outils IA et sites conçus, développés et exploités par Lakenah.",
+      sections: [
+        {
+          type: "hero",
+          content: {
+            kickerEn: "OUR WORK", kickerFr: "NOS RÉALISATIONS",
+            titleEn: "Built by Lakenah. Running in the real world.",
+            titleFr: "Créé par Lakenah. En service dans le monde réel.",
+            bodyEn: "Everything here was designed, built and is operated by our own team — the best proof of what we can build for you.",
+            bodyFr: "Tout ce qui suit a été conçu, développé et est exploité par notre équipe — la meilleure preuve de ce que nous pouvons créer pour vous.",
+            imageUrl: IMAGES.services,
+            primaryLabelEn: "Start your project", primaryLabelFr: "Lancer votre projet", primaryHref: "/contact",
+            secondaryLabelEn: "Our services", secondaryLabelFr: "Nos services", secondaryHref: "/services",
+            ...heroBadges,
+            elementStyles: heroReveal,
+          },
+        },
+        {
+          type: "feature_grid",
+          content: {
+            kickerEn: "CASE STUDIES", kickerFr: "ÉTUDES DE CAS",
+            titleEn: "Products we designed, built and run.", titleFr: "Des produits que nous concevons, créons et exploitons.",
+            items: [
+              { titleEn: "LiteHubs — business platform", titleFr: "LiteHubs — plateforme de gestion", imageUrl: LOGOS.litehubs, tagEn: "SAAS", tagFr: "SAAS", bodyEn: "Multi-company cloud platform: HR, attendance, payroll, projects, website builder and owner portfolio, in English and French.", bodyFr: "Plateforme cloud multi-entreprises : RH, présences, paie, projets, créateur de site et portefeuille du propriétaire, en anglais et en français.", href: BRANDS.litehubs, linkEn: "Visit", linkFr: "Voir" },
+              { titleEn: "Congo Omega — digitalized operations", titleFr: "Congo Omega — opérations numérisées", imageUrl: LOGOS.congoomega, tagEn: "DIGITAL TRANSFORMATION", tagFr: "TRANSFORMATION", bodyEn: "A company in the DR Congo run end-to-end on LiteHubs: teams, daily work, reporting, website and customer area.", bodyFr: "Une entreprise en RD Congo gérée de bout en bout sur LiteHubs : équipes, travail quotidien, rapports, site et espace client.", href: BRANDS.congoomega, linkEn: "Visit", linkFr: "Voir" },
+              { titleEn: "LiteEvent — web & mobile apps", titleFr: "LiteEvent — applications web et mobile", imageUrl: LOGOS.liteevent, tagEn: "APPS", tagFr: "APPS", bodyEn: "Event platform with a mobile app: invitations, RSVPs, seating plans, ticketing and QR check-in.", bodyFr: "Plateforme événementielle avec application mobile : invitations, confirmations, plan de table, billetterie et entrée QR.", href: BRANDS.liteevent, linkEn: "Visit", linkFr: "Voir" },
+              { titleEn: "GoBrendy — AI video studio", titleFr: "GoBrendy — studio vidéo IA", imageUrl: LOGOS.gobrendy, tagEn: "AI", tagFr: "IA", bodyEn: "AI video ads with voice-over, viral video analysis and a hook lab for social media marketing.", bodyFr: "Pubs vidéo IA avec voix off, analyse des vidéos virales et laboratoire d’accroches pour les réseaux sociaux.", href: BRANDS.gobrendy, linkEn: "Visit", linkFr: "Voir" },
+            ],
+            elementStyles: reveal(4),
+          },
+        },
+        {
+          type: "image_callout",
+          content: {
+            kickerEn: "3D & INTERACTIVE", kickerFr: "3D ET INTERACTIF",
+            titleEn: "This website, in 3D.", titleFr: "Ce site, en 3D.",
+            bodyEn: "Our own 3D globe experience, built with WebGL: the kind of interactive page we create for product launches and brands.",
+            bodyFr: "Notre propre expérience de globe 3D, construite en WebGL : le type de page interactive que nous créons pour les lancements et les marques.",
+            imageUrl: IMAGES.global,
+            buttonLabelEn: "Open the experience", buttonLabelFr: "Ouvrir l’expérience", buttonHref: "/experience",
+            elementStyles: reveal(),
+          },
+        },
+        ctaBlock("Your project could be next.", "Votre projet pourrait être le prochain."),
+      ],
+    },
+    {
+      slug: "experience", template: "company",
+      navEn: "Experience", navFr: "Expérience",
+      titleEn: "Lakenah in 3D — fly around our digital world", titleFr: "Lakenah en 3D — survolez notre monde numérique",
+      descEn: "An interactive 3D globe: Lakenah’s headquarters in the USA, our presence in China, Dubai and DR Congo, and our four platforms in orbit.",
+      descFr: "Un globe 3D interactif : le siège de Lakenah aux États-Unis, notre présence en Chine, à Dubaï et en RD Congo, et nos quatre plateformes en orbite.",
+      sections: [
+        {
+          type: "hero",
+          content: {
+            kickerEn: "LAKENAH EXPERIENCE · 3D", kickerFr: "EXPÉRIENCE LAKENAH · 3D",
+            titleEn: "Fly around the Lakenah digital world.",
+            titleFr: "Survolez le monde numérique de Lakenah.",
+            bodyEn: "A live 3D globe built with WebGL: data flows from our US headquarters to China, Dubai and the DR Congo, with our four platforms in orbit. Launch the full experience and scroll to travel.",
+            bodyFr: "Un globe 3D en direct, construit en WebGL : les données partent de notre siège américain vers la Chine, Dubaï et la RD Congo, avec nos quatre plateformes en orbite. Lancez l’expérience complète et faites défiler pour voyager.",
+            imageUrl: IMAGES.global,
+            embedUrl: "/website/lakenah/3d.html?embed=1",
+            primaryLabelEn: "Launch the full 3D experience", primaryLabelFr: "Lancer l’expérience 3D complète", primaryHref: "/website/lakenah/3d.html",
+            secondaryLabelEn: "Build yours with us", secondaryLabelFr: "Créons la vôtre", secondaryHref: "/contact",
+            badge1En: "", badge1Fr: "",
+            badge2En: "three.js · WebGL · GSAP", badge2Fr: "three.js · WebGL · GSAP",
+            badge3En: "Works on phone and desktop", badge3Fr: "Sur téléphone et ordinateur",
+            elementStyles: heroReveal,
+          },
+        },
+        {
+          type: "feature_grid",
+          content: {
+            kickerEn: "WHAT YOU ARE SEEING", kickerFr: "CE QUE VOUS VOYEZ",
+            titleEn: "Our company, as a living map.", titleFr: "Notre entreprise, en carte vivante.",
+            items: [
+              { titleEn: "Four regions", titleFr: "Quatre régions", tagEn: "GLOBE", tagFr: "GLOBE", bodyEn: "Aurora, Colorado (HQ), China, Dubai and Kinshasa light up where Lakenah works.", bodyFr: "Aurora (Colorado, siège), la Chine, Dubaï et Kinshasa s’allument là où Lakenah travaille." },
+              { titleEn: "Live data flows", titleFr: "Flux de données", tagEn: "ARCS", tagFr: "ARCS", bodyEn: "Glowing arcs carry data from our US headquarters to every region, in real time.", bodyFr: "Des arcs lumineux transportent les données de notre siège américain vers chaque région." },
+              { titleEn: "Platforms in orbit", titleFr: "Plateformes en orbite", tagEn: "SATELLITES", tagFr: "SATELLITES", bodyEn: "LiteHubs, LiteEvent, GoBrendy and Congo Omega circle the planet like satellites.", bodyFr: "LiteHubs, LiteEvent, GoBrendy et Congo Omega tournent autour de la planète comme des satellites." },
+            ],
+            elementStyles: reveal(3),
+          },
+        },
+        {
+          type: "feature_grid",
+          content: {
+            kickerEn: "FOR YOUR BRAND", kickerFr: "POUR VOTRE MARQUE",
+            titleEn: "Interactive 3D for your business.", titleFr: "De la 3D interactive pour votre entreprise.",
+            bodyEn: "We create the same kind of experience for your products and launches: 3D product viewers, animated landing pages and scroll stories that make visitors stop and stay.",
+            bodyFr: "Nous créons le même type d’expérience pour vos produits et lancements : produits en 3D, pages animées et histoires au défilement qui retiennent les visiteurs.",
+            items: [
+              { titleEn: "3D product viewer", titleFr: "Produit en 3D", bodyEn: "Your product rotating in the browser, from every angle.", bodyFr: "Votre produit qui tourne dans le navigateur, sous tous les angles." },
+              { titleEn: "Animated landing pages", titleFr: "Pages animées", bodyEn: "Launch pages with motion that tells your story.", bodyFr: "Des pages de lancement animées qui racontent votre histoire." },
+              { titleEn: "Scroll experiences", titleFr: "Expériences au défilement", bodyEn: "The camera moves as visitors scroll — memorable and shareable.", bodyFr: "La caméra bouge au défilement — mémorable et partageable." },
+            ],
+            elementStyles: reveal(3),
+          },
+        },
+        ctaBlock("Want a 3D experience for your brand?", "Une expérience 3D pour votre marque ?"),
+      ],
+    },
+    {
+      slug: "partenaires", template: "company", menu: ["footer"],
+      navEn: "Partners & investors", navFr: "Partenaires et investisseurs",
+      titleEn: "Partners & investors — grow with Lakenah", titleFr: "Partenaires et investisseurs — grandir avec Lakenah",
+      descEn: "Reseller, technology, distribution and investment partnerships with Lakenah in the USA, China, Dubai and Africa.",
+      descFr: "Partenariats de revente, technologie, distribution et investissement avec Lakenah aux États-Unis, en Chine, à Dubaï et en Afrique.",
+      sections: [
+        {
+          type: "hero",
+          content: {
+            kickerEn: "PARTNERS & INVESTORS", kickerFr: "PARTENAIRES ET INVESTISSEURS",
+            titleEn: "Grow with a US digital company on three continents.",
+            titleFr: "Grandissez avec une entreprise numérique américaine présente sur trois continents.",
+            bodyEn: "We work with resellers, technology partners, distributors and investors who want to bring digital tools to more businesses.",
+            bodyFr: "Nous travaillons avec des revendeurs, des partenaires technologiques, des distributeurs et des investisseurs qui veulent apporter le numérique à plus d’entreprises.",
+            imageUrl: IMAGES.global,
+            primaryLabelEn: "Become a partner", primaryLabelFr: "Devenir partenaire", primaryHref: "/contact",
+            secondaryLabelEn: "Our platforms", secondaryLabelFr: "Nos plateformes", secondaryHref: "/activites",
+            ...heroBadges,
+            elementStyles: heroReveal,
+          },
+        },
+        {
+          type: "feature_grid",
+          content: {
+            kickerEn: "WAYS TO PARTNER", kickerFr: "FAÇONS DE COLLABORER",
+            titleEn: "Find the partnership that fits.", titleFr: "Trouvez le partenariat qui vous convient.",
+            items: [
+              { titleEn: "Resellers & agencies", titleFr: "Revendeurs et agences", bodyEn: "Offer LiteHubs, LiteEvent and GoBrendy to your clients.", bodyFr: "Proposez LiteHubs, LiteEvent et GoBrendy à vos clients." },
+              { titleEn: "Technology partners", titleFr: "Partenaires technologiques", bodyEn: "Integrations, hardware and services that complete our platforms.", bodyFr: "Intégrations, matériel et services qui complètent nos plateformes." },
+              { titleEn: "Regional distribution", titleFr: "Distribution régionale", bodyEn: "Bring our products to businesses in Africa, the Middle East and Asia.", bodyFr: "Apportez nos produits aux entreprises d’Afrique, du Moyen-Orient et d’Asie." },
+              { titleEn: "Investors", titleFr: "Investisseurs", bodyEn: "Support the growth of a multi-product digital company.", bodyFr: "Soutenez la croissance d’une entreprise numérique multi-produits." },
+            ],
+            elementStyles: reveal(4),
+          },
+        },
+        {
+          type: "rich_text",
+          content: {
+            kickerEn: "WHY LAKENAH", kickerFr: "POURQUOI LAKENAH",
+            titleEn: "Products that already run real businesses.",
+            titleFr: "Des produits qui font déjà tourner de vraies entreprises.",
+            bodyEn: "Our platforms are in production today, used by our own companies and customers. A US company with presence in China, Dubai and the DR Congo gives partners a bridge between markets.",
+            bodyFr: "Nos plateformes sont en production aujourd’hui, utilisées par nos propres entreprises et nos clients. Une société américaine présente en Chine, à Dubaï et en RD Congo offre aux partenaires un pont entre les marchés.",
+            elementStyles: reveal(),
+          },
+        },
+        ctaBlock("Let’s talk partnership.", "Parlons partenariat."),
+      ],
+    },
+    {
+      slug: "carrieres", template: "careers", menu: ["footer"],
+      navEn: "Careers", navFr: "Carrières",
+      titleEn: "Careers at Lakenah", titleFr: "Carrières chez Lakenah",
+      descEn: "Join Lakenah: product, engineering, marketing and operations roles in the USA and the DR Congo.",
+      descFr: "Rejoignez Lakenah : postes en produit, ingénierie, marketing et opérations aux États-Unis et en RD Congo.",
+      sections: [
+        {
+          type: "hero",
+          content: {
+            kickerEn: "CAREERS", kickerFr: "CARRIÈRES",
+            titleEn: "Build the digital future with us.",
+            titleFr: "Construisez l’avenir numérique avec nous.",
+            bodyEn: "We are a small team building products used on several continents. Join us in the USA or the DR Congo.",
+            bodyFr: "Nous sommes une petite équipe qui crée des produits utilisés sur plusieurs continents. Rejoignez-nous aux États-Unis ou en RD Congo.",
+            imageUrl: IMAGES.hero,
+            primaryLabelEn: "See open roles", primaryLabelFr: "Voir les postes", primaryHref: "#careers",
+            secondaryLabelEn: "About Lakenah", secondaryLabelFr: "À propos de Lakenah", secondaryHref: "/notre-entreprise",
+            ...heroBadges,
+            elementStyles: heroReveal,
+          },
+        },
+        {
+          type: "feature_grid",
+          content: {
+            kickerEn: "WHY JOIN", kickerFr: "POURQUOI NOUS REJOINDRE",
+            titleEn: "Real products. Real impact.", titleFr: "De vrais produits. Un vrai impact.",
+            items: [
+              { titleEn: "Ship what matters", titleFr: "Livrer ce qui compte", bodyEn: "Your work goes live on platforms used by real businesses.", bodyFr: "Votre travail part en production sur des plateformes utilisées par de vraies entreprises." },
+              { titleEn: "Global team", titleFr: "Équipe internationale", bodyEn: "Work across the USA, Africa, the Middle East and Asia.", bodyFr: "Travaillez entre les États-Unis, l’Afrique, le Moyen-Orient et l’Asie." },
+              { titleEn: "Learn fast", titleFr: "Apprendre vite", bodyEn: "Cloud, AI, mobile and marketing — all in one company.", bodyFr: "Cloud, IA, mobile et marketing — dans une seule entreprise." },
+            ],
+            elementStyles: reveal(3),
+          },
+        },
+        {
+          type: "careers",
+          content: {
+            anchor: "careers",
+            titleEn: "Open roles", titleFr: "Postes ouverts",
+            bodyEn: "Our current openings are published here. Don’t see your role? Write to us anyway.",
+            bodyFr: "Nos offres en cours sont publiées ici. Votre poste n’y est pas ? Écrivez-nous quand même.",
+            buttonLabelEn: "View roles", buttonLabelFr: "Voir les postes",
+            elementStyles: reveal(),
+          },
+        },
       ],
     },
     {
@@ -616,7 +767,7 @@ function pages(): PageDef[] {
     },
     {
       // Privacy page: the builder's own legal blocks are kept as they are.
-      slug: "confidentialite", template: "legal",
+      slug: "confidentialite", template: "legal", menu: ["footer"],
       navEn: "Privacy", navFr: "Confidentialité",
       titleEn: "Privacy policy", titleFr: "Politique de confidentialité",
       descEn: "How Lakenah LLC protects your data.", descFr: "Comment Lakenah LLC protège vos données.",
@@ -664,6 +815,19 @@ const LAKENAH_DESIGN = {
 };
 
 /* ------------------------------------------------------------------ runner */
+
+/** Block widths: bands of figures and calls to action span the screen, texts
+ * and questions sit in a narrower card, images alternate. */
+function withLayout(content: Record<string, unknown>, type: string, sameTypeBefore: number): Record<string, unknown> {
+  if (content.layout) return content;
+  const layout =
+    type === "metrics" || type === "cta" ? "full"
+    : type === "faq" || type === "rich_text" || type === "contact" ? "narrow"
+    : type === "image_callout" ? (sameTypeBefore % 2 === 0 ? "full" : "narrow")
+    : type === "feature_grid" && Array.isArray(content.items) && content.items.length <= 3 ? "narrow"
+    : undefined;
+  return layout ? { ...content, layout } : content;
+}
 
 /** Cards without a tag show none (the renderer would otherwise print "IMPACT"). */
 function withoutDefaultTags(section: Section): Record<string, unknown> {
@@ -747,13 +911,14 @@ async function main(): Promise<void> {
       seoTitleFr: def.titleFr.slice(0, 180), seoTitleEn: def.titleEn.slice(0, 180),
       seoDescriptionFr: def.descFr.slice(0, 320), seoDescriptionEn: def.descEn.slice(0, 320),
       templateCode: def.template,
+      ...(def.menu ? { settings: { menuZones: def.menu } } : {}),
       isHome: Boolean(def.isHome),
     });
     const existing = builder.pages.find((p) => p.slug === def.slug);
     const page = existing ? await updateWebsitePage(context, existing.id, input) : await createWebsitePage(context, input);
     if (def.sections) {
       await replaceWebsiteSections(context, page.id, websiteSectionsInputSchema.parse({
-        sections: def.sections.map((s) => ({ type: s.type, isVisible: true, content: withoutDefaultTags(s) })),
+        sections: def.sections.map((s) => ({ type: s.type, isVisible: true, content: withLayout(withoutDefaultTags(s), s.type, def.sections!.slice(0, def.sections!.indexOf(s)).filter((x) => x.type === s.type).length) })),
       }));
     }
     if (hasFlag("publish")) await publishWebsitePage(context, page.id);

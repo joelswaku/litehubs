@@ -447,6 +447,25 @@ function safeHref(value: string | undefined): string | null {
   }
 }
 
+/** Block widths (content.layout) and the depth effects of the "digital" theme. */
+const LAYOUT_CSS = [
+  // Full width: the block's band reaches both edges of the screen.
+  '[data-block-layout="full"]>section{max-width:none!important;padding-left:0!important;padding-right:0!important}',
+  '[data-block-layout="full"]>section>[data-el="panel"]{border-radius:0!important;padding-left:max(5vw,20px);padding-right:max(5vw,20px)}',
+  // Narrow: a smaller card in the middle of the page.
+  '[data-block-layout="narrow"]>section{max-width:1080px!important}',
+  // Digital theme: cards, images and panels with depth.
+  '[data-theme="digital"] [data-el-shared="card"]{transform-style:preserve-3d;transition:transform .55s cubic-bezier(.2,.8,.2,1),box-shadow .55s,border-color .3s}',
+  '@media (hover:hover) and (prefers-reduced-motion:no-preference){[data-theme="digital"] [data-el-shared="card"]:hover{transform:perspective(900px) rotateX(7deg) rotateY(-9deg) translateY(-8px);box-shadow:0 40px 70px -40px rgba(79,70,229,.55),0 0 0 1px rgba(99,102,241,.35)}}',
+  '[data-theme="digital"] [data-el="media"]{perspective:1400px}',
+  '[data-theme="digital"] [data-el="media"]>img{transform:rotateY(-9deg) rotateX(3deg) scale(.96);transform-origin:center;transition:transform .9s cubic-bezier(.2,.8,.2,1);border-radius:24px}',
+  '[data-theme="digital"] [data-block-variant="callout-left"] [data-el="media"]>img{transform:rotateY(9deg) rotateX(3deg) scale(.96)}',
+  '@media (hover:hover){[data-theme="digital"] [data-el="media"]:hover>img{transform:none}}',
+  '[data-theme="digital"] [data-el="panel"]:not(.text-white){background-image:radial-gradient(60% 80% at 100% 0%,rgba(99,102,241,.12),transparent 60%),radial-gradient(50% 70% at 0% 100%,rgba(6,182,212,.10),transparent 60%)}',
+  '[data-theme="digital"] .wb-metric{transition:transform .5s cubic-bezier(.2,.8,.2,1)}',
+  '@media (hover:hover){[data-theme="digital"] .wb-metric:hover{transform:perspective(700px) rotateX(10deg) translateY(-4px)}}',
+].join("");
+
 function safeImage(value: string | undefined): string | null {
   const source = value?.trim();
   if (!source) return null;
@@ -1127,12 +1146,15 @@ function SectionBackdrop({
     c.blockAnimation && typeof c.blockAnimation === "object"
       ? elementRules(`[data-block-style="${scope}"]`, "block", c.blockAnimation as StyleValues).join("")
       : "";
-  if (!color && !image && !textColor && !elementCss && !spacingRules && !sizeRules && !blockAnimation && !link && !variant)
+  // Block width in the page: full screen width, or a narrower centred card.
+  const layout = c.layout === "full" || c.layout === "narrow" ? c.layout : undefined;
+  if (!color && !image && !textColor && !elementCss && !spacingRules && !sizeRules && !blockAnimation && !link && !variant && !layout)
     return <>{children}</>;
   return (
     <div
       data-block-style={scope}
       data-block-variant={variant}
+      data-block-layout={layout}
       data-link-live={link && !editing ? "" : undefined}
       // overflow-clip (not hidden) keeps "sticky" elements working inside.
       className="relative isolate overflow-clip"
@@ -3024,7 +3046,7 @@ export function PublicWebsiteRenderer({
           ) : null}
         </div>
       ) : null}
-      <style>{SITE_RESPONSIVE_CSS + MOTION_CSS + LINK_CSS + ZONE_CSS + themeCss(theme) + VARIANT_CSS + pageCss}</style>
+      <style>{SITE_RESPONSIVE_CSS + MOTION_CSS + LINK_CSS + ZONE_CSS + themeCss(theme) + VARIANT_CSS + LAYOUT_CSS + pageCss}</style>
       {themeFonts ? <link rel="stylesheet" href={themeFonts} precedence="default" /> : null}
       <AnimationRuntime rootRef={siteRootRef} replayKey={editor?.replayKey} preview={Boolean(editor)} />
       {editing && editor ? (

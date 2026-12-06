@@ -8084,6 +8084,7 @@ function AnimationFields({
     ["", tr(fr, "Aucune", "None")],
     ["fade", tr(fr, "Fondu", "Fade")],
     ["slide-up", tr(fr, "Glisser vers le haut", "Slide up")],
+    ["tilt-up", tr(fr, "Basculer en 3D", "3D tilt in")],
     ["slide-down", tr(fr, "Glisser vers le bas", "Slide down")],
     ["slide-left", tr(fr, "Glisser depuis la droite", "Slide from right")],
     ["slide-right", tr(fr, "Glisser depuis la gauche", "Slide from left")],
