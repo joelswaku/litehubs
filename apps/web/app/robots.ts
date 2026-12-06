@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { headers } from "next/headers";
 import {
+  isCustomerHost,
   isCongoOmegaHost,
   normalizePublicHost,
   publicOriginForHost,
@@ -75,6 +76,20 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
     requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host"),
   );
   const isCongoOmega = isCongoOmegaHost(requestedHost);
+  // Every customer domain gets its own robots.txt and sitemap: LiteHubs pages
+  // are never advertised on a tenant's domain, nor tenant pages on LiteHubs.
+  if (isCustomerHost(requestedHost) && !isCongoOmega) {
+    const origin = publicOriginForHost(requestedHost);
+    const disallow = [...DISALLOW, "/account", "/site-by-domain/", "/sites/", "/og-image"];
+    return {
+      rules: [
+        { userAgent: "*", allow: "/", disallow },
+        { userAgent: AI_CRAWLERS, allow: "/", disallow },
+      ],
+      sitemap: `${origin}/sitemap.xml`,
+      host: normalizePublicHost(requestedHost),
+    };
+  }
   const origin = isCongoOmega ? publicOriginForHost(requestedHost) : publicUrl("").replace(/\/$/, "");
   return {
     rules: [

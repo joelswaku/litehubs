@@ -588,8 +588,17 @@ function resolveWebsiteHref(
   pageLink: (slug: string) => string,
 ) {
   if (value === "/rendezvous" || value === "/rendez-vous") return appointmentHref(website);
-  const match = value.match(/^\/(notre-entreprise|activites|projets|impact|carrieres|contact|services|presence|experience)$/);
-  return match ? pageLink(match[1]!) : value;
+  const slug = sitePageSlug(value, website);
+  return slug ? pageLink(slug) : value;
+}
+
+/** "/slug" naming one of this site's pages (any page, built-in or added). */
+const BUILT_IN_SLUGS = /^\/(notre-entreprise|activites|projets|impact|carrieres|contact|services|presence|experience)$/;
+function sitePageSlug(value: string, website: PublicWebsite): string | null {
+  const match = value.match(/^\/([a-z0-9]+(?:-[a-z0-9]+)*)$/);
+  if (!match) return null;
+  if (BUILT_IN_SLUGS.test(value) || website.navigation?.some((item) => item.slug === match[1])) return match[1]!;
+  return null;
 }
 
 /** Whole-area links: content stays on top and click-through, the link sits
@@ -877,6 +886,8 @@ function BlockExtras({
                 data-el={el}
                 src={source}
                 alt={words || website.display_name}
+                loading="lazy"
+                decoding="async"
                 className={`${space}block w-full max-w-xl rounded-2xl object-cover`}
               />
             );
@@ -1298,10 +1309,8 @@ function PublicSection({
     if (value === "/rendezvous" || value === "/rendez-vous") {
       return appointmentHref(website);
     }
-    const match = value.match(
-      /^\/(notre-entreprise|activites|projets|impact|carrieres|contact|services|presence|experience)$/,
-    );
-    return match ? pageLink(match[1]!) : value;
+    const slug = sitePageSlug(value, website);
+    return slug ? pageLink(slug) : value;
   };
 
   switch (section.section_type) {
@@ -1323,6 +1332,7 @@ function PublicSection({
               <img
                 src={source}
                 alt={heading || website.display_name}
+                fetchPriority="high"
                 className="wb-hero-img absolute inset-0 -z-30 size-full object-cover"
               />
             ) : null}
@@ -1655,6 +1665,8 @@ function PublicSection({
                 <img
                   src={source}
                   alt={heading || website.display_name}
+                  loading="lazy"
+                  decoding="async"
                   className="absolute inset-0 size-full object-cover"
                 />
               ) : null}

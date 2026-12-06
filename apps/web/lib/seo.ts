@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { SiteLanguage, SiteSeoProfile } from "./site-seo-profiles";
 
 const siteOrigin = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://litehubs.com").replace(/\/$/, "");
 const apiOrigin = (process.env.API_ORIGIN ?? "http://localhost:5000").replace(/\/$/, "");
@@ -32,6 +33,7 @@ export type PublicWebsiteSeo = {
     organizationSlug?: string;
     displayName?: string;
     tagline?: string | null;
+    defaultLocale?: SiteLanguage;
     logoUrl?: string | null;
     contactEmail?: string | null;
     contactPhone?: string | null;
@@ -46,9 +48,13 @@ export type PublicWebsiteSeo = {
   page?: {
     slug?: string;
     titleFr?: string;
+    titleEn?: string;
     descriptionFr?: string | null;
+    descriptionEn?: string | null;
     seoTitleFr?: string | null;
+    seoTitleEn?: string | null;
     seoDescriptionFr?: string | null;
+    seoDescriptionEn?: string | null;
     isHome?: boolean;
     sections?: Array<{
       type?: string;
@@ -88,6 +94,15 @@ export function normalizePublicHost(value: string | null | undefined): string {
 export function publicOriginForHost(host: string | null | undefined): string {
   const normalized = normalizePublicHost(host);
   return normalized ? `https://${normalized}` : siteOrigin;
+}
+
+/** A customer's own domain (not LiteHubs, not local, not Railway infrastructure). */
+export function isCustomerHost(host: string | null | undefined): boolean {
+  const normalized = normalizePublicHost(host);
+  if (!normalized || normalized === "localhost" || normalized.endsWith(".localhost")) return false;
+  if (normalized === normalizePublicHost(siteHost)) return false;
+  if (/\.railway\.(app|internal|local)$/.test(normalized)) return false;
+  return /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(normalized);
 }
 
 export function isCongoOmegaHost(host: string | null | undefined): boolean {
@@ -136,20 +151,25 @@ export function publicWebsiteStructuredData({
   canonical,
   title,
   description,
+  language = "fr",
+  profile = null,
 }: {
   detail: PublicWebsiteSeo;
   origin: string;
   canonical: string;
   title: string;
   description: string;
+  language?: SiteLanguage;
+  profile?: SiteSeoProfile | null;
 }) {
+  const en = language === "en";
   const website = detail.website;
   // Congo Omega's display name was created before the public brand guide and
   // may still be stored as "Congoomega". Structured data must use the
   // official spaced brand consistently across Google, Bing, and social cards.
-  const brandName = isCongoOmegaHost(origin)
+  const brandName = profile?.brand ?? (isCongoOmegaHost(origin)
     ? "Congo Omega"
-    : website?.displayName ?? "Entreprise";
+    : website?.displayName ?? "Entreprise");
   const image = publicWebsiteImage(detail, origin);
   const logo = absoluteWebsiteUrl(website?.logoUrl, origin);
   const organizationId = `${origin}/#organization`;
@@ -165,10 +185,29 @@ export function publicWebsiteStructuredData({
       ...(logo
         ? { logo: { "@type": "ImageObject", url: logo } }
         : {}),
-      ...(website?.contactEmail ? { email: website.contactEmail } : {}),
+      ...(profile?.email ?? website?.contactEmail ? { email: profile?.email ?? website?.contactEmail } : {}),
       ...(website?.contactPhone ? { telephone: website.contactPhone } : {}),
-      ...(website?.addressText
-        ? { address: { "@type": "PostalAddress", streetAddress: website.addressText } }
+      ...(profile?.address
+        ? { address: { "@type": "PostalAddress", ...profile.address } }
+        : website?.addressText
+          ? { address: { "@type": "PostalAddress", streetAddress: website.addressText } }
+          : {}),
+      ...(profile
+        ? {
+            legalName: profile.legalName,
+            sameAs: profile.sameAs,
+            areaServed: profile.areaServed.map((name) => ({ "@type": "Country", name })),
+            knowsAbout: profile.services.map((service) => service.name[en ? 0 : 1]),
+            hasOfferCatalog: {
+              "@type": "OfferCatalog",
+              name: en ? "Digital services" : "Services numériques",
+              itemListElement: profile.services.map((service) => ({
+                "@type": "Offer",
+                itemOffered: { "@id": `${origin}/${service.slug}#service` },
+              })),
+            },
+            brand: profile.products.map((product) => ({ "@type": "Brand", name: product.name, url: product.url })),
+          }
         : {}),
     },
     {
@@ -176,7 +215,7 @@ export function publicWebsiteStructuredData({
       "@id": websiteId,
       name: brandName,
       url: origin,
-      inLanguage: "fr",
+      inLanguage: language,
       publisher: { "@id": organizationId },
     },
     {
@@ -187,29 +226,65 @@ export function publicWebsiteStructuredData({
       description,
       isPartOf: { "@id": websiteId },
       about: { "@id": organizationId },
-      inLanguage: "fr",
+      inLanguage: language,
       ...(image ? { primaryImageOfPage: image } : {}),
     },
   ];
   const pageSlug = detail.page?.slug;
   const isHome = detail.page?.isHome || website?.pages?.some((page) => page.slug === pageSlug && page.isHome);
   if (pageSlug && !isHome) {
-    const pageLabel = website?.pages?.find((page) => page.slug === pageSlug)?.labelFr ?? title;
+    const navigation = website?.pages?.find((page) => page.slug === pageSlug);
+    const pageLabel = (en ? navigation?.labelEn : navigation?.labelFr) ?? navigation?.labelFr ?? title;
+    // Service and product pages sit under their overview page.
+    const service = profile?.services.find((item) => item.slug === pageSlug);
+    const product = profile?.products.find((item) => item.slug === pageSlug);
+    const parentSlug = service ? profile?.servicesPage : product ? profile?.productsPage : undefined;
+    const parent = parentSlug ? website?.pages?.find((page) => page.slug === parentSlug) : undefined;
+    const crumbs: Array<{ name: string; item: string }> = [{ name: en ? "Home" : "Accueil", item: origin }];
+    if (parent && parentSlug) crumbs.push({ name: (en ? parent.labelEn : parent.labelFr) ?? parentSlug, item: `${origin}/${parentSlug}` });
+    crumbs.push({ name: pageLabel, item: canonical });
     nodes.push({
       "@type": "BreadcrumbList",
-      itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Accueil", item: origin },
-        { "@type": "ListItem", position: 2, name: pageLabel, item: canonical },
-      ],
+      itemListElement: crumbs.map((crumb, index) => ({ "@type": "ListItem", position: index + 1, ...crumb })),
     });
+  }
+  // Services (each service page, and the whole list on the services page).
+  if (profile) {
+    const serviceNode = (item: SiteSeoProfile["services"][number]) => ({
+      "@type": "Service",
+      "@id": `${origin}/${item.slug}#service`,
+      name: item.name[en ? 0 : 1],
+      description: item.description[en ? 0 : 1],
+      serviceType: item.name[0],
+      url: `${origin}/${item.slug}`,
+      provider: { "@id": organizationId },
+      areaServed: profile.areaServed.map((name) => ({ "@type": "Country", name })),
+    });
+    const productNode = (item: SiteSeoProfile["products"][number]) => ({
+      "@type": "SoftwareApplication",
+      "@id": `${origin}/${item.slug}#software`,
+      name: item.name,
+      description: item.description[en ? 0 : 1],
+      applicationCategory: item.category,
+      operatingSystem: "Web, iOS, Android",
+      url: item.url,
+      sameAs: [`${origin}/${item.slug}`],
+      publisher: { "@id": organizationId },
+    });
+    const service = profile.services.find((item) => item.slug === pageSlug);
+    const product = profile.products.find((item) => item.slug === pageSlug);
+    if (service) nodes.push(serviceNode(service));
+    if (product) nodes.push(productNode(product));
+    if (pageSlug && pageSlug === profile.servicesPage) nodes.push(...profile.services.map(serviceNode));
+    if (pageSlug && pageSlug === profile.productsPage) nodes.push(...profile.products.map(productNode));
   }
   const faqEntries = (detail.page?.sections ?? []).flatMap((section) => {
     if (section.type !== "faq" || !Array.isArray(section.content?.items)) return [];
     return section.content.items.flatMap((item) => {
       if (!item || typeof item !== "object") return [];
       const values = item as Record<string, unknown>;
-      const question = nonEmptyString(values.questionFr);
-      const answer = nonEmptyString(values.answerFr);
+      const question = nonEmptyString(en ? values.questionEn : values.questionFr) ?? nonEmptyString(values.questionFr);
+      const answer = nonEmptyString(en ? values.answerEn : values.answerFr) ?? nonEmptyString(values.answerFr);
       return question && answer ? [{ question, answer }] : [];
     });
   });

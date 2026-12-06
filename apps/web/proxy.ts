@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { jwtVerify } from "jose";
 import { ACCESS_COOKIE, PUBLIC_PATHS } from "@/lib/constants";
+import { legacyRedirectFor, seoProfileForHost } from "@/lib/site-seo-profiles";
 
 /**
  * Edge guard. Keeps a signed-out visitor from ever reaching a dashboard route.
@@ -186,6 +187,33 @@ export async function proxy(request: NextRequest) {
   if (customDomain && isLegacyWordPressPath) {
     return NextResponse.redirect(new URL("/", request.url), 308);
   }
+  // One address per page for search engines: www.<domain> answers with a
+  // permanent redirect to the bare domain of a site that has an SEO profile.
+  const profile = customDomain ? seoProfileForHost(customDomain) : null;
+  if (profile) {
+    const rawHost = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").split(",")[0]!.trim().toLowerCase();
+    if (rawHost.startsWith("www.")) {
+      const apex = new URL(request.url);
+      apex.protocol = "https:";
+      apex.host = profile.host;
+      apex.port = "";
+      return NextResponse.redirect(apex, 301);
+    }
+    // Old addresses (previous website, renamed pages) keep their links and rankings.
+    const destination = legacyRedirectFor(profile, pathname);
+    if (destination && destination !== pathname) {
+      const redirect = request.nextUrl.clone();
+      redirect.pathname = destination;
+      // WordPress ids (?p=12, ?page_id=3, ?cat=…) mean nothing here any more.
+      for (const key of ["p", "page_id", "cat", "s", "attachment_id"]) redirect.searchParams.delete(key);
+      return NextResponse.redirect(redirect, 301);
+    }
+    if (pathname === "/" && ["p", "page_id", "cat", "attachment_id"].some((key) => request.nextUrl.searchParams.has(key))) {
+      const home = request.nextUrl.clone();
+      home.search = "";
+      return NextResponse.redirect(home, 301);
+    }
+  }
   if (customDomain === "congoomega.com") {
     const destination = congoOmegaLegacyDestination(pathname);
     if (destination && destination !== pathname) {
@@ -202,6 +230,12 @@ export async function proxy(request: NextRequest) {
     pathname === "/rendezvous" ||
     pathname === "/rendez-vous" ||
     pathname.startsWith("/book/");
+  // A domain only ever shows its own site: an internal /site-by-domain/<other>
+  // address typed on it goes back to its own home page.
+  if (customDomain && pathname.startsWith("/site-by-domain/")) {
+    const requested = decodeURIComponent(pathname.split("/")[2] ?? "").toLowerCase().replace(/^www\./, "");
+    if (requested !== customDomain) return NextResponse.redirect(new URL("/", request.url), 307);
+  }
   if (customDomain && !pathname.startsWith("/site-by-domain/") && !isPublicCompanyService) {
     const route = `/site-by-domain/${encodeURIComponent(customDomain)}${pathname === "/" ? "" : pathname}`;
     return NextResponse.rewrite(new URL(route, request.url));

@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { headers } from "next/headers";
 import {
+  isCustomerHost,
   isCongoOmegaHost,
   normalizePublicHost,
   publicCareerMetadata,
@@ -9,6 +10,7 @@ import {
   publicWebsiteMetadata,
 } from "@/lib/seo";
 import { MARKETING_CONTENT_UPDATED, MARKETING_PAGES } from "@/lib/marketing-pages";
+import { seoProfileForHost } from "@/lib/site-seo-profiles";
 
 /** A sitemap must describe the host that requested it. Customer domains share
  * this deployment with LiteHubs, but their published pages must never be
@@ -19,6 +21,32 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const host = normalizePublicHost(
     requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host"),
   );
+  const profile = seoProfileForHost(host);
+  if (isCustomerHost(host) && !isCongoOmegaHost(host)) {
+    // Every published page of this domain's own site, in each language.
+    const origin = publicOriginForHost(host);
+    const website = await publicWebsiteMetadata(host);
+    const defaultLanguage = profile?.defaultLanguage ?? website?.website?.defaultLocale ?? "fr";
+    const other = defaultLanguage === "en" ? "fr" : "en";
+    const priorityOf = (slug: string, isHome: boolean) =>
+      isHome ? 1
+      : slug === profile?.servicesPage || slug === profile?.productsPage || slug === "contact" ? 0.9
+      : profile?.services.some((item) => item.slug === slug) || profile?.products.some((item) => item.slug === slug) ? 0.8
+      : /^(privacy|confidentialite|terms)$/.test(slug) ? 0.3
+      : 0.6;
+    const entries: MetadataRoute.Sitemap = (website?.website?.pages ?? []).flatMap((page) => {
+      if (!page.slug && !page.isHome) return [];
+      const path = page.isHome ? "" : `/${encodeURIComponent(page.slug ?? "")}`;
+      const url = `${origin}${path}`;
+      return [{
+        url,
+        changeFrequency: page.isHome ? "weekly" as const : "monthly" as const,
+        priority: priorityOf(page.slug ?? "", Boolean(page.isHome)),
+        alternates: { languages: { [defaultLanguage]: url, [other]: `${url}?lang=${other}` } },
+      }];
+    });
+    return entries;
+  }
   if (isCongoOmegaHost(host)) {
     const origin = publicOriginForHost(host);
     const website = await publicWebsiteMetadata(host);

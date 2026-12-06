@@ -114,6 +114,9 @@ const heroBadges = {
   badge3En: "USA · China · Dubai · DR Congo", badge3Fr: "USA · Chine · Dubaï · RD Congo",
 };
 
+/** One page per service, in the same order as the service cards. */
+const SERVICE_SLUGS = ["digital-transformation", "websites-mobile-apps", "ai-marketing", "business-software", "event-technology", "cloud-security"];
+
 const serviceCards = [
   { titleEn: "Digital transformation", titleFr: "Transformation numérique", tagEn: "STRATEGY", tagFr: "STRATÉGIE", bodyEn: "We audit how your business runs today and move it to the cloud: processes, data, teams and tools.", bodyFr: "Nous analysons votre fonctionnement et passons votre entreprise au cloud : processus, données, équipes et outils." },
   { titleEn: "Websites & apps", titleFr: "Sites et applications", tagEn: "BUILD", tagFr: "CRÉATION", bodyEn: "Fast, bilingual websites, online booking and custom web or mobile apps that convert visitors into customers.", bodyFr: "Sites rapides et bilingues, réservation en ligne, applications web et mobiles sur mesure qui convertissent." },
@@ -174,14 +177,300 @@ const ctaBlock = (en: string, fr: string): Section => ({
   },
 });
 
+/* ---------------------------------------------- service and product pages */
+
+type Bi = [string, string]; // [English, French]
+type ServicePage = {
+  slug: string; name: Bi; kicker: Bi; title: Bi; body: Bi; seoDescription: Bi;
+  included: Array<[Bi, Bi]>; faq: Array<[Bi, Bi]>; related: string;
+};
+const SERVICE_PAGES: ServicePage[] = [
+  {
+    slug: "digital-transformation", name: ["Digital transformation", "Transformation numérique"],
+    kicker: ["DIGITAL TRANSFORMATION · USA", "TRANSFORMATION NUMÉRIQUE · USA"],
+    title: ["Digital transformation for growing businesses.", "La transformation numérique des entreprises qui grandissent."],
+    body: ["We map how your company works today, then move your processes, data and teams to simple cloud tools — step by step, without stopping your business.", "Nous analysons le fonctionnement de votre entreprise, puis passons vos processus, données et équipes sur des outils cloud simples — étape par étape, sans arrêter votre activité."],
+    seoDescription: ["Digital transformation services by Lakenah: process audit, cloud migration, data and team tools for small and mid-size businesses in the USA.", "Services de transformation numérique Lakenah : audit des processus, migration cloud, données et outils d’équipe pour les PME."],
+    included: [
+      [["Process audit", "Audit des processus"], ["We review your workflows, tools and costs and show where digital tools save time.", "Nous étudions vos méthodes, outils et coûts et montrons où le numérique fait gagner du temps."]],
+      [["Cloud migration", "Migration cloud"], ["Spreadsheets, paper and old software moved to secure cloud platforms.", "Fichiers Excel, papier et anciens logiciels passés sur des plateformes cloud sécurisées."]],
+      [["Data & reporting", "Données et rapports"], ["Dashboards that show the figures that matter, every day.", "Des tableaux de bord avec les chiffres qui comptent, chaque jour."]],
+      [["Team training", "Formation des équipes"], ["Your staff learns the new tools, in English or French.", "Votre personnel apprend les nouveaux outils, en anglais ou en français."]],
+    ],
+    faq: [
+      [["How long does a digital transformation take?", "Combien de temps dure une transformation numérique ?"], ["Most small businesses see the first tools live within a few weeks; we plan the rest in clear phases.", "La plupart des PME voient les premiers outils en service en quelques semaines ; le reste est planifié par étapes."]],
+      [["Do we need to replace all our software?", "Faut-il remplacer tous nos logiciels ?"], ["No. We keep what works and connect or replace only what slows you down.", "Non. Nous gardons ce qui fonctionne et ne remplaçons que ce qui vous ralentit."]],
+    ],
+    related: "business-software",
+  },
+  {
+    slug: "websites-mobile-apps", name: ["Websites and mobile apps", "Sites web et applications mobiles"],
+    kicker: ["WEBSITES & MOBILE APPS", "SITES WEB ET APPLICATIONS"],
+    title: ["Websites and mobile apps that turn visitors into customers.", "Des sites et des applications qui transforment les visiteurs en clients."],
+    body: ["Fast, bilingual, search-friendly websites and custom web and mobile apps — designed, built and hosted by Lakenah.", "Sites rapides, bilingues et bien référencés, applications web et mobiles sur mesure — conçus, développés et hébergés par Lakenah."],
+    seoDescription: ["Website and mobile app development by Lakenah: fast bilingual websites, online booking, 3D experiences and custom web and mobile applications.", "Création de sites et d’applications mobiles par Lakenah : sites bilingues rapides, réservation en ligne, expériences 3D et applications sur mesure."],
+    included: [
+      [["Business websites", "Sites d’entreprise"], ["Modern, fast and SEO-ready websites in English and French.", "Des sites modernes, rapides et optimisés pour le référencement, en anglais et en français."]],
+      [["Online booking & forms", "Réservation et formulaires"], ["Appointments, quotes and contact requests straight to your team.", "Rendez-vous, devis et demandes de contact directement à votre équipe."]],
+      [["Web & mobile apps", "Applications web et mobiles"], ["Custom applications for iOS, Android and the browser.", "Applications sur mesure pour iOS, Android et le navigateur."]],
+      [["3D & interactive pages", "Pages 3D et interactives"], ["Product viewers and animated landing pages that stand out.", "Produits en 3D et pages animées qui se démarquent."]],
+    ],
+    faq: [
+      [["Do you host and maintain the website?", "Hébergez-vous et maintenez-vous le site ?"], ["Yes. Hosting, security updates, backups and your domain can be managed by Lakenah.", "Oui. L’hébergement, les mises à jour, les sauvegardes et votre domaine peuvent être gérés par Lakenah."]],
+      [["Will I be able to edit my site myself?", "Pourrai-je modifier mon site moi-même ?"], ["Yes. Our website builder lets you change texts, images and blocks without code.", "Oui. Notre créateur de site permet de changer textes, images et blocs sans code."]],
+    ],
+    related: "ai-marketing",
+  },
+  {
+    slug: "ai-marketing", name: ["AI marketing", "Marketing IA"],
+    kicker: ["AI MARKETING", "MARKETING IA"],
+    title: ["AI marketing that brings measurable leads.", "Un marketing IA qui apporte des prospects mesurables."],
+    body: ["Social media, SEO and AI-generated video ads made with GoBrendy — campaigns built from what already works in your market.", "Réseaux sociaux, SEO et pubs vidéo générées par IA avec GoBrendy — des campagnes construites à partir de ce qui marche déjà dans votre marché."],
+    seoDescription: ["AI marketing services by Lakenah: AI video ads with voice-over, social media, SEO and viral video analysis powered by GoBrendy.", "Services de marketing IA Lakenah : pubs vidéo IA avec voix off, réseaux sociaux, SEO et analyse de vidéos virales avec GoBrendy."],
+    included: [
+      [["AI video ads", "Pubs vidéo IA"], ["Realistic video ads with voice-over for TikTok, Instagram and Facebook.", "Des pubs vidéo réalistes avec voix off pour TikTok, Instagram et Facebook."]],
+      [["Viral video analysis", "Analyse des vidéos virales"], ["We study the videos that work in your niche and adapt their structure.", "Nous étudions les vidéos qui marchent dans votre secteur et adaptons leur structure."]],
+      [["Social media management", "Gestion des réseaux sociaux"], ["Content calendar, publishing and community replies.", "Calendrier de contenu, publications et réponses à la communauté."]],
+      [["SEO & local search", "SEO et recherche locale"], ["Be found on Google and in maps by customers near you.", "Soyez trouvé sur Google et sur les cartes par les clients proches de vous."]],
+    ],
+    faq: [
+      [["Do I need to film anything?", "Dois-je filmer quelque chose ?"], ["No. GoBrendy creates video ads from your product photos and a short brief.", "Non. GoBrendy crée des pubs vidéo à partir de photos de vos produits et d’un court brief."]],
+      [["How do you measure results?", "Comment mesurez-vous les résultats ?"], ["Every campaign is tracked: views, clicks, leads and cost per lead, reported monthly.", "Chaque campagne est suivie : vues, clics, prospects et coût par prospect, avec un rapport mensuel."]],
+    ],
+    related: "websites-mobile-apps",
+  },
+  {
+    slug: "business-software", name: ["Business software implementation", "Déploiement de logiciels de gestion"],
+    kicker: ["BUSINESS SOFTWARE", "LOGICIELS DE GESTION"],
+    title: ["Business software, set up and running for your team.", "Des logiciels de gestion installés et utilisés par votre équipe."],
+    body: ["We implement LiteHubs for your company — people, attendance, payroll, projects and website — configure it to your rules and train your staff.", "Nous déployons LiteHubs pour votre entreprise — personnel, présences, paie, projets et site — le configurons selon vos règles et formons votre personnel."],
+    seoDescription: ["Business software implementation by Lakenah: LiteHubs setup for HR, attendance, payroll and projects, data import and staff training.", "Déploiement de logiciels de gestion par Lakenah : installation de LiteHubs pour les RH, les présences, la paie et les projets, import des données et formation."],
+    included: [
+      [["Setup & configuration", "Installation et configuration"], ["Roles, sites, schedules and approval rules matched to your company.", "Rôles, sites, horaires et règles d’approbation adaptés à votre entreprise."]],
+      [["Data import", "Import des données"], ["Employees, records and history imported from your files.", "Employés, fiches et historique importés depuis vos fichiers."]],
+      [["Training", "Formation"], ["Managers and staff trained on web and mobile.", "Managers et personnel formés sur le web et sur mobile."]],
+      [["Ongoing support", "Support continu"], ["A reachable team when you need help or a change.", "Une équipe joignable quand vous avez besoin d’aide ou d’un changement."]],
+    ],
+    faq: [
+      [["Which software do you implement?", "Quels logiciels déployez-vous ?"], ["Mainly LiteHubs, our own platform, connected to the tools you already use.", "Principalement LiteHubs, notre propre plateforme, connectée aux outils que vous utilisez déjà."]],
+      [["Can it work across several sites or countries?", "Peut-il fonctionner sur plusieurs sites ou pays ?"], ["Yes. LiteHubs handles several sites, languages and currencies.", "Oui. LiteHubs gère plusieurs sites, langues et devises."]],
+    ],
+    related: "digital-transformation",
+  },
+  {
+    slug: "event-technology", name: ["Event technology", "Technologie événementielle"],
+    kicker: ["EVENT TECHNOLOGY", "TECHNOLOGIE ÉVÉNEMENTIELLE"],
+    title: ["Event technology from invitation to check-in.", "La technologie événementielle, de l’invitation à l’entrée."],
+    body: ["Digital invitations, RSVPs, seating plans, ticketing and QR check-in with LiteEvent — for conferences, galas, weddings and corporate events.", "Invitations numériques, confirmations, plan de table, billetterie et entrée par QR code avec LiteEvent — pour conférences, galas, mariages et événements d’entreprise."],
+    seoDescription: ["Event technology by Lakenah: digital invitations, RSVPs, seating plans, online ticketing and QR code check-in powered by LiteEvent.", "Technologie événementielle Lakenah : invitations numériques, confirmations, plans de table, billetterie en ligne et entrée QR avec LiteEvent."],
+    included: [
+      [["Digital invitations", "Invitations numériques"], ["Branded invitations by e-mail and messaging with live RSVPs.", "Invitations à vos couleurs par e-mail et messagerie, avec confirmations en direct."]],
+      [["Ticketing", "Billetterie"], ["Sell tickets online with secure payment.", "Vente de billets en ligne avec paiement sécurisé."]],
+      [["Seating plans", "Plans de table"], ["Seat hundreds of guests in minutes.", "Placez des centaines d’invités en quelques minutes."]],
+      [["QR check-in", "Entrée par QR code"], ["Fast, controlled entry with a phone.", "Une entrée rapide et contrôlée avec un téléphone."]],
+    ],
+    faq: [
+      [["Can guests use their phones?", "Les invités peuvent-ils utiliser leur téléphone ?"], ["Yes. Invitations, tickets and check-in all work on mobile.", "Oui. Invitations, billets et entrée fonctionnent sur mobile."]],
+      [["Do you support large events?", "Gérez-vous les grands événements ?"], ["Yes, from private receptions to conferences with large guest lists.", "Oui, des réceptions privées aux conférences avec de grandes listes d’invités."]],
+    ],
+    related: "websites-mobile-apps",
+  },
+  {
+    slug: "cloud-security", name: ["Cloud and security", "Cloud et sécurité"],
+    kicker: ["CLOUD & SECURITY", "CLOUD ET SÉCURITÉ"],
+    title: ["Cloud and security, managed for you.", "Le cloud et la sécurité, gérés pour vous."],
+    body: ["Domains, business e-mail, hosting, backups and access control — configured properly and watched over, so you can focus on your business.", "Domaines, e-mails professionnels, hébergement, sauvegardes et contrôle des accès — bien configurés et surveillés, pour que vous restiez concentré sur votre activité."],
+    seoDescription: ["Cloud and security services by Lakenah: domains, business e-mail, hosting, backups, access control and monitoring for small businesses.", "Services cloud et sécurité Lakenah : domaines, e-mails professionnels, hébergement, sauvegardes, contrôle des accès et surveillance pour les PME."],
+    included: [
+      [["Domains & e-mail", "Domaines et e-mails"], ["Professional e-mail on your domain, set up with the right security records.", "E-mails professionnels sur votre domaine, avec les bons enregistrements de sécurité."]],
+      [["Hosting", "Hébergement"], ["Reliable cloud hosting for your website and apps.", "Un hébergement cloud fiable pour votre site et vos applications."]],
+      [["Backups", "Sauvegardes"], ["Automatic backups and a tested recovery plan.", "Des sauvegardes automatiques et un plan de reprise testé."]],
+      [["Access control", "Contrôle des accès"], ["Roles, strong passwords and an audit trail of who did what.", "Rôles, mots de passe forts et historique de qui a fait quoi."]],
+    ],
+    faq: [
+      [["Can you move our existing e-mail and website?", "Pouvez-vous transférer nos e-mails et notre site existants ?"], ["Yes. We plan the move so e-mail and the website keep working during the change.", "Oui. Nous planifions le transfert pour que les e-mails et le site continuent de fonctionner."]],
+      [["Do you monitor our services?", "Surveillez-vous nos services ?"], ["Yes. Uptime, renewals and certificates are watched, with alerts before anything expires.", "Oui. Disponibilité, renouvellements et certificats sont surveillés, avec des alertes avant toute expiration."]],
+    ],
+    related: "digital-transformation",
+  },
+];
+
+type ProductPage = { slug: string; name: string; url: string; logo: string; kicker: Bi; title: Bi; body: Bi; seoDescription: Bi; features: Array<[Bi, Bi]> };
+const PRODUCT_PAGES: ProductPage[] = [
+  {
+    slug: "litehubs", name: "LiteHubs", url: "https://litehubs.com", logo: "/web-app-manifest-512x512.png",
+    kicker: ["LITEHUBS · BY LAKENAH", "LITEHUBS · PAR LAKENAH"],
+    title: ["LiteHubs: the cloud platform that runs your business.", "LiteHubs : la plateforme cloud qui fait tourner votre entreprise."],
+    body: ["People, attendance, payroll, projects, hiring and website in one secure workspace — built and operated by Lakenah.", "Personnel, présences, paie, projets, recrutement et site web dans un seul espace sécurisé — créé et exploité par Lakenah."],
+    seoDescription: ["LiteHubs by Lakenah: cloud business software for HR, attendance, payroll, projects, hiring and website building, in English and French.", "LiteHubs par Lakenah : logiciel de gestion cloud pour les RH, les présences, la paie, les projets, le recrutement et la création de site."],
+    features: [
+      [["People & attendance", "Personnel et présences"], ["Employee records, clock-in, shifts and leave.", "Fiches employés, pointage, horaires et congés."]],
+      [["Payroll", "Paie"], ["Payslips and pay history for every employee.", "Bulletins et historique de paie pour chaque employé."]],
+      [["Projects & tasks", "Projets et tâches"], ["Plan work, assign tasks and follow budgets.", "Planifier, assigner les tâches et suivre les budgets."]],
+      [["Website builder", "Créateur de site"], ["Publish your company website on your own domain.", "Publiez le site de votre entreprise sur votre propre domaine."]],
+    ],
+  },
+  {
+    slug: "liteevent", name: "LiteEvent", url: "https://liteevent.com", logo: "https://liteevent.com/logo.png",
+    kicker: ["LITEEVENT · BY LAKENAH", "LITEEVENT · PAR LAKENAH"],
+    title: ["LiteEvent: events made simple, on web and mobile.", "LiteEvent : des événements simples, sur le web et sur mobile."],
+    body: ["Invitations, RSVPs, seating plans, ticketing and QR check-in in one platform with a mobile app.", "Invitations, confirmations, plans de table, billetterie et entrée QR dans une seule plateforme avec application mobile."],
+    seoDescription: ["LiteEvent by Lakenah: event management software with digital invitations, RSVPs, seating plans, ticketing and QR code check-in.", "LiteEvent par Lakenah : logiciel de gestion d’événements avec invitations numériques, confirmations, plans de table, billetterie et entrée QR."],
+    features: [
+      [["Invitations & RSVPs", "Invitations et confirmations"], ["Send invitations and follow answers live.", "Envoyez les invitations et suivez les réponses en direct."]],
+      [["Seating plans", "Plans de table"], ["Drag-and-drop seating for any venue.", "Plan de table glisser-déposer pour toutes les salles."]],
+      [["Ticketing", "Billetterie"], ["Online ticket sales with secure payment.", "Vente de billets en ligne avec paiement sécurisé."]],
+      [["QR check-in", "Entrée QR"], ["Scan guests at the door with a phone.", "Scannez les invités à l’entrée avec un téléphone."]],
+    ],
+  },
+  {
+    slug: "gobrendy", name: "GoBrendy", url: "https://gobrendy.com", logo: "/website/brands/gobrendy.svg",
+    kicker: ["GOBRENDY · BY LAKENAH", "GOBRENDY · PAR LAKENAH"],
+    title: ["GoBrendy: the AI marketing studio for small businesses.", "GoBrendy : le studio marketing IA des petites entreprises."],
+    body: ["Create realistic video ads with voice-over, analyze viral videos and write hooks that stop the scroll — no agency needed.", "Créez des pubs vidéo réalistes avec voix off, analysez les vidéos virales et écrivez des accroches qui arrêtent le scroll — sans agence."],
+    seoDescription: ["GoBrendy by Lakenah: AI marketing studio to create video ads with voice-over, analyze viral videos and generate hooks for social media.", "GoBrendy par Lakenah : studio marketing IA pour créer des pubs vidéo avec voix off, analyser les vidéos virales et générer des accroches."],
+    features: [
+      [["AI video ads", "Pubs vidéo IA"], ["Video ads from your product photos.", "Des pubs vidéo à partir de vos photos produit."]],
+      [["Voice-over", "Voix off"], ["Natural voices in several languages.", "Des voix naturelles en plusieurs langues."]],
+      [["Video Analyzer", "Analyse vidéo"], ["Understand why a video goes viral.", "Comprenez pourquoi une vidéo devient virale."]],
+      [["Hook Lab", "Hook Lab"], ["Hooks built for the first 3 seconds.", "Des accroches pour les 3 premières secondes."]],
+    ],
+  },
+];
+
+function servicePage(service: ServicePage): PageDef {
+  const related = SERVICE_PAGES.find((item) => item.slug === service.related);
+  return {
+    slug: service.slug, template: "company", menu: [],
+    navEn: service.name[0], navFr: service.name[1],
+    titleEn: `${service.name[0]} Services`, titleFr: service.name[1],
+    descEn: service.seoDescription[0], descFr: service.seoDescription[1],
+    sections: [
+      {
+        type: "hero",
+        content: {
+          kickerEn: service.kicker[0], kickerFr: service.kicker[1],
+          titleEn: service.title[0], titleFr: service.title[1],
+          bodyEn: service.body[0], bodyFr: service.body[1],
+          imageUrl: IMAGES.services,
+          primaryLabelEn: "Book a free consultation", primaryLabelFr: "Consultation gratuite", primaryHref: "/contact",
+          secondaryLabelEn: "All services", secondaryLabelFr: "Tous les services", secondaryHref: "/services",
+          ...heroBadges,
+          elementStyles: heroReveal,
+        },
+      },
+      {
+        type: "feature_grid",
+        content: {
+          kickerEn: "WHAT’S INCLUDED", kickerFr: "CE QUI EST INCLUS",
+          titleEn: `${service.name[0]}, end to end.`, titleFr: `${service.name[1]}, de bout en bout.`,
+          items: service.included.map(([title, body]) => ({ titleEn: title[0], titleFr: title[1], bodyEn: body[0], bodyFr: body[1] })),
+          elementStyles: reveal(service.included.length),
+        },
+      },
+      {
+        type: "feature_grid",
+        content: {
+          kickerEn: "HOW IT WORKS", kickerFr: "COMMENT ÇA SE PASSE",
+          titleEn: "Four clear steps.", titleFr: "Quatre étapes claires.",
+          blockVariant: "cards-numbered",
+          items: [
+            { titleEn: "Discover", titleFr: "Comprendre", bodyEn: "A free call about your goals and budget.", bodyFr: "Un appel gratuit sur vos objectifs et votre budget." },
+            { titleEn: "Plan", titleFr: "Planifier", bodyEn: "A clear proposal with scope, timing and price.", bodyFr: "Une proposition claire : périmètre, délais et prix." },
+            { titleEn: "Deliver", titleFr: "Réaliser", bodyEn: "We build, test and launch with your team.", bodyFr: "Nous créons, testons et lançons avec votre équipe." },
+            { titleEn: "Support", titleFr: "Accompagner", bodyEn: "Ongoing help and improvements.", bodyFr: "Aide et améliorations continues." },
+          ],
+          elementStyles: reveal(4),
+        },
+      },
+      {
+        type: "faq",
+        content: {
+          kickerEn: "FAQ", kickerFr: "QUESTIONS FRÉQUENTES",
+          titleEn: `${service.name[0]}: questions`, titleFr: `${service.name[1]} : questions`,
+          items: service.faq.map(([q, a]) => ({ questionEn: q[0], questionFr: q[1], answerEn: a[0], answerFr: a[1] })),
+          elementStyles: reveal(),
+        },
+      },
+      {
+        type: "cta",
+        content: {
+          kickerEn: related ? `ALSO SEE: ${related.name[0].toUpperCase()}` : "LET’S TALK", kickerFr: related ? `À VOIR AUSSI : ${related.name[1].toUpperCase()}` : "PARLONS-EN",
+          titleEn: `Start your ${service.name[0].toLowerCase()} project.`, titleFr: `Lancez votre projet : ${service.name[1].toLowerCase()}.`,
+          bodyEn: "Free consultation · reply within one business day.", bodyFr: "Consultation gratuite · réponse sous un jour ouvré.",
+          buttonLabelEn: "Contact Lakenah", buttonLabelFr: "Contacter Lakenah", buttonHref: "/contact",
+          elementStyles: reveal(),
+        },
+      },
+    ],
+  };
+}
+
+function productPage(product: ProductPage): PageDef {
+  return {
+    slug: product.slug, template: "company", menu: [],
+    navEn: product.name, navFr: product.name,
+    titleEn: `${product.name} by Lakenah`, titleFr: `${product.name} par Lakenah`,
+    descEn: product.seoDescription[0], descFr: product.seoDescription[1],
+    sections: [
+      {
+        type: "hero",
+        content: {
+          kickerEn: product.kicker[0], kickerFr: product.kicker[1],
+          titleEn: product.title[0], titleFr: product.title[1],
+          bodyEn: product.body[0], bodyFr: product.body[1],
+          imageUrl: IMAGES.hero,
+          primaryLabelEn: `Go to ${product.url.replace("https://", "")}`, primaryLabelFr: `Aller sur ${product.url.replace("https://", "")}`, primaryHref: product.url,
+          secondaryLabelEn: "All platforms", secondaryLabelFr: "Toutes les plateformes", secondaryHref: "/platforms",
+          ...heroBadges,
+          elementStyles: heroReveal,
+        },
+      },
+      {
+        type: "feature_grid",
+        content: {
+          kickerEn: "FEATURES", kickerFr: "FONCTIONNALITÉS",
+          titleEn: `What ${product.name} does.`, titleFr: `Ce que fait ${product.name}.`,
+          items: [
+            ...product.features.map(([title, body]) => ({ titleEn: title[0], titleFr: title[1], bodyEn: body[0], bodyFr: body[1] })),
+          ],
+          elementStyles: reveal(product.features.length),
+        },
+      },
+      {
+        type: "image_callout",
+        content: {
+          kickerEn: "BUILT BY LAKENAH", kickerFr: "CRÉÉ PAR LAKENAH",
+          titleEn: `${product.name} is designed, built and run by Lakenah.`, titleFr: `${product.name} est conçu, développé et exploité par Lakenah.`,
+          bodyEn: "A US digital company with teams and partners in China, Dubai and the DR Congo. Need help getting started? Our team sets it up for you.",
+          bodyFr: "Une entreprise numérique américaine, avec des équipes et partenaires en Chine, à Dubaï et en RD Congo. Besoin d’aide pour démarrer ? Notre équipe s’en occupe.",
+          imageUrl: IMAGES.global,
+          buttonLabelEn: "Talk to our team", buttonLabelFr: "Parler à l’équipe", buttonHref: "/contact",
+          elementStyles: reveal(),
+        },
+      },
+      {
+        type: "cta",
+        content: {
+          kickerEn: product.name.toUpperCase(), kickerFr: product.name.toUpperCase(),
+          titleEn: `Start with ${product.name} today.`, titleFr: `Commencez avec ${product.name} dès aujourd’hui.`,
+          bodyEn: `Visit ${product.url.replace("https://", "")} to see plans and create your account.`, bodyFr: `Rendez-vous sur ${product.url.replace("https://", "")} pour voir les offres et créer votre compte.`,
+          buttonLabelEn: `Visit ${product.name}`, buttonLabelFr: `Voir ${product.name}`, buttonHref: product.url,
+          elementStyles: reveal(),
+        },
+      },
+    ],
+  };
+}
+
 function pages(): PageDef[] {
   return [
     {
       slug: "accueil", isHome: true, template: "company",
       navEn: "Home", navFr: "Accueil",
-      titleEn: "Lakenah — US digital company: software, AI and digital transformation",
+      titleEn: "Lakenah | Software, AI & Digital Solutions",
       titleFr: "Lakenah — Entreprise numérique américaine : logiciels, IA et transformation digitale",
-      descEn: "Lakenah LLC is a US digital company. We build LiteHubs, LiteEvent, GoBrendy and Congo Omega, and help businesses go digital — USA, China, Dubai and DR Congo.",
+      descEn: "Transform your business with Lakenah. Explore software development, websites, AI marketing, cloud solutions and innovative digital platforms.",
       descFr: "Lakenah LLC est une entreprise numérique américaine. Nous créons LiteHubs, LiteEvent, GoBrendy et Congo Omega, et accompagnons les entreprises dans leur transformation digitale.",
       sections: [
         {
@@ -196,7 +485,7 @@ function pages(): PageDef[] {
             // Live 3D globe (USA HQ → China, Dubai, DR Congo, brands in orbit).
             embedUrl: "/website/lakenah/3d.html?embed=1",
             primaryLabelEn: "Start your digital project", primaryLabelFr: "Lancer votre projet digital", primaryHref: "/services",
-            secondaryLabelEn: "Our platforms", secondaryLabelFr: "Nos plateformes", secondaryHref: "/activites",
+            secondaryLabelEn: "Our platforms", secondaryLabelFr: "Nos plateformes", secondaryHref: "/platforms",
             ...heroBadges,
             elementStyles: heroReveal,
           },
@@ -224,7 +513,7 @@ function pages(): PageDef[] {
             titleFr: "Votre partenaire de transformation numérique aux États-Unis.",
             bodyEn: "From the first website to a fully digital company: strategy, software, marketing and support from one team.",
             bodyFr: "Du premier site web à l’entreprise 100 % numérique : stratégie, logiciels, marketing et accompagnement par une seule équipe.",
-            items: serviceCards.slice(0, 3).map((card) => ({ ...card, href: "/services", linkEn: "Learn more", linkFr: "En savoir plus" })),
+            items: serviceCards.slice(0, 3).map((card, index) => ({ ...card, href: `/${SERVICE_SLUGS[index]}`, linkEn: "Learn more", linkFr: "En savoir plus" })),
             elementStyles: reveal(3),
           },
         },
@@ -312,7 +601,7 @@ function pages(): PageDef[] {
             kickerEn: "WHAT WE DO", kickerFr: "CE QUE NOUS FAISONS", anchor: "offer",
             titleEn: "Everything you need to go digital.",
             titleFr: "Tout ce qu’il faut pour passer au numérique.",
-            items: serviceCards,
+            items: serviceCards.map((card, index) => ({ ...card, href: `/${SERVICE_SLUGS[index]}`, linkEn: "Learn more", linkFr: "En savoir plus" })),
             elementStyles: reveal(6),
           },
         },
@@ -351,7 +640,7 @@ function pages(): PageDef[] {
       ],
     },
     {
-      slug: "activites", template: "operations",
+      slug: "platforms", template: "operations",
       navEn: "Platforms", navFr: "Plateformes",
       titleEn: "Our digital platforms", titleFr: "Nos plateformes numériques",
       descEn: "LiteHubs, LiteEvent, GoBrendy and Congo Omega in detail.",
@@ -412,7 +701,7 @@ function pages(): PageDef[] {
       ],
     },
     {
-      slug: "notre-entreprise", template: "company", menu: ["footer"],
+      slug: "about", template: "company", menu: ["footer"],
       navEn: "Company", navFr: "Entreprise",
       titleEn: "About Lakenah", titleFr: "À propos de Lakenah",
       descEn: "Lakenah LLC: a US digital company, its mission, its values and its global footprint.",
@@ -428,7 +717,7 @@ function pages(): PageDef[] {
             bodyFr: "Lakenah LLC conçoit, développe et exploite des produits numériques, et accompagne les entreprises vers le numérique. Nos propres activités tournent sur nos logiciels.",
             imageUrl: IMAGES.hero,
             primaryLabelEn: "Our services", primaryLabelFr: "Nos services", primaryHref: "/services",
-            secondaryLabelEn: "Global presence", secondaryLabelFr: "Présence mondiale", secondaryHref: "/presence",
+            secondaryLabelEn: "Global presence", secondaryLabelFr: "Présence mondiale", secondaryHref: "/global-presence",
             ...heroBadges,
             elementStyles: heroReveal,
           },
@@ -462,7 +751,7 @@ function pages(): PageDef[] {
       ],
     },
     {
-      slug: "presence", template: "company", menu: ["footer"],
+      slug: "global-presence", template: "company", menu: ["footer"],
       navEn: "Global", navFr: "International",
       titleEn: "Global presence — USA, China, Dubai, DR Congo", titleFr: "Présence mondiale — USA, Chine, Dubaï, RD Congo",
       descEn: "Lakenah is headquartered in the United States with presence in China, Dubai (UAE) and the DR Congo.",
@@ -496,7 +785,7 @@ function pages(): PageDef[] {
       ],
     },
     {
-      slug: "realisations", template: "company",
+      slug: "our-work", template: "company",
       navEn: "Our work", navFr: "Réalisations",
       titleEn: "Our work — products and projects built by Lakenah", titleFr: "Nos réalisations — produits et projets créés par Lakenah",
       descEn: "Platforms, apps, AI tools and websites designed, built and run by Lakenah.",
@@ -603,7 +892,7 @@ function pages(): PageDef[] {
       ],
     },
     {
-      slug: "partenaires", template: "company", menu: ["footer"],
+      slug: "partners", template: "company", menu: ["footer"],
       navEn: "Partners & investors", navFr: "Partenaires et investisseurs",
       titleEn: "Partners & investors — grow with Lakenah", titleFr: "Partenaires et investisseurs — grandir avec Lakenah",
       descEn: "Reseller, technology, distribution and investment partnerships with Lakenah in the USA, China, Dubai and Africa.",
@@ -619,7 +908,7 @@ function pages(): PageDef[] {
             bodyFr: "Nous travaillons avec des revendeurs, des partenaires technologiques, des distributeurs et des investisseurs qui veulent apporter le numérique à plus d’entreprises.",
             imageUrl: IMAGES.global,
             primaryLabelEn: "Become a partner", primaryLabelFr: "Devenir partenaire", primaryHref: "/contact",
-            secondaryLabelEn: "Our platforms", secondaryLabelFr: "Nos plateformes", secondaryHref: "/activites",
+            secondaryLabelEn: "Our platforms", secondaryLabelFr: "Nos plateformes", secondaryHref: "/platforms",
             ...heroBadges,
             elementStyles: heroReveal,
           },
@@ -653,7 +942,7 @@ function pages(): PageDef[] {
       ],
     },
     {
-      slug: "carrieres", template: "careers", menu: ["footer"],
+      slug: "careers", template: "careers", menu: ["footer"],
       navEn: "Careers", navFr: "Carrières",
       titleEn: "Careers at Lakenah", titleFr: "Carrières chez Lakenah",
       descEn: "Join Lakenah: product, engineering, marketing and operations roles in the USA and the DR Congo.",
@@ -669,7 +958,7 @@ function pages(): PageDef[] {
             bodyFr: "Nous sommes une petite équipe qui crée des produits utilisés sur plusieurs continents. Rejoignez-nous aux États-Unis ou en RD Congo.",
             imageUrl: IMAGES.hero,
             primaryLabelEn: "See open roles", primaryLabelFr: "Voir les postes", primaryHref: "#careers",
-            secondaryLabelEn: "About Lakenah", secondaryLabelFr: "À propos de Lakenah", secondaryHref: "/notre-entreprise",
+            secondaryLabelEn: "About Lakenah", secondaryLabelFr: "À propos de Lakenah", secondaryHref: "/about",
             ...heroBadges,
             elementStyles: heroReveal,
           },
@@ -700,6 +989,8 @@ function pages(): PageDef[] {
         },
       ],
     },
+    ...SERVICE_PAGES.map(servicePage),
+    ...PRODUCT_PAGES.map(productPage),
     {
       slug: "contact", template: "contact",
       navEn: "Contact", navFr: "Contact",
@@ -731,7 +1022,7 @@ function pages(): PageDef[] {
             titleEn: "Choose the right team.", titleFr: "Choisissez la bonne équipe.",
             items: [
               { titleEn: "New digital project", titleFr: "Nouveau projet numérique", tagEn: "SALES", tagFr: "VENTES", bodyEn: "Website, app, software rollout or marketing campaign — get a free consultation and a quote.", bodyFr: "Site, application, logiciel ou campagne marketing : consultation gratuite et devis.", href: "#contact", linkEn: "Write to us", linkFr: "Nous écrire" },
-              { titleEn: "Our platforms", titleFr: "Nos plateformes", tagEn: "SUPPORT", tagFr: "SUPPORT", bodyEn: "Questions about LiteHubs, LiteEvent or GoBrendy: plans, onboarding or help.", bodyFr: "Questions sur LiteHubs, LiteEvent ou GoBrendy : offres, démarrage ou aide.", href: "/activites", linkEn: "See platforms", linkFr: "Voir les plateformes" },
+              { titleEn: "Our platforms", titleFr: "Nos plateformes", tagEn: "SUPPORT", tagFr: "SUPPORT", bodyEn: "Questions about LiteHubs, LiteEvent or GoBrendy: plans, onboarding or help.", bodyFr: "Questions sur LiteHubs, LiteEvent ou GoBrendy : offres, démarrage ou aide.", href: "/platforms", linkEn: "See platforms", linkFr: "Voir les plateformes" },
               { titleEn: "Partners & investors", titleFr: "Partenaires et investisseurs", tagEn: "PARTNERSHIPS", tagFr: "PARTENARIATS", bodyEn: "Distribution, integration, reseller programs and investment in the US, China, Dubai and Africa.", bodyFr: "Distribution, intégration, revente et investissement aux États-Unis, en Chine, à Dubaï et en Afrique.", href: "#contact", linkEn: "Start a conversation", linkFr: "Démarrer l’échange" },
             ],
             elementStyles: reveal(3),
@@ -767,7 +1058,7 @@ function pages(): PageDef[] {
     },
     {
       // Privacy page: the builder's own legal blocks are kept as they are.
-      slug: "confidentialite", template: "legal", menu: ["footer"],
+      slug: "privacy", template: "legal", menu: ["footer"],
       navEn: "Privacy", navFr: "Confidentialité",
       titleEn: "Privacy policy", titleFr: "Politique de confidentialité",
       descEn: "How Lakenah LLC protects your data.", descFr: "Comment Lakenah LLC protège vos données.",
@@ -788,7 +1079,9 @@ function brandSection(
       elementStyles: reveal(features.length + 1),
       items: [
         ...features.map(([tEn, tFr, bEn, bFr]) => ({ titleEn: tEn, titleFr: tFr, bodyEn: bEn, bodyFr: bFr, tagEn: "", tagFr: "" })),
-        { titleEn: linkEn, titleFr: linkFr, bodyEn: href.replace("https://", ""), bodyFr: href.replace("https://", ""), href, linkEn, linkFr, imageUrl: logo, tagEn: "", tagFr: "" },
+        PRODUCT_PAGES.some((product) => product.slug === anchor)
+          ? { titleEn: linkEn, titleFr: linkFr, bodyEn: href.replace("https://", ""), bodyFr: href.replace("https://", ""), href: `/${anchor}`, linkEn: "Learn more", linkFr: "En savoir plus", imageUrl: logo, tagEn: "", tagFr: "" }
+          : { titleEn: linkEn, titleFr: linkFr, bodyEn: href.replace("https://", ""), bodyFr: href.replace("https://", ""), href, linkEn, linkFr, imageUrl: logo, tagEn: "", tagFr: "" },
       ],
     },
   };
@@ -911,7 +1204,7 @@ async function main(): Promise<void> {
       seoTitleFr: def.titleFr.slice(0, 180), seoTitleEn: def.titleEn.slice(0, 180),
       seoDescriptionFr: def.descFr.slice(0, 320), seoDescriptionEn: def.descEn.slice(0, 320),
       templateCode: def.template,
-      ...(def.menu ? { settings: { menuZones: def.menu } } : {}),
+      ...(def.menu ? { settings: def.menu.length ? { menuZones: def.menu } : { hideFromMenu: true } } : {}),
       isHome: Boolean(def.isHome),
     });
     const existing = builder.pages.find((p) => p.slug === def.slug);
