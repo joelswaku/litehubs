@@ -69,10 +69,26 @@ nav a:hover{color:var(--ink);background:rgba(255,255,255,.07)}
 @keyframes ld{0%{transform:scaleX(0)}60%{transform:scaleX(1)}100%{transform:scaleX(1);opacity:0}}
 </style>
 <div id="loader"><p>Booting Lakenah systems<b></b></p></div>
+<style>
+#sats{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+.sat{position:absolute;left:0;top:0;display:flex;align-items:center;gap:10px;padding:8px 14px 8px 8px;border-radius:16px;background:rgba(8,12,36,.86);border:2px solid transparent;background-clip:padding-box;box-shadow:0 0 0 2px var(--c1),0 10px 30px -10px var(--c1);will-change:transform,opacity;transition:opacity .4s}
+.sat .lg{position:relative;width:40px;height:40px;border-radius:11px;background:#fff;display:grid;place-items:center;overflow:hidden;flex:none}
+.sat .lg img{width:100%;height:100%;object-fit:contain;padding:4px}
+.sat .lg i{display:none;font:700 18px "Space Grotesk",sans-serif;font-style:normal;color:#fff}
+.sat.noimg .lg{background:linear-gradient(135deg,var(--c1),var(--c2))}.sat.noimg img{display:none}.sat.noimg .lg i{display:block}
+.sat b{display:block;font:700 15px "Space Grotesk",Inter,sans-serif;color:#fff;white-space:nowrap}
+.sat small{display:block;font-size:11px;color:#a3abd6;white-space:nowrap}
+@media(max-width:720px){.sat{padding:6px 10px 6px 6px}.sat .lg{width:30px;height:30px}.sat b{font-size:12px}}
+.embed #sats{display:block}
+.row .rlogo{display:block;width:44px;height:44px;margin-bottom:12px;border-radius:12px;background:#fff;object-fit:contain;padding:5px}
+.brand img.blogo{height:34px;width:auto;border-radius:8px;background:#fff;padding:3px 6px;display:none}
+.brand.haslogo img.blogo{display:block}.brand.haslogo i{display:none}
+</style>
+<div id="sats" aria-hidden="true"></div>
 <canvas id="stage" aria-label="3D globe showing Lakenah's presence in the USA, China, Dubai and DR Congo"></canvas>
 <div class="veil"></div>
 <header>
-  <a class="brand" href="/"><i>L</i><span>Lakenah<br><small>DIGITAL COMPANY · USA</small></span></a>
+  <a class="brand" href="/"><img class="blogo" alt="Lakenah"><i>L</i><span>Lakenah<br><small>DIGITAL COMPANY · USA</small></span></a>
   <nav><a href="/services">Services</a><a href="/platforms">Platforms</a><a href="/our-work">Our work</a><a href="/about">About</a><a href="/contact">Contact</a><a href="/?lang=fr" hreflang="fr">FR</a><a class="cta" href="/contact">Start a project</a></nav>
 </header>
 
@@ -179,10 +195,10 @@ h2{font-size:clamp(32px,4.4vw,52px);margin-bottom:16px}
     <h2>Four brands in orbit around one company.</h2>
     <p class="lead">Products we design, build and run ourselves — trusted by businesses, event organizers and our own teams.</p>
     <div class="row" style="--n:4">
-      <a style="--c:#818cf8" href="/litehubs"><small>Business OS</small><b>LiteHubs</b><p>People, attendance, payroll, projects, hiring and website in one secure cloud workspace.</p><span class="go">Discover LiteHubs →</span></a>
-      <a style="--c:#f472b6" href="/liteevent"><small>Event tech</small><b>LiteEvent</b><p>Digital invitations, RSVPs, seating plans, ticketing and QR check-in on web and mobile.</p><span class="go">Discover LiteEvent →</span></a>
-      <a style="--c:#c084fc" href="/gobrendy"><small>AI marketing</small><b>GoBrendy</b><p>AI video ads with voice-over, viral video analysis and hooks — no agency needed.</p><span class="go">Discover GoBrendy →</span></a>
-      <a style="--c:#facc15" href="https://congoomega.com"><small>Field venture</small><b>Congo Omega</b><p>Our venture in the DR Congo, run end-to-end on LiteHubs every day.</p><span class="go">congoomega.com ↗</span></a>
+      <a style="--c:#818cf8" href="/litehubs"><img class="rlogo" alt="LiteHubs logo" loading="lazy" src="/web-app-manifest-512x512.png" onerror="this.remove()"><small>Business OS</small><b>LiteHubs</b><p>People, attendance, payroll, projects, hiring and website in one secure cloud workspace.</p><span class="go">Discover LiteHubs →</span></a>
+      <a style="--c:#f472b6" href="/liteevent"><img class="rlogo" alt="LiteEvent logo" loading="lazy" src="https://liteevent.com/logo.png" onerror="this.remove()"><small>Event tech</small><b>LiteEvent</b><p>Digital invitations, RSVPs, seating plans, ticketing and QR check-in on web and mobile.</p><span class="go">Discover LiteEvent →</span></a>
+      <a style="--c:#c084fc" href="/gobrendy"><img class="rlogo" alt="GoBrendy logo" loading="lazy" src="/website/brands/gobrendy.svg" onerror="this.remove()"><small>AI marketing</small><b>GoBrendy</b><p>AI video ads with voice-over, viral video analysis and hooks — no agency needed.</p><span class="go">Discover GoBrendy →</span></a>
+      <a style="--c:#facc15" href="https://congoomega.com"><img class="rlogo" alt="Congo Omega logo" loading="lazy" src="https://res.cloudinary.com/aplodelx/image/upload/v1791002767/litehubs/887028f9-6367-4fa6-9e1b-5d8b10fdd9f8/public-website/media-library/purple-yellow-retro-y2k-fashion-store-logo-c913cd83-ae36-4c4d-9877-555491926a43.png" onerror="this.remove()"><small>Field venture</small><b>Congo Omega</b><p>Our venture in the DR Congo, run end-to-end on LiteHubs every day.</p><span class="go">congoomega.com ↗</span></a>
     </div>
   </section>
 
@@ -373,12 +389,22 @@ const BRANDS = [
   ["GoBrendy", "AI marketing", "#7c5cff", "#ff5ca8"],
   ["Congo Omega", "Field venture", "#8b5cf6", "#facc15"],
 ];
+// Official logos (HTML images over the 3D scene, so any logo file works).
+const LOGOS = {"LiteHubs": "/web-app-manifest-512x512.png", "LiteEvent": "https://liteevent.com/logo.png", "GoBrendy": "/website/brands/gobrendy.svg", "Congo Omega": "https://res.cloudinary.com/aplodelx/image/upload/v1791002767/litehubs/887028f9-6367-4fa6-9e1b-5d8b10fdd9f8/public-website/media-library/purple-yellow-retro-y2k-fashion-store-logo-c913cd83-ae36-4c4d-9877-555491926a43.png"};
+const satLayer = document.getElementById("sats");
 const sats = BRANDS.map(([n, s, a, b], i) => {
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: brandTex(n, s, a, b), transparent: true, depthWrite: false }));
-  sp.scale.set(2.2, 0.9, 1);
+  const sp = new THREE.Object3D();
   orbit.add(sp);
-  return { sp, a: (i / BRANDS.length) * Math.PI * 2 };
+  const el = document.createElement("div");
+  el.className = "sat";
+  el.style.setProperty("--c1", a); el.style.setProperty("--c2", b);
+  el.innerHTML = `<span class="lg"><img alt="" src="${LOGOS[n]}"><i>${n[0]}</i></span><span><b>${n}</b><small>${s}</small></span>`;
+  const img = el.querySelector("img");
+  img.addEventListener("error", () => el.classList.add("noimg"));
+  satLayer.appendChild(el);
+  return { sp, el, a: (i / BRANDS.length) * Math.PI * 2 };
 });
+const tmpV = new THREE.Vector3(), centre = new THREE.Vector3();
 const ringGeo = new THREE.RingGeometry(5.39, 5.41, 180);
 const orbitRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x6366f1, transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
 orbitRing.rotation.x = Math.PI / 2; orbit.add(orbitRing);
@@ -478,7 +504,20 @@ const loop = () => {
   arcs.forEach((a) => (a.m.uniforms.t.value = t * a.speed));
   travelers.forEach((v) => v.tr.position.copy(v.curve.getPoint((t * 0.22 + v.off) % 1)));
   pulses.forEach((p) => { const k = (t * 0.6 + p.off) % 1; p.ring.scale.setScalar(1 + k * 4); p.ring.material.opacity = 1 - k; });
-  sats.forEach((s, i) => { const a = s.a + t * 0.18; s.sp.position.set(Math.cos(a) * 5.4, Math.sin(t * 0.8 + i) * 0.25, Math.sin(a) * 5.4); });
+  world.getWorldPosition(centre);
+  const centreDist = camera.position.distanceTo(centre);
+  sats.forEach((s, i) => {
+    const a = s.a + t * 0.18;
+    s.sp.position.set(Math.cos(a) * 5.4, Math.sin(t * 0.8 + i) * 0.25, Math.sin(a) * 5.4);
+    s.sp.getWorldPosition(tmpV);
+    const behind = camera.position.distanceTo(tmpV) > centreDist;
+    const depth = THREE.MathUtils.clamp(centreDist / camera.position.distanceTo(tmpV), 0.6, 1.4);
+    tmpV.project(camera);
+    const x = (tmpV.x * 0.5 + 0.5) * innerWidth, y = (-tmpV.y * 0.5 + 0.5) * innerHeight;
+    s.el.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%) scale(${depth})`;
+    s.el.style.opacity = behind ? "0.22" : "1";
+    s.el.style.zIndex = behind ? "0" : "2";
+  });
   for (let i = 0; i < flowN; i++) { const a = (i / flowN) * Math.PI * 2 + t * 0.5; flowPos.set([Math.cos(a) * 5.4, 0, Math.sin(a) * 5.4], i * 3); }
   flowGeo.attributes.position.needsUpdate = true;
   atmo.rotation.y = t * 0.02;
@@ -486,6 +525,17 @@ const loop = () => {
   requestAnimationFrame(loop);
 };
 loop();
+// The official Lakenah logo, as uploaded in the website settings.
+fetch("/api/v1/public/websites/domains/" + location.hostname.replace(/^www\./, ""))
+  .then((r) => (r.ok ? r.json() : null))
+  .then((d) => {
+    const url = d && d.website && d.website.logoUrl;
+    if (!url || !/^(https:\/\/|\/)/.test(url)) return;
+    const brand = document.querySelector(".brand"), img = brand.querySelector("img.blogo");
+    img.onload = () => brand.classList.add("haslogo");
+    img.src = url;
+  })
+  .catch(() => {});
 requestAnimationFrame(() => { const l = document.getElementById("loader"); l.style.opacity = 0; setTimeout(() => l.remove(), 900); });
 </script>
 </body>
