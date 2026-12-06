@@ -213,6 +213,14 @@ export async function proxy(request: NextRequest) {
       home.search = "";
       return NextResponse.redirect(home, 301);
     }
+    // The 3D experience is this site's home page (English); ?lang=fr keeps
+    // the builder's French home so both languages stay crawlable.
+    if (pathname === "/" && profile.homeFile && request.nextUrl.searchParams.get("lang") !== "fr") {
+      const home = request.nextUrl.clone();
+      home.pathname = profile.homeFile;
+      home.search = "";
+      return NextResponse.rewrite(home);
+    }
   }
   if (customDomain === "congoomega.com") {
     const destination = congoOmegaLegacyDestination(pathname);

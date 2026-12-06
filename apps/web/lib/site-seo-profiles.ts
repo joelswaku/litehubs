@@ -54,6 +54,9 @@ export type SiteSeoProfile = {
   /** Old addresses (previous website) → current page, answered with 301. */
   legacyRedirects: Record<string, string>;
   legacyPrefixRedirects: Array<[string, string]>;
+  /** Home page served as a hand-built page of /website/ (English home only;
+   * ?lang=fr keeps the builder's French home). */
+  homeFile?: string;
   /** Environment variable names (values are never stored in code). */
   env: { google: string; bing: string; ga4: string };
 };
@@ -94,6 +97,7 @@ const LAKENAH: SiteSeoProfile = {
   email: "admin@lakenah.com",
   servicesPage: "services",
   productsPage: "platforms",
+  homeFile: "/website/lakenah/3d.html",
   services: [
     {
       slug: "digital-transformation",
