@@ -134,39 +134,45 @@ h2{font-size:clamp(32px,4.4vw,52px);margin-bottom:16px}
   @media(max-width:600px){.grid4{grid-template-columns:minmax(0,1fr)}}
   </style>
   <style>
-  /* Long scenes: small glass cards float over the globe, each with its own depth. */
-  .scene{position:relative;min-height:230vh;padding:110px max(5vw,16px) 80px}
-  .fcard{position:absolute;left:var(--x);top:var(--y);width:min(330px,40vw);perspective:1000px}
-  .fcard.wide{width:min(440px,46vw)}
-  .fcard .glass{padding:22px 24px;border-radius:24px;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.2,.8,.2,1),box-shadow .5s,border-color .4s;will-change:transform}
-  .fcard .glass:hover{border-color:var(--c,rgba(255,255,255,.3));box-shadow:0 40px 90px -40px var(--c,rgba(99,102,241,.8))}
-  .fcard h3{font-size:24px;margin:2px 0 8px}
-  .fcard.wide h2{font-size:clamp(30px,3.4vw,44px)}
-  .fcard p{margin:0;font-size:15px;color:var(--mute)}
-  .fcard .loc{color:var(--c,var(--pk))}
-  .fcard a.more{display:inline-block;margin-top:12px;font-size:14px;font-weight:600;color:var(--c);text-decoration:none}
-  .fcard .bob{animation:bob 7s ease-in-out infinite}
-  .fcard:nth-child(2n) .bob{animation-duration:8.5s;animation-delay:-2s}
-  .fcard:nth-child(3n) .bob{animation-duration:6.2s;animation-delay:-4s}
-  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
-  @media(max-width:720px){.scene{min-height:0;display:grid;gap:16px;padding-top:60vh}.fcard,.fcard.wide{position:relative;left:auto;top:auto;width:100%}}
+  /* Wide chapters: big type straight over the globe, full screen width. */
+  .wide{position:relative;min-height:120vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:120px max(5vw,16px) 80px}
+  .wide h2{font-size:clamp(36px,5.6vw,76px);max-width:16ch;margin:0 auto 18px;text-shadow:0 6px 40px rgba(5,8,22,.85)}
+  .wide .lead{margin:0 auto;text-shadow:0 2px 18px rgba(5,8,22,.9)}
+  .row{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:clamp(18px,3vw,48px);width:100%;max-width:1320px;margin-top:clamp(36px,6vh,72px);text-align:left}
+  .row > *{position:relative;padding-top:18px;border-top:2px solid var(--c,rgba(255,255,255,.25));text-decoration:none;color:inherit;text-shadow:0 2px 16px rgba(5,8,22,.95)}
+  .row > *:before{content:"";position:absolute;top:-2px;left:0;width:0;height:2px;background:var(--c);box-shadow:0 0 18px var(--c);transition:width .8s cubic-bezier(.2,.8,.2,1)}
+  .row > *:hover:before,.row > .lit:before{width:100%}
+  .row b{display:block;font:700 clamp(20px,1.8vw,26px)/1.15 "Space Grotesk",Inter,sans-serif;color:var(--ink)}
+  .row small{display:block;margin-bottom:8px;font:600 13px Inter,sans-serif;color:var(--c)}
+  .row p{margin:8px 0 0;font-size:15px;color:#c9cff0}
+  .row .go{display:inline-block;margin-top:10px;font-size:14px;font-weight:600;color:var(--c)}
+  @media(max-width:900px){.row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:560px){.row{grid-template-columns:minmax(0,1fr)}.wide{min-height:0;padding-top:70vh}}
   </style>
-  <section class="scene" data-ch="5" id="platforms">
-    <div class="fcard wide" style="--x:54%;--y:3%" data-speed="0.4"><div class="bob"><div class="glass"><span class="kick">Our platforms</span><h2>Four brands in orbit.</h2><p class="lead">Products we design, build and run ourselves — each one a satellite of Lakenah.</p></div></div></div>
-    <div class="fcard" style="--x:57%;--y:22%;--c:#6366f1" data-speed="1.1"><div class="bob"><div class="glass"><div class="loc">● LiteHubs · Business OS</div><h3>Run your whole company.</h3><p>People, attendance, payroll, projects, hiring and website in one secure cloud workspace.</p><a class="more" href="https://litehubs.com">litehubs.com ↗</a></div></div></div>
-    <div class="fcard" style="--x:76%;--y:38%;--c:#f472b6" data-speed="0.7"><div class="bob"><div class="glass"><div class="loc">● LiteEvent · Event tech</div><h3>Events without stress.</h3><p>Digital invitations, RSVPs, seating plans, ticketing and QR check-in on web and mobile.</p><a class="more" href="https://liteevent.com">liteevent.com ↗</a></div></div></div>
-    <div class="fcard" style="--x:55%;--y:56%;--c:#a855f7" data-speed="1.3"><div class="bob"><div class="glass"><div class="loc">● GoBrendy · AI marketing</div><h3>Ads that stop the scroll.</h3><p>AI video ads with voice-over, viral video analysis and hooks — no agency needed.</p><a class="more" href="https://gobrendy.com">gobrendy.com ↗</a></div></div></div>
-    <div class="fcard" style="--x:75%;--y:73%;--c:#facc15" data-speed="0.9"><div class="bob"><div class="glass"><div class="loc">● Congo Omega · Field venture</div><h3>Proof in the field.</h3><p>Our venture in the DR Congo, run end-to-end on LiteHubs every day.</p><a class="more" href="https://congoomega.com">congoomega.com ↗</a></div></div></div>
+  <section class="wide" data-ch="5" id="platforms">
+    <span class="kick">Our platforms</span>
+    <h2>Four brands in orbit around one company.</h2>
+    <p class="lead">Products we design, build and run ourselves — trusted by businesses, event organizers and our own teams.</p>
+    <div class="row" style="--n:4">
+      <a style="--c:#818cf8" href="https://litehubs.com"><small>Business OS</small><b>LiteHubs</b><p>People, attendance, payroll, projects, hiring and website in one secure cloud workspace.</p><span class="go">litehubs.com ↗</span></a>
+      <a style="--c:#f472b6" href="https://liteevent.com"><small>Event tech</small><b>LiteEvent</b><p>Digital invitations, RSVPs, seating plans, ticketing and QR check-in on web and mobile.</p><span class="go">liteevent.com ↗</span></a>
+      <a style="--c:#c084fc" href="https://gobrendy.com"><small>AI marketing</small><b>GoBrendy</b><p>AI video ads with voice-over, viral video analysis and hooks — no agency needed.</p><span class="go">gobrendy.com ↗</span></a>
+      <a style="--c:#facc15" href="https://congoomega.com"><small>Field venture</small><b>Congo Omega</b><p>Our venture in the DR Congo, run end-to-end on LiteHubs every day.</p><span class="go">congoomega.com ↗</span></a>
+    </div>
   </section>
 
-  <section class="scene" data-ch="6" id="services">
-    <div class="fcard wide" style="--x:4%;--y:3%" data-speed="0.4"><div class="bob"><div class="glass"><span class="kick">Digital services · USA</span><h2>Take your business digital.</h2><p class="lead">Strategy, software, marketing and support — from the team that builds its own platforms.</p></div></div></div>
-    <div class="fcard" style="--x:4%;--y:22%;--c:#22d3ee" data-speed="1.2"><div class="bob"><div class="glass"><div class="loc">● Strategy</div><h3>Digital transformation</h3><p>Process audit, cloud migration, data and team tools.</p></div></div></div>
-    <div class="fcard" style="--x:27%;--y:32%;--c:#6366f1" data-speed="0.8"><div class="bob"><div class="glass"><div class="loc">● Build</div><h3>Websites & mobile apps</h3><p>Fast bilingual sites, booking, 3D pages, web and mobile apps.</p></div></div></div>
-    <div class="fcard" style="--x:5%;--y:46%;--c:#a855f7" data-speed="1.4"><div class="bob"><div class="glass"><div class="loc">● Growth</div><h3>AI marketing</h3><p>Social media, SEO and AI video ads with GoBrendy.</p></div></div></div>
-    <div class="fcard" style="--x:28%;--y:57%;--c:#f472b6" data-speed="0.9"><div class="bob"><div class="glass"><div class="loc">● Operations</div><h3>Business software</h3><p>LiteHubs set up for HR, attendance, payroll and projects.</p></div></div></div>
-    <div class="fcard" style="--x:4%;--y:70%;--c:#facc15" data-speed="1.1"><div class="bob"><div class="glass"><div class="loc">● Events</div><h3>Event technology</h3><p>Invitations, ticketing and QR check-in with LiteEvent.</p></div></div></div>
-    <div class="fcard" style="--x:27%;--y:81%;--c:#34d399" data-speed="0.7"><div class="bob"><div class="glass"><div class="loc">● Infrastructure</div><h3>Cloud & security</h3><p>Domains, e-mail, hosting, backups and access control.</p></div></div></div>
+  <section class="wide" data-ch="6" id="services">
+    <span class="kick">Digital services · USA</span>
+    <h2>Take your business digital — with one partner.</h2>
+    <p class="lead">Strategy, software, marketing and support from the team that builds its own platforms.</p>
+    <div class="row" style="--n:3">
+      <div style="--c:#22d3ee"><small>Strategy</small><b>Digital transformation</b><p>Process audit, cloud migration, data and team tools.</p></div>
+      <div style="--c:#818cf8"><small>Build</small><b>Websites & mobile apps</b><p>Fast bilingual sites, booking, 3D pages, web and mobile apps.</p></div>
+      <div style="--c:#c084fc"><small>Growth</small><b>AI marketing</b><p>Social media, SEO and AI video ads with GoBrendy.</p></div>
+      <div style="--c:#f472b6"><small>Operations</small><b>Business software</b><p>LiteHubs set up for HR, attendance, payroll and projects.</p></div>
+      <div style="--c:#facc15"><small>Events</small><b>Event technology</b><p>Invitations, ticketing and QR check-in with LiteEvent.</p></div>
+      <div style="--c:#34d399"><small>Infrastructure</small><b>Cloud & security</b><p>Domains, e-mail, hosting, backups and access control.</p></div>
+    </div>
   </section>
 
   <style>
@@ -176,7 +182,7 @@ h2{font-size:clamp(32px,4.4vw,52px);margin-bottom:16px}
   footer{position:relative;z-index:2;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:22px max(5vw,16px);font-size:13px;color:var(--mute);border-top:1px solid rgba(255,255,255,.08);background:rgba(5,8,22,.8)}
   </style>
   <section class="contact" data-ch="7" id="contact">
-    <div class="glass" style="max-width:860px">
+    <div>
       <span class="kick">Let’s build together</span>
       <h2>Ready to take your business digital?</h2>
       <p class="lead">Free consultation · reply within one business day · admin@lakenah.com</p>
@@ -383,9 +389,9 @@ const CH = [
   { rotY: faceY(121.5), rotX: 0.45, dist: 11.5, wx: 3.4 },
   { rotY: faceY(55.3), rotX: 0.35, dist: 11.5, wx: -3.4 },
   { rotY: faceY(15.3), rotX: 0.05, dist: 11.5, wx: 3.4 },
-  { rotY: faceY(15.3) + 1.2, rotX: 0.3, dist: 16, wx: -3.8 },
-  { rotY: faceY(15.3) + 2.4, rotX: 0.2, dist: 15, wx: 4.2 },
-  { rotY: faceY(15.3) + 3.4, rotX: 0.3, dist: 30, wx: 0 },
+  { rotY: faceY(15.3) + 1.2, rotX: 0.3, dist: 19, wx: 0 },
+  { rotY: faceY(15.3) + 2.4, rotX: 0.2, dist: 19, wx: 0 },
+  { rotY: faceY(15.3) + 3.4, rotX: 0.3, dist: 19, wx: 0 },
 ];
 const { gsap } = window;
 const embed = document.documentElement.classList.contains("embed");
@@ -413,31 +419,18 @@ if (embed && gsap) {
         gsap.to(state, { ...target, rotY: target.rotY - (place ? spin : 0), duration: reduce ? 0 : 2.2, ease: "power3.inOut", overwrite: true });
       },
     });
-    const panel = el.classList.contains("scene") ? null : el.querySelector(".panel, div");
+    const panel = el.classList.contains("wide") ? null : el.querySelector(".panel, div");
     if (panel && !reduce) gsap.from(panel, { y: 60, opacity: 0, duration: 1, ease: "power3.out", scrollTrigger: { trigger: el, start: "top 75%" } });
   });
   if (!reduce) gsap.from(".hero .panel > *", { y: 30, opacity: 0, duration: 1, stagger: 0.12, ease: "power3.out", delay: 0.3 });
-  if (!reduce && innerWidth >= 720) {
-    document.querySelectorAll(".fcard").forEach((card, i) => {
-      const glass = card.querySelector(".glass");
-      const side = card.offsetLeft > innerWidth / 2 ? 1 : -1;
-      // Arrives from deep space, turned in 3D.
-      gsap.from(glass, {
-        rotateY: 55 * side, rotateX: 18, z: -380, opacity: 0, duration: 1.3, ease: "power3.out",
-        scrollTrigger: { trigger: card, start: "top 88%" },
-      });
-      // Each card drifts at its own speed while the page scrolls.
-      gsap.to(card, {
-        y: -140 * (+card.dataset.speed || 1), ease: "none",
-        scrollTrigger: { trigger: card.parentElement, start: "top bottom", end: "bottom top", scrub: true },
-      });
-      // Follows the pointer like a pane of glass.
-      card.addEventListener("pointermove", (e) => {
-        const r = card.getBoundingClientRect();
-        const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
-        gsap.to(glass, { rotateY: x * 16, rotateX: -y * 14, z: 30, duration: 0.4, ease: "power2.out" });
-      });
-      card.addEventListener("pointerleave", () => gsap.to(glass, { rotateY: 0, rotateX: 0, z: 0, duration: 0.7, ease: "power3.out" }));
+  if (!reduce) {
+    // Wide chapters: the title rises in 3D, then each column lights up in turn.
+    document.querySelectorAll(".wide").forEach((sec) => {
+      const tl = gsap.timeline({ scrollTrigger: { trigger: sec, start: "top 70%" } });
+      tl.from(sec.querySelectorAll(".kick, h2, .lead"), { y: 50, rotateX: 35, opacity: 0, transformPerspective: 900, duration: 1, stagger: 0.12, ease: "power3.out" })
+        .from(sec.querySelectorAll(".row > *"), { y: 60, rotateX: 25, opacity: 0, transformPerspective: 900, duration: 0.9, stagger: 0.1, ease: "power3.out", onComplete() {
+          sec.querySelectorAll(".row > *").forEach((el, i) => setTimeout(() => el.classList.add("lit"), i * 160));
+        } }, "-=0.5");
     });
   }
 }
