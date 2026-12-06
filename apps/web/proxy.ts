@@ -236,7 +236,10 @@ export async function proxy(request: NextRequest) {
     const requested = decodeURIComponent(pathname.split("/")[2] ?? "").toLowerCase().replace(/^www\./, "");
     if (requested !== customDomain) return NextResponse.redirect(new URL("/", request.url), 307);
   }
-  if (customDomain && !pathname.startsWith("/site-by-domain/") && !isPublicCompanyService) {
+  // Files of LiteHubs' public /website/ folder (3D pages, illustrations, brand
+  // logos) are served as they are on every domain, never as builder pages.
+  const isPublicWebsiteFile = pathname.startsWith("/website/");
+  if (customDomain && !pathname.startsWith("/site-by-domain/") && !isPublicCompanyService && !isPublicWebsiteFile) {
     const route = `/site-by-domain/${encodeURIComponent(customDomain)}${pathname === "/" ? "" : pathname}`;
     return NextResponse.rewrite(new URL(route, request.url));
   }

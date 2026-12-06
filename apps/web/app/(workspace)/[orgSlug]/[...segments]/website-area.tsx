@@ -3701,7 +3701,8 @@ function VisualBuilderTab({
         )
       )
         return;
-      setDesign({ version: 1 });
+      // Back to exactly what visitors see now (the published design).
+      setDesign({ version: 1, ...readDesign(website.designPublished) });
       return;
     }
     const template = SITE_TEMPLATES[key];
