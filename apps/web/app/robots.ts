@@ -80,7 +80,31 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
   // are never advertised on a tenant's domain, nor tenant pages on LiteHubs.
   if (isCustomerHost(requestedHost) && !isCongoOmega) {
     const origin = publicOriginForHost(requestedHost);
-    const disallow = [...DISALLOW, "/account", "/site-by-domain/", "/sites/", "/og-image"];
+    // Exact paths ("$") or folders ("/"): robots.txt rules are prefixes, and a
+    // bare "/platform" would also block a site page such as /platforms.
+    const disallow = [
+      "/api/",
+      "/account",
+      "/account/",
+      "/login$",
+      "/forgot-password$",
+      "/reset-password$",
+      "/accept-invitation$",
+      "/register$",
+      "/staff$",
+      "/staff/",
+      "/platform$",
+      "/platform/",
+      "/select-organization$",
+      "/dashboard$",
+      "/dashboard/",
+      "/book/",
+      "/check-in/",
+      "/queue/",
+      "/site-by-domain/",
+      "/sites/",
+      "/og-image",
+    ];
     return {
       rules: [
         { userAgent: "*", allow: "/", disallow },
