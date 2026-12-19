@@ -101,7 +101,7 @@ function BannerBlock({ block, mediaUrl }: RichBlockProps) {
       viewport={{ once: true }}
       transition={{ duration: 0.6 }}
       className="relative isolate flex min-h-[18rem] items-center justify-center overflow-hidden px-6 py-16 text-center text-white sm:min-h-[24rem]"
-      style={{ background: url ? undefined : `linear-gradient(120deg, ${primary}, ${accent})` }}
+      style={{ background: url ? undefined : `linear-gradient(120deg, ${primary}, color-mix(in srgb, ${primary} 62%, black))` }}
     >
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -173,14 +173,14 @@ function AccordionBlock({ block }: RichBlockProps) {
           const active = open === id;
           return (
             <div key={id}>
-              <button type="button" onClick={() => setOpen(active ? null : id)} className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-base font-semibold text-ink hover:bg-surface-2/60">
+              <button type="button" onClick={() => setOpen(active ? null : id)} className="flex w-full items-center justify-between gap-4 px-5 py-5 text-left text-[18px] font-semibold text-ink hover:bg-surface-2/60">
                 {str(item.title)}
                 <ChevronDown className={`size-5 shrink-0 transition-transform ${active ? "rotate-180" : ""}`} style={{ color: primary }} />
               </button>
               <AnimatePresence initial={false}>
                 {active ? (
                   <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.25 }} className="overflow-hidden">
-                    <p className="whitespace-pre-line px-5 pb-5 text-base leading-7 text-ink-secondary">{str(item.body)}</p>
+                    <p className="whitespace-pre-line px-5 pb-5 text-[18px] leading-relaxed text-ink-secondary">{str(item.body)}</p>
                   </motion.div>
                 ) : null}
               </AnimatePresence>
@@ -217,7 +217,7 @@ function TabsBlock({ block }: RichBlockProps) {
           ))}
         </div>
         <AnimatePresence mode="wait">
-          <motion.p key={index} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="whitespace-pre-line p-6 text-base leading-7 text-ink-secondary">
+          <motion.p key={index} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="whitespace-pre-line p-6 text-[18px] leading-relaxed text-ink-secondary">
             {str(current.body)}
           </motion.p>
         </AnimatePresence>
@@ -240,10 +240,10 @@ function FlashcardsBlock({ block, fr }: RichBlockProps) {
           return (
             <button key={id} type="button" onClick={() => setFlipped({ ...flipped, [id]: !back })} className="group h-52 [perspective:1200px]" aria-pressed={back}>
               <span className="relative block size-full transition-transform duration-500 [transform-style:preserve-3d]" style={{ transform: back ? "rotateY(180deg)" : undefined }}>
-                <span className="absolute inset-0 flex items-center justify-center rounded-2xl p-5 text-center text-lg font-bold text-white shadow-md [backface-visibility:hidden]" style={{ background: `linear-gradient(135deg, ${primary}, ${accent})` }}>
+                <span className="absolute inset-0 flex items-center justify-center rounded-2xl p-5 text-center text-[1.35rem] font-bold text-white shadow-md [backface-visibility:hidden]" style={{ background: `linear-gradient(135deg, ${primary}, color-mix(in srgb, ${primary} 62%, black))`, boxShadow: `inset 0 -5px 0 ${accent}` }}>
                   {str(card.front)}
                 </span>
-                <span className="absolute inset-0 flex items-center justify-center overflow-y-auto rounded-2xl border border-border bg-surface-1 p-5 text-center text-sm leading-6 text-ink shadow-md [backface-visibility:hidden] [transform:rotateY(180deg)]">
+                <span className="absolute inset-0 flex items-center justify-center overflow-y-auto rounded-2xl border border-border bg-surface-1 p-5 text-center text-[17px] leading-relaxed text-ink shadow-md [backface-visibility:hidden] [transform:rotateY(180deg)]">
                   {str(card.back)}
                 </span>
               </span>
@@ -339,9 +339,9 @@ function DiagramBlock({ block }: RichBlockProps) {
       <ol className="flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         {nodes.map((node, index) => (
           <li key={str(node.id)} className="flex flex-col items-center gap-2 sm:flex-row">
-            <motion.div initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: index * 0.08 }} className="w-full rounded-xl border-2 bg-surface-1 px-4 py-3 text-center sm:w-44" style={{ borderColor: primary }}>
+            <motion.div initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: index * 0.08 }} className="w-full rounded-xl border-2 bg-surface-1 px-4 py-4 text-center sm:w-48" style={{ borderColor: primary }}>
               <span className="block text-[10px] font-black uppercase tracking-[.16em]" style={{ color: primary }}>{String(index + 1).padStart(2, "0")}</span>
-              <span className="mt-1 block text-sm font-semibold text-ink">{str(node.label)}</span>
+              <span className="mt-1 block text-[17px] font-semibold leading-snug text-ink">{str(node.label)}</span>
               {str(node.detail) ? <span className="mt-1 block text-xs text-ink-secondary">{str(node.detail)}</span> : null}
             </motion.div>
             {index < nodes.length - 1 ? (
@@ -519,7 +519,7 @@ function ScenarioBlock({ block, fr, complete, disabled, onInteract }: RichBlockP
       <Title>{block.title}</Title>
       <div className="overflow-hidden rounded-2xl border border-border bg-surface-1 shadow-sm">
         <div className="px-6 py-3 text-[11px] font-black uppercase tracking-[.16em] text-white" style={{ background: ended ? (success ? "var(--color-good,#15803d)" : "var(--color-critical,#b91c1c)") : primary }}>
-          {ended ? (success ? t(fr, "Good decision", "Bonne décision") : t(fr, "Consequence", "Conséquence")) : t(fr, "Situation", "Situation")} · {path.length + 1}
+          {ended ? (success ? t(fr, "Good decision", "Bonne décision") : t(fr, "Consequence", "Conséquence")) : `${t(fr, "Situation", "Situation")} · ${path.length + 1}`}
         </div>
         <AnimatePresence mode="wait">
           <motion.div key={nodeId} initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} transition={{ duration: 0.25 }} className="p-6">
@@ -528,7 +528,7 @@ function ScenarioBlock({ block, fr, complete, disabled, onInteract }: RichBlockP
             {!ended ? (
               <div className="mt-5 grid gap-2">
                 {choices.map((choice, index) => (
-                  <button key={str(choice.id)} type="button" disabled={disabled} onClick={() => void choose(choice)} className="flex items-center gap-3 rounded-xl border-2 border-border bg-surface-1 px-4 py-3 text-left text-base font-medium text-ink transition hover:border-[var(--tb-primary,#24488f)] hover:bg-surface-2 disabled:opacity-60">
+                  <button key={str(choice.id)} type="button" disabled={disabled} onClick={() => void choose(choice)} className="flex items-center gap-3 rounded-xl border-2 border-border bg-surface-1 px-4 py-3.5 text-left text-[17px] font-medium text-ink transition hover:border-[var(--tb-primary,#24488f)] hover:bg-surface-2 disabled:opacity-60">
                     <span className="grid size-7 shrink-0 place-items-center rounded-full text-xs font-black text-white" style={{ background: primary }}>{String.fromCharCode(65 + index)}</span>
                     {str(choice.label)}
                   </button>

@@ -86,7 +86,7 @@ export function NavButton({
 }) {
   if (variant === "full" && !back)
     return (
-      <button type="button" onClick={onClick} disabled={disabled} className="flex h-16 w-full items-center justify-center gap-2 bg-[var(--tb-primary)] text-[15px] font-bold uppercase tracking-[.16em] text-white transition hover:brightness-110 disabled:opacity-50">
+      <button type="button" onClick={onClick} disabled={disabled} className="flex h-16 w-full items-center justify-center gap-2 bg-[var(--tb-primary)] text-[15px] font-bold uppercase tracking-[.16em] text-[var(--tb-on-primary,#fff)] transition hover:brightness-110 disabled:opacity-50">
         {label}
         <ArrowRight className="size-4" />
       </button>
@@ -99,7 +99,7 @@ export function NavButton({
       className={
         back
           ? "inline-flex h-12 items-center gap-2 rounded-full px-5 text-[15px] font-semibold text-ink-secondary transition hover:bg-surface-2 hover:text-ink disabled:opacity-40"
-          : "inline-flex h-14 min-w-[220px] max-w-[320px] items-center justify-center gap-2 rounded-full bg-[var(--tb-primary)] px-10 text-[15px] font-bold uppercase tracking-[.14em] text-white shadow-[0_10px_24px_-14px_var(--tb-primary)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+          : "inline-flex h-14 min-w-[220px] max-w-[320px] items-center justify-center gap-2 rounded-full bg-[var(--tb-primary)] px-10 text-[15px] font-bold uppercase tracking-[.14em] text-[var(--tb-on-primary,#fff)] shadow-[0_10px_24px_-14px_rgba(0,0,0,.45)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
       }
     >
       {back ? <ArrowLeft className="size-4" /> : null}
@@ -141,14 +141,16 @@ export function SectionFrame<B extends SectionBlock>({
   const center = s.align === "center" || layout === "statement";
   const bgStyle: React.CSSProperties =
     background === "brand"
-      ? { background: "var(--tb-primary)" }
+      ? { background: "var(--tb-brand, var(--tb-primary))" }
       : background === "accent"
-        ? { background: "var(--tb-accent)" }
+        ? ({ background: "var(--tb-accent)", "--tb-accent": "var(--tb-brand, var(--tb-primary))" } as React.CSSProperties)
         : background === "dark"
           ? { background: "#111827" }
           : background === "tint"
-            ? { background: "color-mix(in srgb, var(--tb-primary) 7%, white)" }
+            ? { background: "color-mix(in srgb, var(--tb-brand, var(--tb-primary)) 7%, white)" }
             : {};
+  // On a dark or coloured background, company-coloured details turn white.
+  const invert = { "--tb-primary": "#ffffff", "--tb-on-primary": "var(--tb-brand, #24488f)" } as React.CSSProperties;
   const title = str(s.title);
   const subtitle = str(s.subtitle);
   const blocks = section.blocks;
@@ -186,20 +188,20 @@ export function SectionFrame<B extends SectionBlock>({
             // eslint-disable-next-line @next/next/no-img-element
             <img src={mediaUrl(imageId)} alt="" className="absolute inset-0 -z-10 size-full object-cover" />
           ) : null}
-          <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(0,0,0,.05)_20%,rgba(0,0,0,.72))]" />
+          <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(0,0,0,.05)_15%,rgba(0,0,0,.78)),linear-gradient(90deg,rgba(0,0,0,.35),transparent_65%)]" />
           <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className={`mx-auto w-full ${widthClass[s.width ?? "wide"]} px-6 pb-12 sm:px-10 sm:pb-16`}>
             <span className="mb-5 block h-1.5 w-16 bg-[var(--tb-accent)]" />
             {heading(true)}
           </motion.div>
         </div>
-        {blocks.length || children ? <div className={`${spacing} ${light && background !== "image" ? lightText : ""}`} style={background === "image" ? {} : bgStyle}>{body}</div> : null}
+        {blocks.length || children ? <div className={`${spacing} ${light && background !== "image" ? lightText : ""}`} style={background === "image" ? {} : light ? { ...bgStyle, ...invert } : bgStyle}>{body}</div> : null}
       </section>
     );
   }
 
   if (layout === "split-left" || layout === "split-right") {
     return (
-      <section data-section-index={index} data-block-id={section.header?.id} className={`scroll-mt-2 ${light ? lightText : ""}`} style={bgStyle}>
+      <section data-section-index={index} data-block-id={section.header?.id} className={`scroll-mt-2 ${light ? lightText : ""}`} style={light ? { ...bgStyle, ...invert } : bgStyle}>
         <div className={`grid md:min-h-[32rem] md:grid-cols-2 ${layout === "split-right" ? "" : ""}`}>
           <div className={`relative min-h-[16rem] bg-surface-2 ${layout === "split-right" ? "md:order-2" : ""}`}>
             {imageId ? (
@@ -218,7 +220,7 @@ export function SectionFrame<B extends SectionBlock>({
 
   const photo = background === "image" && imageId;
   return (
-    <section data-section-index={index} data-block-id={section.header?.id} className={`relative isolate scroll-mt-2 ${spacing} ${light || (photo && s.textColor !== "dark") ? lightText : ""}`} style={bgStyle}>
+    <section data-section-index={index} data-block-id={section.header?.id} className={`relative isolate scroll-mt-2 ${spacing} ${light || (photo && s.textColor !== "dark") ? lightText : ""}`} style={light || (photo && s.textColor !== "dark") ? { ...bgStyle, ...invert } : bgStyle}>
       {photo ? (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}

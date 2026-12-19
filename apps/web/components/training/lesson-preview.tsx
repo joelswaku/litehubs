@@ -132,7 +132,7 @@ function BasicPreview({ block, raw, fr, media }: { block: RichBlock; raw: Builde
   switch (block.type) {
     case "heading":
       return (
-        <div className="bg-[linear-gradient(120deg,var(--tb-primary,#24488f),var(--tb-accent,#6643ae))] px-6 py-10 text-center text-white sm:py-14">
+        <div className="bg-[linear-gradient(120deg,var(--tb-brand,var(--tb-primary,#24488f)),color-mix(in_srgb,var(--tb-brand,var(--tb-primary,#24488f))_62%,black))] px-6 py-10 text-center text-white sm:py-14">
           <h3 className="mx-auto max-w-3xl text-2xl font-bold leading-tight sm:text-4xl">{body || block.title}</h3>
         </div>
       );

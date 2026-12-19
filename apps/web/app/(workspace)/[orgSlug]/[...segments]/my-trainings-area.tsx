@@ -1343,6 +1343,7 @@ function ProfessionalTrainingReader({
   const brand = course.branding;
   const brandStyle = {
     "--tb-primary": brand?.primaryColor ?? "#24488f",
+    "--tb-brand": brand?.primaryColor ?? "#24488f",
     "--tb-accent": brand?.accentColor ?? "#6643ae",
   } as React.CSSProperties;
   const statusIcon = (row: ProfessionalLesson, index: number) =>
@@ -1361,7 +1362,7 @@ function ProfessionalTrainingReader({
       <aside
         className={`${outlineOpen ? "fixed inset-y-0 left-0 z-20 flex shadow-2xl" : "hidden"} w-[21rem] max-w-[88vw] shrink-0 flex-col border-r border-border bg-surface-1 lg:static lg:shadow-none ${sidebarHidden ? "lg:hidden" : "lg:flex"}`}
       >
-        <div className="relative m-3 overflow-hidden rounded-2xl bg-[linear-gradient(135deg,var(--tb-primary),var(--tb-accent))] p-4 text-white shadow-lg">
+        <div className="relative m-3 overflow-hidden rounded-2xl border-b-4 border-[var(--tb-accent)] bg-[linear-gradient(135deg,var(--tb-brand,var(--tb-primary)),color-mix(in_srgb,var(--tb-brand,var(--tb-primary,#24488f))_62%,black))] p-4 text-white shadow-lg">
           {brand?.hasCover ? (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1868,7 +1869,7 @@ function ProfessionalBlockReader({
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.45 }}
-          className="bg-[linear-gradient(120deg,var(--tb-primary,#24488f),var(--tb-accent,#6643ae))] px-6 py-10 text-center text-white sm:py-14"
+          className="bg-[linear-gradient(120deg,var(--tb-brand,var(--tb-primary,#24488f)),color-mix(in_srgb,var(--tb-brand,var(--tb-primary,#24488f))_62%,black))] px-6 py-10 text-center text-white sm:py-14"
         >
           <h3 className="mx-auto max-w-3xl text-2xl font-bold leading-tight tracking-[-.02em] sm:text-4xl">
             {body || block.title}

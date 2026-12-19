@@ -34,6 +34,7 @@ export function TrainingPreviewArea({ orgSlug, path }: { orgSlug: string; path: 
   const lesson = lessons[index];
   const style = {
     "--tb-primary": branding.data?.branding.primaryColor ?? "#24488f",
+    "--tb-brand": branding.data?.branding.primaryColor ?? "#24488f",
     "--tb-accent": branding.data?.branding.accentColor ?? "#6643ae",
   } as React.CSSProperties;
   return (
