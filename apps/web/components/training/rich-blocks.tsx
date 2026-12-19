@@ -83,10 +83,10 @@ export function RichBlockView(props: RichBlockProps) {
 }
 
 function Title({ children }: { children?: React.ReactNode }) {
-  return children ? <h3 className="mb-4 text-xl font-bold tracking-tight text-ink sm:text-2xl">{children}</h3> : null;
+  return children ? <h3 className="mb-4 text-[1.35rem] font-bold leading-snug tracking-[-.01em] text-ink sm:text-[1.5rem]">{children}</h3> : null;
 }
 function Instructions({ text }: { text: string }) {
-  return text ? <p className="mb-4 text-base leading-7 text-ink-secondary">{text}</p> : null;
+  return text ? <p className="mb-5 text-[18px] leading-relaxed text-ink-secondary">{text}</p> : null;
 }
 
 /* ------------------------------------------------------------- presentation */

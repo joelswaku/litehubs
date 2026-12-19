@@ -217,7 +217,7 @@ type QuizQuestionInput = {
 function blockCaption(block: any, fr: boolean): string {
   if (block?.title) return String(block.title);
   const content = block?.content ?? {};
-  const text = String(content.body ?? content.message ?? content.text ?? "").replace(/\s+/g, " ").trim();
+  const text = String(content.title ?? content.body ?? content.message ?? content.text ?? content.label ?? "").replace(/\s+/g, " ").trim();
   if (text) return text.length > 90 ? `${text.slice(0, 90)}…` : text;
   return label(fr, "Untitled block", "Bloc sans titre");
 }
@@ -1610,7 +1610,7 @@ function ProfessionalCourseBuilder({
           orgSlug,
           `training-courses/${courseRef.courseId}/versions/${versionId}/publish`,
         ),
-        { requiresRetake: false },
+        { requiresRetake: false, moveOpenAssignments: moveLearners },
       ),
     onSuccess: () => {
       refresh();
@@ -1764,6 +1764,29 @@ function ProfessionalCourseBuilder({
     reorder.mutate({ lessonId: selectedLesson.id, blockIds: ids });
   };
   const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile" | null>(null);
+  const [moveLearners, setMoveLearners] = useState(false);
+  const sectionCount = Math.max(1, lessonBlocks.filter((block) => block.block_type === "section" || block.block_type === "continue").length + (lessonBlocks[0] && ["section", "continue"].includes(lessonBlocks[0].block_type) ? 0 : 1));
+  const updateLesson = useMutation({
+    mutationFn: ({ lessonId, body }: { lessonId: string; body: Record<string, unknown> }) =>
+      patch(orgUrl(orgSlug, `training-lessons/${lessonId}`), body),
+    onSuccess: refresh,
+  });
+  /** Moves a whole section (its header and its components) up or down. */
+  const moveSection = (headerId: string, direction: -1 | 1) => {
+    if (!selectedLesson) return;
+    const ids = orderedBlocks.map((block) => block.id as string);
+    const starts = orderedBlocks
+      .map((block, index) => (["section", "continue"].includes(block.block_type) || index === 0 ? index : -1))
+      .filter((index) => index >= 0);
+    const chunks = starts.map((start, index) => ids.slice(start, starts[index + 1] ?? ids.length));
+    const at = chunks.findIndex((chunk) => chunk[0] === headerId);
+    const to = at + direction;
+    if (at < 0 || to < 0 || to >= chunks.length) return;
+    [chunks[at], chunks[to]] = [chunks[to]!, chunks[at]!];
+    const next = chunks.flat();
+    setFlowOrder(next);
+    reorder.mutate({ lessonId: selectedLesson.id, blockIds: next });
+  };
   const [brandingOpen, setBrandingOpen] = useState(false);
   const error =
     apiError(builder.error) ??
@@ -2491,9 +2514,27 @@ function ProfessionalCourseBuilder({
                     )}
                   </p>
                 </div>
-                <Badge variant="outline">
-                  {selectedLesson.blocks?.length ?? 0} {label(fr, "blocks", "blocs")}
-                </Badge>
+                <div className="flex flex-col items-end gap-2">
+                  <Badge variant="outline">
+                    {sectionCount} {label(fr, "sections", "sections")} · {selectedLesson.blocks?.length ?? 0} {label(fr, "components", "composants")}
+                  </Badge>
+                  <label className="flex items-center gap-2 text-xs text-ink-secondary">
+                    {label(fr, "Presentation", "Présentation")}
+                    <select
+                      className="h-8 rounded-md border border-border-strong bg-surface-1 px-2 text-xs text-ink"
+                      value={selectedLesson.presentation_mode ?? ""}
+                      disabled={!isDraftVersion || updateLesson.isPending}
+                      onChange={(event) =>
+                        updateLesson.mutate({ lessonId: selectedLesson.id, body: { presentationMode: event.target.value || null } })
+                      }
+                    >
+                      <option value="">{label(fr, "Company default", "Par défaut de l’entreprise")}</option>
+                      <option value="hybrid">{label(fr, "Hybrid", "Hybride")}</option>
+                      <option value="sequential">{label(fr, "Sequential", "Séquentiel")}</option>
+                      <option value="continuous">{label(fr, "Continuous", "Continu")}</option>
+                    </select>
+                  </label>
+                </div>
               </div>
               {!isDraftVersion ? (
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/30 bg-warning/10 p-3">
@@ -2536,8 +2577,14 @@ function ProfessionalCourseBuilder({
                       onDragEnd={() => setDragBlockId(null)}
                       onDragOver={(event) => event.preventDefault()}
                       onDrop={() => { dropOn(block.id); setDragBlockId(null); }}
-                      className={`flex items-center gap-3 rounded-xl border bg-surface-2/70 px-3 py-2.5 text-sm transition ${dragBlockId === block.id ? "border-brand opacity-60" : "border-border"} ${editingBlockId === block.id ? "ring-2 ring-brand/40" : ""}`}
+                      className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 text-sm transition ${["section", "continue"].includes(block.block_type) ? "mt-4 border-brand/30 bg-brand/[.06]" : "ml-5 bg-surface-2/70"} ${dragBlockId === block.id ? "border-brand opacity-60" : ["section", "continue"].includes(block.block_type) ? "" : "border-border"} ${editingBlockId === block.id ? "ring-2 ring-brand/40" : ""}`}
                     >
+                      {isDraftVersion && ["section", "continue"].includes(block.block_type) ? (
+                        <span className="flex shrink-0 flex-col">
+                          <button type="button" onClick={() => moveSection(block.id, -1)} className="text-[10px] leading-3 text-brand hover:underline" aria-label={label(fr, "Move section up", "Monter la section")}>▲</button>
+                          <button type="button" onClick={() => moveSection(block.id, 1)} className="text-[10px] leading-3 text-brand hover:underline" aria-label={label(fr, "Move section down", "Descendre la section")}>▼</button>
+                        </span>
+                      ) : null}
                       {isDraftVersion ? <GripVertical className="size-4 shrink-0 cursor-grab text-ink-muted" /> : null}
                       <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand/10 text-xs font-bold text-brand">
                         {blockIndex + 1}
@@ -3058,6 +3105,12 @@ function ProfessionalCourseBuilder({
                   {label(fr, "Publish course", "Publier le cours")}
                 </Button>
               )}
+              {builderReady && isDraftVersion ? (
+                <label className="flex basis-full items-start gap-2 text-xs text-ink-secondary">
+                  <input type="checkbox" className="mt-0.5" checked={moveLearners} onChange={(event) => setMoveLearners(event.target.checked)} />
+                  <span>{label(fr, "Move learners who have not finished onto this version (they restart on the new content; their previous progress is kept in the history).", "Passer les apprenants qui n’ont pas terminé sur cette version (ils recommencent sur le nouveau contenu ; leur progression précédente reste dans l’historique).")}</span>
+                </label>
+              ) : null}
             </div>
           </section>
           <div className="flex justify-end">

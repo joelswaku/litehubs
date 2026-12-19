@@ -22,7 +22,7 @@ export const BLOCK_GROUPS: Array<{ id: BlockGroup; en: string; fr: string }> = [
   { id: "explore", en: "Interactive", fr: "Interactif" },
   { id: "practice", en: "Practice", fr: "Exercices" },
   { id: "assessment", en: "Assessment", fr: "Évaluation" },
-  { id: "pacing", en: "Pacing", fr: "Rythme" },
+  { id: "pacing", en: "Sections and pacing", fr: "Sections et rythme" },
 ];
 
 export const BLOCK_CATALOG: BlockDefinition[] = [
@@ -53,13 +53,14 @@ export const BLOCK_CATALOG: BlockDefinition[] = [
   { type: "quiz", group: "assessment", en: "Knowledge check", fr: "Questions (QCM)", hintEn: "Graded questions, mid-way or final.", hintFr: "Questions notées, intermédiaires ou finales." },
   { type: "acknowledgment", group: "assessment", en: "Acknowledgment", fr: "Engagement", hintEn: "The learner confirms a rule.", hintFr: "L’apprenant s’engage sur une règle." },
   { type: "supervisor_verification", group: "assessment", en: "Supervisor check", fr: "Vérification responsable", hintEn: "Observed on the job.", hintFr: "Observé sur le terrain." },
+  { type: "section", group: "pacing", en: "New section", fr: "Nouvelle section", hintEn: "Starts a section: title, layout, background, navigation.", hintFr: "Ouvre une section : titre, mise en page, fond, navigation." },
   { type: "continue", group: "pacing", en: "Continue button", fr: "Bouton Continuer", hintEn: "Hides what follows until clicked.", hintFr: "Cache la suite jusqu’au clic." },
 ];
 
 /** Reading content: never asks for a validation (same list as the API). */
 export const PASSIVE_TYPES = new Set([
   "heading", "text", "image", "document", "file", "link", "callout", "banner", "quote",
-  "gallery", "divider", "accordion", "tabs", "flashcards", "hotspot", "diagram",
+  "gallery", "divider", "accordion", "tabs", "flashcards", "hotspot", "diagram", "section",
 ]);
 
 export const blockDefinition = (type: string) =>
@@ -129,6 +130,8 @@ export function defaultContent(type: string, fr: boolean): Record<string, unknow
       };
     case "continue":
       return { label: "" };
+    case "section":
+      return { title: "", subtitle: "", layout: "standard", background: "white", textColor: "auto", align: "left", width: "normal", spacing: "normal", navigation: "button", buttonLabel: "", gate: "activities" };
     default:
       return {};
   }

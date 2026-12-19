@@ -145,6 +145,8 @@ export function BlockContentEditor({
           <L label={t(fr, "Author", "Auteur")}><Input value={str(value.author)} onChange={(event) => set({ author: event.target.value })} /></L>
         </div>
       );
+    case "section":
+      return <SectionEditor fr={fr} value={value} onChange={onChange} images={images} />;
     case "continue":
       return (
         <L label={t(fr, "Button text", "Texte du bouton")} hint={t(fr, "Empty = CONTINUE. What follows stays hidden until the learner clicks.", "Vide = CONTINUER. La suite reste cachée jusqu’au clic.")}>
@@ -366,6 +368,59 @@ function QuizEditor({ fr, value, onChange }: { fr: boolean; value: Content; onCh
             </>
           );
         }} />
+    </div>
+  );
+}
+
+function SectionEditor({ fr, value, onChange, images }: { fr: boolean; value: Content; onChange: (value: Content) => void; images: LibraryImage[] }) {
+  const set = (patch: Content) => onChange({ ...value, ...patch });
+  const choice = (key: string, label: string, options: Array<[string, string]>, fallback: string) => (
+    <L label={label}>
+      <select className={selectClass} value={str(value[key]) || fallback} onChange={(event) => set({ [key]: event.target.value })}>
+        {options.map(([option, name]) => <option key={option} value={option}>{name}</option>)}
+      </select>
+    </L>
+  );
+  const layout = str(value.layout) || "standard";
+  const usesImage = ["cover", "banner", "split-left", "split-right"].includes(layout) || str(value.background) === "image";
+  return (
+    <div className="space-y-3">
+      <p className="text-[11px] text-ink-muted">{t(fr, "Every component placed after this one belongs to this section, until the next section.", "Tous les composants placés après celui-ci appartiennent à cette section, jusqu’à la section suivante.")}</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <L label={t(fr, "Section title", "Titre de la section")}><Input value={str(value.title)} onChange={(event) => set({ title: event.target.value })} /></L>
+        <L label={t(fr, "Subtitle", "Sous-titre")}><Input value={str(value.subtitle)} onChange={(event) => set({ subtitle: event.target.value })} /></L>
+        {choice("layout", t(fr, "Composition", "Composition"), [
+          ["standard", t(fr, "Standard (title then content)", "Standard (titre puis contenu)")],
+          ["cover", t(fr, "Cover: large photo with the title", "Couverture : grande photo avec le titre")],
+          ["banner", t(fr, "Banner: photo band with the title", "Bannière : bande photo avec le titre")],
+          ["split-left", t(fr, "Photo on the left, text on the right", "Photo à gauche, texte à droite")],
+          ["split-right", t(fr, "Text on the left, photo on the right", "Texte à gauche, photo à droite")],
+          ["statement", t(fr, "Statement: big centred sentence", "Message fort : grande phrase centrée")],
+        ], "standard")}
+        {choice("background", t(fr, "Background", "Arrière-plan"), [
+          ["white", t(fr, "White", "Blanc")],
+          ["tint", t(fr, "Light company colour", "Couleur de l’entreprise, clair")],
+          ["brand", t(fr, "Main company colour", "Couleur principale de l’entreprise")],
+          ["accent", t(fr, "Second company colour", "Couleur secondaire de l’entreprise")],
+          ["dark", t(fr, "Dark", "Sombre")],
+          ["image", t(fr, "Photo", "Photo")],
+        ], "white")}
+        {usesImage ? (
+          <L label={t(fr, "Photo", "Photo")}>
+            <select className={selectClass} value={str(value.imageDocumentId)} onChange={(event) => set({ imageDocumentId: event.target.value || null })}>
+              <option value="">{t(fr, "No photo", "Aucune photo")}</option>
+              {images.map((image) => <option key={image.id} value={image.id}>{image.name}</option>)}
+            </select>
+          </L>
+        ) : null}
+        {choice("textColor", t(fr, "Text colour", "Couleur du texte"), [["auto", t(fr, "Automatic", "Automatique")], ["dark", t(fr, "Dark", "Foncé")], ["light", t(fr, "White", "Blanc")]], "auto")}
+        {choice("align", t(fr, "Alignment", "Alignement"), [["left", t(fr, "Left", "À gauche")], ["center", t(fr, "Centred", "Centré")]], "left")}
+        {choice("width", t(fr, "Content width", "Largeur du contenu"), [["narrow", t(fr, "Narrow", "Étroite")], ["normal", t(fr, "Normal", "Normale")], ["wide", t(fr, "Wide", "Large")]], "normal")}
+        {choice("spacing", t(fr, "Spacing", "Espacement"), [["compact", t(fr, "Compact", "Compact")], ["normal", t(fr, "Normal", "Normal")], ["airy", t(fr, "Airy", "Aéré")]], "normal")}
+        {choice("navigation", t(fr, "Button at the end of the section", "Bouton en fin de section"), [["button", t(fr, "Centred button", "Bouton centré")], ["full", t(fr, "Full-width bar", "Barre pleine largeur")]], "button")}
+        <L label={t(fr, "Button text", "Texte du bouton")} hint={t(fr, "Empty = CONTINUE", "Vide = CONTINUER")}><Input value={str(value.buttonLabel)} onChange={(event) => set({ buttonLabel: event.target.value })} /></L>
+        {choice("gate", t(fr, "To go on", "Pour continuer"), [["activities", t(fr, "The section’s activities must be done", "Les activités de la section doivent être faites")], ["none", t(fr, "Free (activities stay required for the lesson)", "Libre (les activités restent obligatoires pour la leçon)")]], "activities")}
+      </div>
     </div>
   );
 }

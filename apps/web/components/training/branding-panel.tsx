@@ -15,7 +15,7 @@ type Branding = {
   accentColor: string;
   logoDocumentId: string | null;
   coverDocumentId: string | null;
-  revealMode: "continue" | "scroll";
+  revealMode: "continuous" | "sequential" | "hybrid";
 };
 const t = (fr: boolean, en: string, french: string) => (fr ? french : en);
 const selectClass = "h-9 w-full rounded-md border border-border-strong bg-surface-1 px-3 text-sm text-ink";
@@ -91,10 +91,11 @@ export function TrainingBrandingPanel({
           {imageSelect(cover, setCover)}
         </label>
         <label className="block space-y-1.5">
-          <span className="text-xs font-semibold text-ink">{t(fr, "Pacing", "Rythme de lecture")}</span>
+          <span className="text-xs font-semibold text-ink">{t(fr, "Default presentation of lessons", "Présentation par défaut des leçons")}</span>
           <select className={selectClass} value={form.revealMode} onChange={(event) => setForm({ ...form, revealMode: event.target.value as Branding["revealMode"] })}>
-            <option value="continue">{t(fr, "Step by step: what follows an activity stays hidden until it is done", "Pas à pas : la suite d’une activité reste cachée tant qu’elle n’est pas faite")}</option>
-            <option value="scroll">{t(fr, "Whole lesson visible (activities still required)", "Leçon entière visible (activités toujours obligatoires)")}</option>
+            <option value="hybrid">{t(fr, "Hybrid (recommended): sections added one below the other with Continue", "Hybride (recommandé) : les sections s’ajoutent l’une sous l’autre avec Continuer")}</option>
+            <option value="sequential">{t(fr, "Sequential: one section at a time", "Séquentiel : une section à la fois")}</option>
+            <option value="continuous">{t(fr, "Continuous: the whole lesson on one page", "Continu : toute la leçon sur une page")}</option>
           </select>
         </label>
       </div>

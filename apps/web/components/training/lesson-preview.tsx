@@ -10,8 +10,8 @@ import { Check, Download, FileText } from "lucide-react";
 import { orgApiUrl } from "@/lib/api";
 import { PASSIVE_TYPES } from "./block-catalog";
 import { RichText } from "./rich-text";
+import { SectionedLesson, splitSections, type PresentationMode } from "./lesson-sections";
 import {
-  FULL_BLEED_TYPES,
   RICH_BLOCK_TYPES,
   RichBlockView,
   type InteractionAnswer,
@@ -66,48 +66,60 @@ export function LessonPreview({
   title,
   position,
   blocks,
+  mode = "hybrid",
+  moduleTitle,
 }: {
   orgSlug: string;
   fr: boolean;
   title: string;
   position?: string;
   blocks: BuilderBlock[];
+  mode?: PresentationMode;
+  moduleTitle?: string;
 }) {
   const [revealed, setRevealed] = useState(0);
   const media = (id?: string | null) => (id ? orgApiUrl(orgSlug, `documents/${id}/preview`) : null);
-  // Same pacing as the player: content stops at each "Continue" button.
-  const gates = blocks.map((block, index) => (block.block_type === "continue" ? index : -1)).filter((index) => index >= 0);
-  const stopAt = gates[revealed] ?? blocks.length;
+  const items: Array<RichBlock & { raw: BuilderBlock }> = blocks.map((raw) => ({
+    id: raw.id,
+    type: raw.block_type,
+    title: raw.title,
+    content: raw.content ?? {},
+    documentId: raw.document_id,
+    raw,
+  }));
+  const sections = splitSections(items);
   return (
-    <div className="bg-surface-1 pb-16">
-      <header className="mx-auto max-w-4xl px-6 pt-12 pb-8 sm:px-10 sm:pt-16">
-        <h2 className="text-3xl font-bold tracking-[-.03em] text-ink sm:text-5xl">{title}</h2>
-        {position ? <p className="mt-4 text-[11px] font-black uppercase tracking-[.16em] text-ink-muted">{position}</p> : null}
+    <div className="bg-surface-1 pb-20">
+      <header className="mx-auto max-w-3xl px-6 pt-12 pb-4 sm:px-10 sm:pt-16">
+        {moduleTitle ? <p className="mb-3 text-[13px] font-bold uppercase tracking-[.16em] text-[var(--tb-primary,#24488f)]">{moduleTitle}</p> : null}
+        <h1 className="text-[2.25rem] font-bold leading-[1.08] tracking-[-.03em] text-ink sm:text-[2.625rem]">{title}</h1>
+        {position ? <p className="mt-4 text-[13px] font-bold uppercase tracking-[.14em] text-ink-secondary">{position}</p> : null}
       </header>
-      {blocks.slice(0, stopAt).map((raw) => {
-        const block: RichBlock = { id: raw.id, type: raw.block_type, title: raw.title, content: raw.content ?? {}, documentId: raw.document_id };
-        if (block.type === "continue") return null;
-        return (
-          <div key={block.id} className={FULL_BLEED_TYPES.has(block.type) ? "my-8" : "mx-auto my-8 max-w-4xl px-6 sm:px-10"}>
-            {RICH_BLOCK_TYPES.has(block.type) ? (
-              <RichBlockView
-                block={block}
-                fr={fr}
-                mediaUrl={(id) => media(id ?? block.documentId)}
-                onInteract={async (answer) => previewGrade(block, answer)}
-              />
+      {blocks.length ? (
+        <SectionedLesson
+          sections={sections}
+          mode={mode}
+          fr={fr}
+          revealed={revealed}
+          isComplete={() => true}
+          onAdvance={(index) => setRevealed(Math.max(revealed, index + 1))}
+          mediaUrl={(id) => media(id) ?? ""}
+          renderBlock={(block) =>
+            RICH_BLOCK_TYPES.has(block.type) ? (
+              <RichBlockView block={block} fr={fr} mediaUrl={(id) => media(id ?? block.documentId)} onInteract={async (answer) => previewGrade(block, answer)} />
             ) : (
-              <BasicPreview block={block} raw={raw} fr={fr} media={media} />
-            )}
-          </div>
-        );
-      })}
-      {stopAt < blocks.length ? (
-        <button type="button" onClick={() => setRevealed(revealed + 1)} className="mt-10 flex h-16 w-full items-center justify-center bg-[var(--tb-primary,#24488f)] text-sm font-black uppercase tracking-[.18em] text-white">
-          {str(blocks[stopAt]?.content?.label) || t(fr, "Continue", "Continuer")}
-        </button>
-      ) : null}
-      {!blocks.length ? <p className="mx-auto max-w-4xl px-6 text-sm text-ink-secondary">{t(fr, "This lesson is empty.", "Cette leçon est vide.")}</p> : null}
+              <BasicPreview block={block} raw={block.raw} fr={fr} media={media} />
+            )
+          }
+          end={
+            <p className="mx-auto mt-14 max-w-3xl px-6 text-center text-sm font-semibold text-ink-muted">
+              {t(fr, "End of the lesson (preview).", "Fin de la leçon (aperçu).")}
+            </p>
+          }
+        />
+      ) : (
+        <p className="mx-auto max-w-3xl px-6 text-sm text-ink-secondary">{t(fr, "This lesson is empty.", "Cette leçon est vide.")}</p>
+      )}
     </div>
   );
 }
@@ -116,7 +128,7 @@ function BasicPreview({ block, raw, fr, media }: { block: RichBlock; raw: Builde
   const content = block.content;
   const body = str(content.body ?? content.message);
   const [checked, setChecked] = useState<Set<string>>(new Set());
-  const titleLine = block.title && !["heading", "callout"].includes(block.type) ? <h3 className="mb-3 text-xl font-bold tracking-tight text-ink sm:text-2xl">{block.title}</h3> : null;
+  const titleLine = block.title && !["heading", "callout"].includes(block.type) ? <h3 className="mb-4 text-[1.35rem] font-bold leading-snug tracking-[-.01em] text-ink sm:text-[1.5rem]">{block.title}</h3> : null;
   switch (block.type) {
     case "heading":
       return (
@@ -126,9 +138,9 @@ function BasicPreview({ block, raw, fr, media }: { block: RichBlock; raw: Builde
       );
     case "callout":
       return (
-        <div className="rounded-2xl border-l-[6px] border-[var(--tb-primary,#24488f)] bg-surface-2 p-6">
-          <p className="text-[11px] font-black uppercase tracking-[.16em] text-[var(--tb-primary,#24488f)]">{block.title ?? t(fr, "Key point", "À retenir")}</p>
-          <p className="mt-2 text-lg leading-8 text-ink">{body}</p>
+        <div className="border-l-[6px] border-[var(--tb-accent,#6643ae)] py-2 pl-6 sm:pl-8">
+          <p className="text-[13px] font-bold uppercase tracking-[.16em] text-[var(--tb-primary,#24488f)]">{block.title ?? t(fr, "Key point", "À retenir")}</p>
+          <p className="mt-3 text-[1.45rem] font-semibold leading-snug text-ink sm:text-[1.7rem]">{body}</p>
         </div>
       );
     case "image":

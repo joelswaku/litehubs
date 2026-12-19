@@ -38,7 +38,7 @@ export function RichText({ text, large }: { text: string; large: boolean }) {
   let paragraph: string[] = [];
   let list: { ordered: boolean; items: string[] } | null = null;
   const bodyClass = large
-    ? "text-base leading-8 text-ink sm:text-lg sm:leading-9"
+    ? "text-[18px] leading-[1.75] text-ink sm:text-[19px]"
     : "text-sm leading-7 text-ink-secondary";
   const flushParagraph = () => {
     if (!paragraph.length) return;

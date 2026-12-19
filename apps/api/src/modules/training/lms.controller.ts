@@ -13,6 +13,7 @@ import type {
   TrainingAiAssistantInput,
   ApplyAiOutlineInput,
   TrainingBrandingInput,
+  UpdateLessonInput,
 } from "./lms.validation";
 
 function context(req: Request): TrainingContext {
@@ -86,7 +87,11 @@ export const publish: RequestHandler = async (req, res) =>
       context(req),
       param(req, "courseId"),
       param(req, "versionId"),
-      req.body as { changeSummary?: string | null; requiresRetake: boolean },
+      req.body as {
+        changeSummary?: string | null;
+        requiresRetake: boolean;
+        moveOpenAssignments?: boolean;
+      },
     ),
   );
 export const importAiOutline: RequestHandler = async (req, res) =>
@@ -325,3 +330,11 @@ export const learnerMedia: RequestHandler = async (req, res) => {
   res.setHeader("Cache-Control", "private, max-age=300");
   res.send(file.buffer);
 };
+export const updateLesson: RequestHandler = async (req, res) =>
+  res.json({
+    lesson: await lms.updateLesson(
+      context(req),
+      param(req, "lessonId"),
+      req.body as UpdateLessonInput,
+    ),
+  });

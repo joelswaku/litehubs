@@ -68,6 +68,7 @@ import {
   blockOrderSchema,
   trainingBrandingSchema,
   courseCoverSchema,
+  updateLessonSchema,
 } from "./lms.validation";
 export const trainingRoutes = Router();
 trainingRoutes.get(
@@ -469,6 +470,14 @@ trainingRoutes.put(
   requireOrganization,
   requirePermission("training.create"),
   lmsController.setCourseCover,
+);
+trainingRoutes.patch(
+  "/organizations/:orgSlug/training-lessons/:lessonId",
+  authenticate,
+  validate({ params: lmsLessonParams, body: updateLessonSchema }),
+  requireOrganization,
+  requirePermission("training.create"),
+  lmsController.updateLesson,
 );
 trainingRoutes.put(
   "/organizations/:orgSlug/training-lessons/:lessonId/block-order",

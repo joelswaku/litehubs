@@ -155,6 +155,8 @@ export const blockTypes = [
   "scenario",
   // Pacing: reveals the rest of the lesson
   "continue",
+  // Opens a new section of the lesson (layout, background, navigation)
+  "section",
 ] as const;
 /** Reading content: never asks the learner for a validation. */
 export const passiveBlockTypes = [
@@ -174,6 +176,7 @@ export const passiveBlockTypes = [
   "flashcards",
   "hotspot",
   "diagram",
+  "section",
 ] as const;
 export const createBlockSchema = z.object({
   blockType: z.enum(blockTypes),
@@ -302,7 +305,16 @@ export const applyAiOutlineSchema = z.object({
 export const publishVersionSchema = z.object({
   changeSummary: nullableText(2000),
   requiresRetake: z.boolean().default(false),
+  /** Moves learners who have not finished onto this new version (their old progress stays in the history). */
+  moveOpenAssignments: z.boolean().default(false),
 });
+export const updateLessonSchema = z.object({
+  title: text(200).optional(),
+  summary: nullableText(2000),
+  estimatedDurationMinutes: z.coerce.number().int().min(1).max(600).nullable().optional(),
+  presentationMode: z.enum(["continuous", "sequential", "hybrid"]).nullable().optional(),
+});
+export type UpdateLessonInput = z.infer<typeof updateLessonSchema>;
 export const learnerBlockProgressSchema = z.object({
   action: z.enum([
     "open",
@@ -348,7 +360,11 @@ export const trainingBrandingSchema = z.object({
   accentColor: hexColor,
   logoDocumentId: id.nullable().optional(),
   coverDocumentId: id.nullable().optional(),
-  revealMode: z.enum(["continue", "scroll"]).default("continue"),
+  // Older clients sent continue/scroll: same meaning as hybrid/continuous.
+  revealMode: z.preprocess(
+    (value) => (value === "continue" ? "hybrid" : value === "scroll" ? "continuous" : value),
+    z.enum(["continuous", "sequential", "hybrid"]).default("hybrid"),
+  ),
 });
 export const courseCoverSchema = z.object({ documentId: id.nullable() });
 export const quizSubmissionSchema = z.object({

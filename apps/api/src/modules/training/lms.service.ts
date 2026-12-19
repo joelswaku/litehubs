@@ -22,6 +22,7 @@ import {
 } from "./training-components";
 import type {
   TrainingBrandingInput,
+  UpdateLessonInput,
   CreateBlockInput,
   CreateLessonInput,
   CreateModuleInput,
@@ -318,7 +319,7 @@ export async function courseBuilder(
       [context.organizationId, courseId, versionId],
     );
     const lessons = await client.query(
-      `SELECT id,module_id,code,title,summary,estimated_duration_minutes,sort_order,is_required,require_sequential,completion_mode FROM training_lessons WHERE organization_id=$1 AND course_id=$2 AND version_id=$3 ORDER BY sort_order,created_at`,
+      `SELECT id,module_id,code,title,summary,estimated_duration_minutes,sort_order,is_required,require_sequential,completion_mode,presentation_mode FROM training_lessons WHERE organization_id=$1 AND course_id=$2 AND version_id=$3 ORDER BY sort_order,created_at`,
       [context.organizationId, courseId, versionId],
     );
     const lessonIds = lessons.rows.map((row: any) => row.id);
@@ -1131,7 +1132,11 @@ export async function publishCourse(
   context: TrainingContext,
   courseId: string,
   versionId: string,
-  input: { changeSummary?: string | null; requiresRetake: boolean },
+  input: {
+    changeSummary?: string | null;
+    requiresRetake: boolean;
+    moveOpenAssignments?: boolean;
+  },
 ) {
   assertManager(context);
   return withTenantContext(context, async (client) => {
@@ -1164,6 +1169,18 @@ export async function publishCourse(
       "UPDATE training_courses SET current_version_id=$3,lifecycle_status='published',is_active=true WHERE organization_id=$1 AND id=$2",
       [context.organizationId, courseId, versionId],
     );
+    let movedAssignments = 0;
+    if (input.moveOpenAssignments) {
+      // Unfinished learners restart on the new content. Their progress on the
+      // previous version stays stored (it belongs to the old lessons).
+      const moved = await client.query(
+        `UPDATE training_assignments SET course_version_id=$3,progress_percent=0
+          WHERE organization_id=$1 AND course_id=$2 AND course_version_id IS DISTINCT FROM $3
+            AND status IN ('assigned','in_progress','overdue')`,
+        [context.organizationId, courseId, versionId],
+      );
+      movedAssignments = moved.rowCount ?? 0;
+    }
     await audit(
       client,
       context,
@@ -1171,7 +1188,7 @@ export async function publishCourse(
       versionId,
       null,
       "course_published",
-      { requiresRetake: input.requiresRetake },
+      { requiresRetake: input.requiresRetake, movedAssignments },
     );
     return { courseId, versionId, status: "published" };
   });
@@ -1274,6 +1291,7 @@ export async function learnerCourse(
             required: lesson.is_required,
             sequential: lesson.require_sequential,
             completionMode: lesson.completion_mode,
+            presentationMode: lesson.presentation_mode ?? null,
             progress: {
               status: lesson.progress_status ?? "not_started",
               completedAt: lesson.completed_at,
@@ -2067,7 +2085,7 @@ export async function createCourseRevision(
     const lessonIds = new Map<string, string>();
     for (const source of sourceLessons.rows) {
       const inserted = await client.query<{ id: string }>(
-        `INSERT INTO training_lessons (organization_id,course_id,version_id,module_id,code,title,summary,estimated_duration_minutes,sort_order,is_required,require_sequential,completion_mode,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+        `INSERT INTO training_lessons (organization_id,course_id,version_id,module_id,code,title,summary,estimated_duration_minutes,sort_order,is_required,require_sequential,completion_mode,created_by,presentation_mode) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
         [
           context.organizationId,
           courseId,
@@ -2082,6 +2100,7 @@ export async function createCourseRevision(
           source.require_sequential,
           source.completion_mode,
           context.userId,
+          source.presentation_mode ?? null,
         ],
       );
       lessonIds.set(source.id, inserted.rows[0]!.id);
@@ -2233,7 +2252,13 @@ async function brandingRow(
     "SELECT primary_color,accent_color,logo_document_id,cover_document_id,reveal_mode FROM training_branding WHERE organization_id=$1",
     [context.organizationId],
   );
-  if (result.rows[0]) return result.rows[0];
+  const found = result.rows[0];
+  if (found) {
+    // Values written before migration 210.
+    if (found.reveal_mode === "continue") found.reveal_mode = "hybrid";
+    if (found.reveal_mode === "scroll") found.reveal_mode = "continuous";
+    return found;
+  }
   // No training branding yet: start from the company colour when it has one.
   const settings = await client.query<{ primary_color: string | null }>(
     "SELECT primary_color FROM organization_settings WHERE organization_id=$1",
@@ -2245,7 +2270,7 @@ async function brandingRow(
     accent_color: "#6643ae",
     logo_document_id: null,
     cover_document_id: null,
-    reveal_mode: "continue",
+    reveal_mode: "hybrid",
   };
 }
 const brandingOut = (row: BrandingRow) => ({
@@ -2373,5 +2398,43 @@ export async function learnerMedia(
       mimeType: file.mime_type,
       buffer: await readPrivateDocument(file.storage_path),
     };
+  });
+}
+/** Title, summary, duration and presentation mode of a draft lesson. */
+export async function updateLesson(
+  context: TrainingContext,
+  lessonId: string,
+  input: UpdateLessonInput,
+) {
+  assertManager(context);
+  return withTenantContext(context, async (client) => {
+    const lesson = await client.query<{ course_id: string; version_id: string }>(
+      "SELECT course_id,version_id FROM training_lessons WHERE organization_id=$1 AND id=$2",
+      [context.organizationId, lessonId],
+    );
+    const row = lesson.rows[0];
+    if (!row) throw new NotFoundError("Training lesson not found");
+    await draftVersionFor(client, context, row.course_id, row.version_id);
+    const result = await client.query(
+      `UPDATE training_lessons SET
+         title=COALESCE($3,title),
+         summary=CASE WHEN $4 THEN $5 ELSE summary END,
+         estimated_duration_minutes=CASE WHEN $6 THEN $7::int ELSE estimated_duration_minutes END,
+         presentation_mode=CASE WHEN $8 THEN $9 ELSE presentation_mode END
+       WHERE organization_id=$1 AND id=$2
+       RETURNING id,title,summary,estimated_duration_minutes,presentation_mode`,
+      [
+        context.organizationId,
+        lessonId,
+        input.title ?? null,
+        input.summary !== undefined,
+        input.summary ?? null,
+        input.estimatedDurationMinutes !== undefined,
+        input.estimatedDurationMinutes ?? null,
+        input.presentationMode !== undefined,
+        input.presentationMode ?? null,
+      ],
+    );
+    return result.rows[0];
   });
 }

@@ -47,6 +47,12 @@ import { useLanguage } from "@/providers/language-provider";
 import { PASSIVE_TYPES } from "@/components/training/block-catalog";
 import { RichText } from "@/components/training/rich-text";
 import {
+  NavButton,
+  SectionedLesson,
+  splitSections,
+  type PresentationMode,
+} from "@/components/training/lesson-sections";
+import {
   FULL_BLEED_TYPES,
   RICH_BLOCK_TYPES,
   RichBlockView,
@@ -147,6 +153,7 @@ type ProfessionalLesson = {
   required: boolean;
   sequential: boolean;
   completionMode: string;
+  presentationMode?: PresentationMode | null;
   progress: {
     status: string;
     completedAt?: string | null;
@@ -161,7 +168,7 @@ type ProfessionalCourseDetail = {
   branding?: {
     primaryColor: string;
     accentColor: string;
-    revealMode: "continue" | "scroll";
+    revealMode: PresentationMode;
     hasLogo: boolean;
     hasCover: boolean;
   };
@@ -1170,7 +1177,6 @@ function ProfessionalTrainingReader({
   const readOnly =
     !canUpdate || ["completed", "awaiting_review", "waived"].includes(course.assignment.status);
   const courseQuizPassed = ["completed", "awaiting_review"].includes(course.assignment.status);
-  const revealAll = course.branding?.revealMode === "scroll";
   // Reading content never waits for a validation; activities do.
   const blockDone = (block: ProfessionalBlock) =>
     PASSIVE_TYPES.has(block.type) ||
@@ -1178,31 +1184,49 @@ function ProfessionalTrainingReader({
       ? Boolean(block.progress.acknowledgedAt)
       : Boolean(block.progress.completedAt) || (block.type === "quiz" && courseQuizPassed));
   const selectedLesson = selected?.lesson;
-  const firstOpenIndex = selectedLesson ? selectedLesson.blocks.findIndex((block) => !blockDone(block)) : -1;
-  const shownCount = !selectedLesson
-    ? 0
-    : readOnly || revealAll || firstOpenIndex < 0
-      ? selectedLesson.blocks.length
-      : firstOpenIndex + 1;
-  const lastShownRef = useRef<HTMLDivElement | null>(null);
+  // Lesson → sections → components, shown with the lesson's presentation mode.
+  const presentation: PresentationMode =
+    selectedLesson?.presentationMode ?? course.branding?.revealMode ?? "hybrid";
+  const sections = useMemo(() => splitSections(selectedLesson?.blocks ?? []), [selectedLesson?.blocks]);
+  const reached = (block: ProfessionalBlock | undefined) =>
+    Boolean(block && (block.progress.openedAt || block.progress.completedAt || block.progress.acknowledgedAt));
+  let serverRevealed = 0;
+  sections.forEach((section, index) => {
+    if (reached(section.header ?? undefined) || section.blocks.some(reached)) serverRevealed = index;
+  });
+  const [localRevealed, setLocalRevealed] = useState(0);
+  const revealedIndex = readOnly ? sections.length - 1 : Math.max(serverRevealed, localRevealed);
+  const [sectionTick, setSectionTick] = useState(0);
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const previousShown = useRef(shownCount);
+  const previousRevealed = useRef(revealedIndex);
   const [panel, setPanel] = useState<"notes" | null>(null);
+  const [sidebarHidden, setSidebarHidden] = useState(false);
+  const [collapsedModules, setCollapsedModules] = useState<Set<string>>(new Set());
   useEffect(() => {
     // Another lesson: resume where the learner stopped, else start at the top.
-    previousShown.current = Number.POSITIVE_INFINITY;
+    setLocalRevealed(0);
+    previousRevealed.current = Number.POSITIVE_INFINITY;
     const resumeId = selectedLesson?.progress.lastBlockId;
     const timer = window.setTimeout(() => {
+      previousRevealed.current = revealedIndex;
       const target = resumeId
         ? scrollRef.current?.querySelector<HTMLElement>(`[data-block-id="${resumeId}"]`)
         : null;
       if (target && selectedLesson?.progress.status !== "completed")
         target.scrollIntoView({ block: "start" });
       else scrollRef.current?.scrollTo({ top: 0 });
-    }, 60);
+    }, 80);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedLesson?.id]);
+  useEffect(() => {
+    // Hybrid: the section revealed by "Continue" slides into view.
+    if (presentation === "hybrid" && revealedIndex > previousRevealed.current)
+      scrollRef.current
+        ?.querySelector<HTMLElement>(`[data-section-index="${revealedIndex}"]`)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    previousRevealed.current = revealedIndex;
+  }, [revealedIndex, presentation]);
   // Automatic save: each block the learner scrolls to is recorded as seen,
   // which also remembers the position and completes a reading lesson at its end.
   const seenRef = useRef<Set<string>>(new Set());
@@ -1216,23 +1240,17 @@ function ProfessionalTrainingReader({
           if (!entry.isIntersecting) continue;
           const id = (entry.target as HTMLElement).dataset.blockId ?? "";
           const block = blocks.get(id);
-          if (!block || block.progress.openedAt || seenRef.current.has(id)) continue;
+          if (!block || block.type === "continue" || reached(block) || seenRef.current.has(id)) continue;
           seenRef.current.add(id);
           progress.mutate({ blockId: id, body: { action: "open" } });
         }
       },
-      { root, threshold: 0.35 },
+      { root, threshold: 0.3 },
     );
     root.querySelectorAll("[data-block-id]").forEach((element) => observer.observe(element));
     return () => observer.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedLesson?.id, shownCount, readOnly]);
-  useEffect(() => {
-    // A new block was revealed by "Continuer": bring it into view.
-    if (shownCount > previousShown.current)
-      lastShownRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    previousShown.current = shownCount;
-  }, [shownCount]);
+  }, [selectedLesson?.id, revealedIndex, sectionTick, readOnly]);
   if (!selected)
     return (
       <EmptyState
@@ -1300,14 +1318,21 @@ function ProfessionalTrainingReader({
     outline[index]?.lesson.sequential === true &&
     outline.slice(0, index).some(({ lesson: row }) => row.required && row.progress.status !== "completed");
   const locked = isLocked(lessonIndex);
-  const firstOpenBlock = lesson.blocks.findIndex((block) => !blockDone(block));
-  const shown = readOnly || revealAll || firstOpenBlock < 0 ? lesson.blocks : lesson.blocks.slice(0, firstOpenBlock + 1);
-  const current = !readOnly && firstOpenBlock >= 0 ? lesson.blocks[firstOpenBlock] : null;
-  const lessonDone = firstOpenBlock < 0;
-  const continueCurrent = () => {
-    if (current?.type === "continue")
-      progress.mutate({ blockId: current.id, body: { action: "confirm" } });
+  const advance = (index: number) => {
+    const next = sections[index + 1];
+    if (!next) return;
+    setLocalRevealed((value) => Math.max(value, index + 1));
+    if (readOnly) return;
+    const marker = next.header ?? next.blocks[0];
+    if (!marker) return;
+    // An older "continue" block is an activity: Continue completes it.
+    progress.mutate({
+      blockId: marker.id,
+      body: { action: marker.type === "continue" ? "confirm" : "open" },
+    });
   };
+  const sectionComplete = (section: (typeof sections)[number]) =>
+    readOnly || section.blocks.every(blockDone);
   const interact = (blockId: string) => async (answer: InteractionAnswer) => {
     const result = (await progress.mutateAsync({
       blockId,
@@ -1334,7 +1359,7 @@ function ProfessionalTrainingReader({
     <main ref={readerRef} style={brandStyle} className="fixed inset-0 z-[70] flex bg-page text-ink">
       {/* Course outline — always visible on large screens, a drawer on phones. */}
       <aside
-        className={`${outlineOpen ? "fixed inset-y-0 left-0 z-20 flex shadow-2xl" : "hidden"} w-[19rem] shrink-0 flex-col border-r border-border bg-surface-1 lg:static lg:flex lg:shadow-none`}
+        className={`${outlineOpen ? "fixed inset-y-0 left-0 z-20 flex shadow-2xl" : "hidden"} w-[21rem] max-w-[88vw] shrink-0 flex-col border-r border-border bg-surface-1 lg:static lg:shadow-none ${sidebarHidden ? "lg:hidden" : "lg:flex"}`}
       >
         <div className="relative m-3 overflow-hidden rounded-2xl bg-[linear-gradient(135deg,var(--tb-primary),var(--tb-accent))] p-4 text-white shadow-lg">
           {brand?.hasCover ? (
@@ -1345,8 +1370,8 @@ function ProfessionalTrainingReader({
             </>
           ) : null}
           <div className="relative">
-          <p className={`line-clamp-3 text-lg font-bold leading-6 ${brand?.hasCover ? "pt-16" : ""}`}>{course.assignment.course.name}</p>
-          <p className="mt-4 text-[11px] font-black uppercase tracking-[.16em] text-white/90">
+          <p className={`line-clamp-3 text-[1.5rem] font-bold leading-[1.2] tracking-[-.01em] ${brand?.hasCover ? "pt-20" : ""}`}>{course.assignment.course.name}</p>
+          <p className="mt-5 text-[13px] font-bold uppercase tracking-[.14em] text-white">
             {label(fr, `${coursePercent}% complete`, `${coursePercent} % terminé`)}
           </p>
           <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/25">
@@ -1355,12 +1380,31 @@ function ProfessionalTrainingReader({
           </div>
         </div>
         <nav className="min-h-0 flex-1 overflow-y-auto pb-6">
-          {course.modules.map((outlineModule) => (
+          {course.modules.map((outlineModule, moduleIndex) => {
+            const collapsed = collapsedModules.has(outlineModule.id);
+            const done = outlineModule.lessons.filter((row) => row.progress.status === "completed").length;
+            return (
             <div key={outlineModule.id} className="border-t border-border">
-              <p className="px-5 pt-4 pb-2 text-[11px] font-black uppercase tracking-[.12em] text-ink-muted">
-                {outlineModule.title}
-              </p>
-              {outlineModule.lessons.map((row) => {
+              <button
+                type="button"
+                onClick={() => {
+                  const next = new Set(collapsedModules);
+                  if (collapsed) next.delete(outlineModule.id);
+                  else next.add(outlineModule.id);
+                  setCollapsedModules(next);
+                }}
+                aria-expanded={!collapsed}
+                className="flex w-full items-start gap-3 px-5 pt-4 pb-3 text-left hover:bg-surface-2/60"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[12px] font-bold uppercase tracking-[.12em] text-ink-muted">
+                    {label(fr, `Module ${moduleIndex + 1}`, `Module ${moduleIndex + 1}`)} · {done}/{outlineModule.lessons.length}
+                  </span>
+                  <span className="mt-0.5 block text-[15px] font-semibold leading-snug text-ink">{outlineModule.title}</span>
+                </span>
+                <ChevronRight className={`mt-1 size-4 shrink-0 text-ink-muted transition-transform ${collapsed ? "" : "rotate-90"}`} />
+              </button>
+              {collapsed ? null : outlineModule.lessons.map((row) => {
                 const index = outline.findIndex((item) => item.lesson.id === row.id);
                 const active = index === lessonIndex;
                 return (
@@ -1368,15 +1412,16 @@ function ProfessionalTrainingReader({
                     key={row.id}
                     type="button"
                     onClick={() => openLesson(index, row, true)}
-                    className={`flex w-full items-center gap-3 border-l-4 px-4 py-3 text-left text-sm transition ${active ? "border-[var(--tb-primary)] bg-surface-2 font-semibold text-ink" : "border-transparent text-ink-secondary hover:bg-surface-2"}`}
+                    className={`flex w-full items-center gap-3 border-l-4 py-3 pr-5 pl-6 text-left text-[15px] transition ${active ? "border-[var(--tb-primary)] bg-surface-2 font-semibold text-ink" : "border-transparent text-ink-secondary hover:bg-surface-2 hover:text-ink"}`}
                   >
-                    <span className="min-w-0 flex-1 leading-5">{row.title}</span>
+                    <span className="min-w-0 flex-1 leading-snug">{row.title}</span>
                     {statusIcon(row, index)}
                   </button>
                 );
               })}
             </div>
-          ))}
+            );
+          })}
         </nav>
       </aside>
       {outlineOpen ? <button type="button" aria-label={label(fr, "Close", "Fermer")} className="fixed inset-0 z-10 bg-black/30 lg:hidden" onClick={() => setOutlineOpen(false)} /> : null}
@@ -1385,9 +1430,12 @@ function ProfessionalTrainingReader({
         <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface-1 px-3">
           <button
             type="button"
-            className="grid size-9 place-items-center rounded-lg text-ink-secondary hover:bg-surface-2 lg:hidden"
-            onClick={() => setOutlineOpen(true)}
-            aria-label={label(fr, "Course outline", "Plan du cours")}
+            className="grid size-9 place-items-center rounded-lg text-ink-secondary hover:bg-surface-2"
+            onClick={() => {
+              if (typeof window !== "undefined" && window.innerWidth >= 1024) setSidebarHidden(!sidebarHidden);
+              else setOutlineOpen(true);
+            }}
+            aria-label={label(fr, "Show or hide the course outline", "Afficher ou masquer le plan du cours")}
           >
             <Menu className="size-5" />
           </button>
@@ -1395,7 +1443,7 @@ function ProfessionalTrainingReader({
             // eslint-disable-next-line @next/next/no-img-element
             <img src={orgApiUrl(orgSlug, `my-trainings/${assignmentId}/media/logo`)} alt="" className="h-7 max-w-[7rem] object-contain" />
           ) : null}
-          <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-secondary">{course.assignment.course.name}</p>
+          <p className="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink-secondary">{course.assignment.course.name}</p>
           <button
             type="button"
             onClick={() => setPanel(panel === "notes" ? null : "notes")}
@@ -1406,7 +1454,7 @@ function ProfessionalTrainingReader({
           </button>
           <Link
             href={`/${orgSlug}/my-trainings`}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-brand px-3 text-xs font-bold text-white hover:opacity-90"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--tb-primary)] px-4 text-[13px] font-bold text-white hover:opacity-90"
           >
             <X className="size-3.5" />
             {label(fr, "Exit course", "Quitter")}
@@ -1414,9 +1462,10 @@ function ProfessionalTrainingReader({
         </div>
 
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto bg-surface-1">
-          <header className="mx-auto max-w-4xl px-6 pt-12 pb-8 sm:px-10 sm:pt-16">
-            <h2 className="text-3xl font-bold tracking-[-.03em] text-ink sm:text-5xl">{lesson.title}</h2>
-            <p className="mt-4 text-[11px] font-black uppercase tracking-[.16em] text-ink-muted">
+          <header className="mx-auto max-w-3xl px-6 pt-12 pb-4 sm:px-10 sm:pt-16">
+            <p className="mb-3 text-[13px] font-bold uppercase tracking-[.16em] text-[var(--tb-primary)]">{module.title}</p>
+            <h1 className="text-[2.25rem] font-bold leading-[1.08] tracking-[-.03em] text-ink sm:text-[2.625rem]">{lesson.title}</h1>
+            <p className="mt-4 text-[13px] font-bold uppercase tracking-[.14em] text-ink-secondary">
               {label(fr, `Lesson ${lessonIndex + 1} of ${outline.length}`, `Leçon ${lessonIndex + 1} sur ${outline.length}`)}
               {lesson.estimatedDurationMinutes ? ` · ${lesson.estimatedDurationMinutes} min` : ""}
             </p>
@@ -1439,15 +1488,26 @@ function ProfessionalTrainingReader({
             </p>
           ) : (
             <>
-              {shown.map((block, index) => block.type === "continue" ? (
-                <div key={block.id} data-block-id={block.id} ref={index === shown.length - 1 ? lastShownRef : undefined} />
-              ) : (
-                <div
-                  key={block.id}
-                  data-block-id={block.id}
-                  ref={index === shown.length - 1 ? lastShownRef : undefined}
-                  className={FULL_BLEED_TYPES.has(block.type) ? "my-8 scroll-mt-4" : "mx-auto my-8 max-w-4xl scroll-mt-4 px-6 sm:px-10"}
-                >
+              <SectionedLesson
+                key={lesson.id}
+                sections={sections}
+                mode={presentation}
+                fr={fr}
+                revealed={revealedIndex}
+                isComplete={sectionComplete}
+                onAdvance={advance}
+                busy={progress.isPending}
+                onSectionShown={() => {
+                  setSectionTick((value) => value + 1);
+                  scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                mediaUrl={(documentId) => {
+                  const owner = lesson.blocks.find((block) => block.type === "section" && JSON.stringify(block.content).includes(documentId));
+                  return owner
+                    ? orgApiUrl(orgSlug, `my-trainings/${assignmentId}/blocks/${owner.id}/content?documentId=${documentId}`)
+                    : "";
+                }}
+                renderBlock={(block) => (
                   <ProfessionalBlockReader
                     block={block}
                     orgSlug={orgSlug}
@@ -1467,57 +1527,43 @@ function ProfessionalTrainingReader({
                     immersive
                     onInteract={interact(block.id)}
                   />
-                </div>
-              ))}
-              {progress.isError || quiz.isError ? (
-                <p className="mx-auto max-w-4xl px-6 text-sm text-critical">{errorText(progress.error ?? quiz.error, fr)}</p>
-              ) : null}
-              {current && !revealAll ? (
-                current.type === "continue" ? (
-                  <button
-                    type="button"
-                    onClick={continueCurrent}
-                    disabled={progress.isPending}
-                    className="mt-10 flex h-16 w-full items-center justify-center gap-2 bg-[var(--tb-primary)] text-sm font-black uppercase tracking-[.18em] text-white transition hover:brightness-110 disabled:opacity-70"
-                  >
-                    {progress.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
-                    {String(current.content?.label ?? "") || label(fr, "Continue", "Continuer")}
-                  </button>
-                ) : (
-                  <div className="mt-10 flex h-16 w-full items-center justify-center bg-surface-2 px-4 text-center text-xs font-bold uppercase tracking-[.14em] text-ink-muted">
-                    {label(fr, "Complete the activity above to continue", "Terminez l’activité ci-dessus pour continuer")}
-                  </div>
-                )
-              ) : lessonDone || readOnly ? (
-                lessonIndex < outline.length - 1 ? (
-                  <button
-                    type="button"
-                    onClick={() => openLesson(lessonIndex + 1, outline[lessonIndex + 1]!.lesson)}
-                    className="mt-10 flex h-16 w-full items-center justify-center gap-2 bg-[var(--tb-primary)] text-sm font-black uppercase tracking-[.18em] text-white transition hover:brightness-110"
-                  >
-                    {label(fr, "Next lesson", "Leçon suivante")}
-                    <ArrowRight className="size-4" />
-                  </button>
-                ) : (
-                  <div className="mt-10 flex min-h-16 w-full items-center justify-center gap-2 bg-good/10 px-4 py-4 text-center text-sm font-bold text-good-ink">
-                    <Award className="size-5" />
-                    {course.assignment.status === "completed"
-                      ? label(fr, "Course completed. Your certificate is ready.", "Formation terminée. Votre certificat est prêt.")
-                      : course.assignment.status === "awaiting_review"
-                        ? label(fr, "Waiting for your supervisor’s validation.", "En attente de la validation de votre responsable.")
-                        : label(fr, "Last lesson finished.", "Dernière leçon terminée.")}
-                    {course.assignment.status === "completed" ? (
-                      <a
-                        href={orgApiUrl(orgSlug, `my-trainings/${assignmentId}/professional-certificate.pdf`)}
-                        className="ml-2 inline-flex h-9 items-center gap-2 rounded-md bg-good px-3 text-sm font-semibold text-white"
-                      >
-                        <FileText className="size-4" />
-                        {label(fr, "Certificate", "Certificat")}
-                      </a>
+                )}
+                end={
+                  <div className="mx-auto mt-14 flex max-w-3xl flex-col items-center gap-4 px-6 text-center">
+                    {progress.isError || quiz.isError ? (
+                      <p className="text-sm text-critical">{errorText(progress.error ?? quiz.error, fr)}</p>
+                    ) : null}
+                    {lessonIndex < outline.length - 1 ? (
+                      <NavButton
+                        label={label(fr, "Next lesson", "Leçon suivante")}
+                        disabled={!readOnly && !sections.every(sectionComplete)}
+                        onClick={() => openLesson(lessonIndex + 1, outline[lessonIndex + 1]!.lesson)}
+                      />
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-center gap-3 text-[17px] font-semibold text-good-ink">
+                        <Award className="size-6" />
+                        {course.assignment.status === "completed"
+                          ? label(fr, "Course completed. Your certificate is ready.", "Formation terminée. Votre certificat est prêt.")
+                          : course.assignment.status === "awaiting_review"
+                            ? label(fr, "Waiting for your supervisor’s validation.", "En attente de la validation de votre responsable.")
+                            : label(fr, "Last lesson of the course.", "Dernière leçon de la formation.")}
+                        {course.assignment.status === "completed" ? (
+                          <a
+                            href={orgApiUrl(orgSlug, `my-trainings/${assignmentId}/professional-certificate.pdf`)}
+                            className="inline-flex h-11 items-center gap-2 rounded-full bg-good px-5 text-sm font-semibold text-white"
+                          >
+                            <FileText className="size-4" />
+                            {label(fr, "Certificate", "Certificat")}
+                          </a>
+                        ) : null}
+                      </div>
+                    )}
+                    {!readOnly && !sections.every(sectionComplete) ? (
+                      <p className="text-sm text-ink-muted">{label(fr, "Complete the activities of this lesson to go on.", "Terminez les activités de cette leçon pour continuer.")}</p>
                     ) : null}
                   </div>
-                )
-              ) : null}
+                }
+              />
             </>
           )}
           <div className="h-16" />
@@ -1855,7 +1901,7 @@ function ProfessionalBlockReader({
       <>
       {immersive ? (
         block.title && !["callout", "quiz"].includes(block.type) ? (
-          <h3 className="mb-3 text-xl font-bold tracking-tight text-ink sm:text-2xl">{block.title}</h3>
+          <h3 className="mb-4 text-[1.35rem] font-bold leading-snug tracking-[-.01em] text-ink sm:text-[1.5rem]">{block.title}</h3>
         ) : null
       ) : (
       <div className={`flex-wrap items-start justify-between gap-3 border-b border-border bg-surface-2/60 px-3 py-2 ${focusMode && block.type === "video" ? "hidden" : "flex"}`}>
@@ -1891,11 +1937,11 @@ function ProfessionalBlockReader({
         ) : null}
         {block.type === "callout" ? (
           immersive ? (
-            <div className="relative overflow-hidden rounded-2xl border-l-[6px] border-[var(--tb-primary,#24488f)] bg-surface-2 p-6">
-              <p className="text-[11px] font-black uppercase tracking-[.16em] text-[var(--tb-primary,#24488f)]">
+            <div className="border-l-[6px] border-[var(--tb-accent,#6643ae)] py-2 pl-6 sm:pl-8">
+              <p className="text-[13px] font-bold uppercase tracking-[.16em] text-[var(--tb-primary,#24488f)]">
                 {block.title ?? label(fr, "Key point", "À retenir")}
               </p>
-              <p className="mt-2 text-lg leading-8 text-ink">{String(content.message ?? body)}</p>
+              <p className="mt-3 text-[1.45rem] font-semibold leading-snug tracking-[-.01em] text-ink sm:text-[1.7rem]">{String(content.message ?? body)}</p>
             </div>
           ) : (
           <div className="mt-3 rounded-xl border border-warning/30 bg-warning/10 p-3 text-sm text-ink">
@@ -2178,7 +2224,7 @@ function ProfessionalBlockReader({
           </details>
         ) : null}
         {items.length && block.type === "checklist" && !complete ? (
-          <p className="mt-4 text-xs font-medium text-ink-secondary">
+          <p className="mt-2 text-[15px] font-medium text-ink-secondary">
             {label(fr, "Checked", "Cochés")} :{" "}
             <b className="text-ink">
               {Array.isArray(block.progress.checklistState)
@@ -2217,10 +2263,11 @@ function ProfessionalBlockReader({
               return (
                 <label
                   key={id}
-                  className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm text-ink transition ${selected ? "border-good/40 bg-good/[.07]" : "border-border hover:border-brand/40 hover:bg-brand/[.03]"}`}
+                  className={`flex cursor-pointer items-start gap-4 border-b border-border py-4 text-[17px] leading-relaxed text-ink transition last:border-b-0 sm:text-[18px] ${selected ? "text-ink" : "hover:bg-surface-2/50"}`}
                 >
                   <input
                     type="checkbox"
+                    className="mt-1 size-5 shrink-0 accent-[var(--tb-primary)]"
                     checked={selected}
                     disabled={disabled || complete}
                     onChange={(event) => {
@@ -2514,16 +2561,16 @@ function ProcedureStepper({
     return String(item.label ?? item.text ?? item.title ?? label(fr, `Step ${index + 1}`, `Étape ${index + 1}`));
   };
   return (
-    <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-surface-1 shadow-sm">
+    <div className="mt-4 overflow-hidden rounded-xl border border-border bg-surface-1">
       <div className="flex overflow-x-auto border-b border-border bg-surface-2/70">
         {items.map((_, index) => (
           <button
             key={index}
             type="button"
             onClick={() => setStep(index)}
-            className={`min-w-[6.5rem] flex-1 px-3 py-3 text-[11px] font-black uppercase tracking-[.16em] transition ${
+            className={`min-w-[6.5rem] flex-1 px-3 py-3.5 text-[13px] font-bold uppercase tracking-[.14em] transition ${
               index === step
-                ? "bg-surface-1 text-brand shadow-[inset_0_-3px_0_var(--brand)]"
+                ? "bg-surface-1 text-[var(--tb-primary)] shadow-[inset_0_-3px_0_var(--tb-primary)]"
                 : index < step || completed
                   ? "text-good hover:text-ink"
                   : "text-ink-muted hover:text-ink"
@@ -2534,7 +2581,7 @@ function ProcedureStepper({
         ))}
       </div>
       <div className="grid min-h-[10rem] place-items-center px-5 py-8 text-center sm:px-10">
-        <p key={step} className="max-w-2xl text-base font-medium leading-7 text-ink sm:text-lg">
+        <p key={step} className="max-w-2xl text-[19px] font-medium leading-relaxed text-ink sm:text-[21px]">
           {text(step)}
         </p>
       </div>
