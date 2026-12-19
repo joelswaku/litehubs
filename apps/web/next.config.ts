@@ -60,6 +60,12 @@ const nextConfig: NextConfig = {
         source: "/website/:path*",
         headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }],
       },
+      {
+        // The course builder shows its lesson preview (computer / phone)
+        // in a frame of the same workspace: same-origin framing only.
+        source: "/:orgSlug/training-preview/:path*",
+        headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }],
+      },
     ];
   },
 
