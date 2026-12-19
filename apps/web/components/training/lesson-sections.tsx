@@ -7,8 +7,9 @@
  * section's title, layout, background and navigation) and by the older
  * "continue" blocks. Three presentation modes:
  *  - continuous: every section on one scrolling page;
- *  - sequential: one section at a time, Previous / Continue;
- *  - hybrid: sections are added one below the other with Continue.
+ *  - hybrid (recommended): one section per screen — the components grouped in
+ *    the section together — then Continue opens the next section;
+ *  - sequential: one component per screen, Continue after each one.
  * Used by the learner player and by the course builder preview.
  */
 import { useEffect, useState } from "react";
@@ -232,8 +233,22 @@ export function SectionFrame<B extends SectionBlock>({
 }
 
 /** The whole lesson, laid out with its presentation mode. */
+/** Sequential mode: every component becomes its own step (the section look is kept). */
+function oneComponentPerStep<B extends SectionBlock>(sections: LessonSection<B>[]): LessonSection<B>[] {
+  return sections.flatMap((section) => {
+    if (section.blocks.length <= 1) return [section];
+    const plain = ["split-left", "split-right", "cover", "banner"].includes(section.settings.layout ?? "") ? "standard" : section.settings.layout;
+    return section.blocks.map((block, index) => ({
+      key: index === 0 ? section.key : `${section.key}:${block.id}`,
+      header: index === 0 ? section.header : null,
+      settings: index === 0 ? section.settings : { ...section.settings, title: "", subtitle: "", layout: plain },
+      blocks: [block],
+    }));
+  });
+}
+
 export function SectionedLesson<B extends SectionBlock>({
-  sections,
+  sections: lessonSections,
   mode,
   fr,
   revealed,
@@ -262,9 +277,16 @@ export function SectionedLesson<B extends SectionBlock>({
   /** Sequential mode: called when another section is displayed. */
   onSectionShown?: (index: number) => void;
 }) {
+  const sections = mode === "sequential" ? oneComponentPerStep(lessonSections) : lessonSections;
+  // `revealed` counts lesson sections; in sequential mode a section has several steps.
+  const firstStepOf = (sectionIndex: number) =>
+    Math.max(0, sections.findIndex((item) => item.key === lessonSections[Math.min(sectionIndex, lessonSections.length - 1)]?.key));
+  const sectionOfStep = (stepIndex: number) =>
+    Math.max(0, lessonSections.findIndex((item) => item.key === sections[stepIndex]?.key.split(":")[0]));
+  const revealedStep = mode === "sequential" ? firstStepOf(revealed) : revealed;
   const last = sections.length - 1;
-  const [current, setCurrent] = useState(Math.min(revealed, last));
-  useEffect(() => setCurrent((value) => Math.max(value, Math.min(revealed, last))), [revealed, last]);
+  const [current, setCurrent] = useState(Math.min(revealedStep, last));
+  useEffect(() => setCurrent((value) => Math.max(value, Math.min(revealedStep, last))), [revealedStep, last]);
   const nav = (section: LessonSection<B>, index: number) => {
     if (index >= last) return null;
     const ready = section.settings.gate === "none" || isComplete(section);
@@ -280,19 +302,19 @@ export function SectionedLesson<B extends SectionBlock>({
           variant={variant}
           disabled={!ready || busy}
           onClick={() => {
-            onAdvance(index);
-            if (mode === "sequential") {
-              setCurrent(index + 1);
-              onSectionShown?.(index + 1);
-            }
+            // The start of each lesson section is recorded (resume point).
+            const next = sections[index + 1];
+            if (next && !next.key.includes(":")) onAdvance(sectionOfStep(index + 1) - 1);
+            setCurrent(index + 1);
+            onSectionShown?.(index + 1);
           }}
         />
       </div>
     );
   };
 
-  if (mode === "sequential") {
-    const section = sections[current]!;
+  if (mode === "sequential" || mode === "hybrid") {
+    const section = sections[Math.min(current, last)]!;
     return (
       <>
         <div className="flex items-center gap-1.5 px-6 pb-2 sm:px-10" aria-label={t(fr, "Sections", "Sections")}>
@@ -316,15 +338,12 @@ export function SectionedLesson<B extends SectionBlock>({
     );
   }
 
-  const visible = mode === "continuous" ? sections : sections.slice(0, Math.min(revealed, last) + 1);
   return (
     <>
-      {visible.map((section, index) => (
-        <SectionFrame key={section.key} section={section} index={index} mediaUrl={mediaUrl} renderBlock={renderBlock}>
-          {mode === "hybrid" && index === visible.length - 1 ? nav(section, index) : null}
-        </SectionFrame>
+      {sections.map((section, index) => (
+        <SectionFrame key={section.key} section={section} index={index} mediaUrl={mediaUrl} renderBlock={renderBlock} />
       ))}
-      {mode === "continuous" || visible.length === sections.length ? end : null}
+      {end}
     </>
   );
 }

@@ -2529,9 +2529,9 @@ function ProfessionalCourseBuilder({
                       }
                     >
                       <option value="">{label(fr, "Company default", "Par défaut de l’entreprise")}</option>
-                      <option value="hybrid">{label(fr, "Hybrid", "Hybride")}</option>
-                      <option value="sequential">{label(fr, "Sequential", "Séquentiel")}</option>
-                      <option value="continuous">{label(fr, "Continuous", "Continu")}</option>
+                      <option value="hybrid">{label(fr, "Hybrid: one section per screen", "Hybride : une section par écran")}</option>
+                      <option value="sequential">{label(fr, "Sequential: one component per screen", "Séquentiel : un composant par écran")}</option>
+                      <option value="continuous">{label(fr, "Continuous: one scrolling page", "Continu : une seule page")}</option>
                     </select>
                   </label>
                 </div>

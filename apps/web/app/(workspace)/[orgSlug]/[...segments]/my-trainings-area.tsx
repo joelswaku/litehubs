@@ -1427,7 +1427,7 @@ function ProfessionalTrainingReader({
       {outlineOpen ? <button type="button" aria-label={label(fr, "Close", "Fermer")} className="fixed inset-0 z-10 bg-black/30 lg:hidden" onClick={() => setOutlineOpen(false)} /> : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface-1 px-3">
+        <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-surface-1 px-3 sm:px-4">
           <button
             type="button"
             className="grid size-9 place-items-center rounded-lg text-ink-secondary hover:bg-surface-2"
@@ -1443,7 +1443,7 @@ function ProfessionalTrainingReader({
             // eslint-disable-next-line @next/next/no-img-element
             <img src={orgApiUrl(orgSlug, `my-trainings/${assignmentId}/media/logo`)} alt="" className="h-7 max-w-[7rem] object-contain" />
           ) : null}
-          <p className="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink-secondary">{course.assignment.course.name}</p>
+          <p className="min-w-0 flex-1 truncate text-[17px] font-semibold text-ink sm:text-[18px]">{course.assignment.course.name}</p>
           <button
             type="button"
             onClick={() => setPanel(panel === "notes" ? null : "notes")}

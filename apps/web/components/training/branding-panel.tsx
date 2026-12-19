@@ -93,8 +93,8 @@ export function TrainingBrandingPanel({
         <label className="block space-y-1.5">
           <span className="text-xs font-semibold text-ink">{t(fr, "Default presentation of lessons", "Présentation par défaut des leçons")}</span>
           <select className={selectClass} value={form.revealMode} onChange={(event) => setForm({ ...form, revealMode: event.target.value as Branding["revealMode"] })}>
-            <option value="hybrid">{t(fr, "Hybrid (recommended): sections added one below the other with Continue", "Hybride (recommandé) : les sections s’ajoutent l’une sous l’autre avec Continuer")}</option>
-            <option value="sequential">{t(fr, "Sequential: one section at a time", "Séquentiel : une section à la fois")}</option>
+            <option value="hybrid">{t(fr, "Hybrid (recommended): one section per screen, then Continue", "Hybride (recommandé) : une section par écran, puis Continuer")}</option>
+            <option value="sequential">{t(fr, "Sequential: one component per screen", "Séquentiel : un composant par écran")}</option>
             <option value="continuous">{t(fr, "Continuous: the whole lesson on one page", "Continu : toute la leçon sur une page")}</option>
           </select>
         </label>
