@@ -2793,9 +2793,13 @@ function ProfessionalCourseBuilder({
                     {editingBlock ? label(fr, "Edit the component", "Modifier le composant") : label(fr, "Add a component", "Ajouter un composant")}
                   </p>
                   <p className="mt-1 text-xs text-ink-secondary">
-                    {label(fr, "Pick a component, fill it in, then check it with Preview.", "Choisissez un composant, remplissez-le, puis vérifiez-le avec Aperçu.")}
+                    {editingBlock
+                      ? label(fr, "Change the content below, then save. To use another kind of component, add a new one and delete this one.", "Modifiez le contenu ci-dessous, puis enregistrez. Pour un autre type de composant, ajoutez-en un nouveau et supprimez celui-ci.")
+                      : label(fr, "Pick a component, fill it in, then check it with Preview.", "Choisissez un composant, remplissez-le, puis vérifiez-le avec Aperçu.")}
                   </p>
                 </div>
+                {/* While editing, the type stays fixed: picking another component would erase the content. */}
+                {editingBlock ? null : (
                 <div className="space-y-3">
                   {BLOCK_GROUPS.map((group) => (
                     <div key={group.id}>
@@ -2816,6 +2820,7 @@ function ProfessionalCourseBuilder({
                     </div>
                   ))}
                 </div>
+                )}
                 <div className="grid gap-3 sm:grid-cols-2">
                   <input type="hidden" name="blockType" value={blockType} />
                   <div className="rounded-xl border border-border bg-surface-1 px-3 py-2 sm:col-span-1">
