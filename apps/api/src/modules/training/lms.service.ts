@@ -785,7 +785,8 @@ export async function importAiOutline(
             lastLessonId,
             `Attestation ${index + 1}`,
             json({ body }),
-            index + 1,
+            // After the lesson's own content (e.g. the final assessment).
+            100 + index + 1,
             context.userId,
           ],
         );
