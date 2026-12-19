@@ -219,6 +219,18 @@ function blockCaption(block: any, fr: boolean): string {
   const content = block?.content ?? {};
   const text = String(content.title ?? content.body ?? content.message ?? content.text ?? content.label ?? "").replace(/\s+/g, " ").trim();
   if (text) return text.length > 90 ? `${text.slice(0, 90)}…` : text;
+  // Interactive components: show what they contain.
+  const list = (value: unknown, key: string) =>
+    Array.isArray(value) ? value.map((item: any) => String(item?.[key] ?? "")).filter(Boolean).join(" · ") : "";
+  const inner =
+    list(content.cards, "front") ||
+    list(content.items, "title") ||
+    list(content.items, "label") ||
+    list(content.pairs, "left") ||
+    list(content.nodes, "label") ||
+    String(Array.isArray(content.nodes) ? content.nodes[0]?.text ?? "" : "") ||
+    list(content.questions, "question");
+  if (inner) return inner.length > 90 ? `${inner.slice(0, 90)}…` : inner;
   return label(fr, "Untitled block", "Bloc sans titre");
 }
 const blockTypeNames: Record<string, [string, string]> = {
@@ -1428,6 +1440,12 @@ function ProfessionalCourseBuilder({
   const [aiImportMessage, setAiImportMessage] = useState<string | null>(null);
   const [aiAssistantOpen, setAiAssistantOpen] = useState(false);
   const [editingBlockId, setEditingBlockId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!editingBlockId) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setEditingBlockId(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [editingBlockId]);
   const [uploadedDocumentId, setUploadedDocumentId] = useState<string | null>(
     null,
   );
@@ -2651,8 +2669,17 @@ function ProfessionalCourseBuilder({
                   )}
                 </div>
               </div>
+              <div
+                className={editingBlock ? "fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-ink/60 p-3 sm:p-8" : ""}
+                onMouseDown={(event) => { if (editingBlock && event.target === event.currentTarget) setEditingBlockId(null); }}
+              >
+              <div
+                role={editingBlock ? "dialog" : undefined}
+                aria-modal={editingBlock ? true : undefined}
+                className={editingBlock ? "w-full max-w-4xl rounded-3xl border border-border bg-surface-1 p-4 shadow-2xl sm:p-6" : ""}
+              >
               {editingBlock ? (
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/25 bg-brand/10 p-3">
+                <div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/25 bg-brand/10 p-3 backdrop-blur">
                   <div>
                     <p className="text-sm font-semibold text-brand">
                       {label(fr, "Editing content block", "Modification du bloc de contenu")}
@@ -2662,7 +2689,8 @@ function ProfessionalCourseBuilder({
                     </p>
                   </div>
                   <Button type="button" size="sm" variant="secondary" onClick={() => setEditingBlockId(null)}>
-                    {label(fr, "Cancel edit", "Annuler la modification")}
+                    <X className="size-4" />
+                    {label(fr, "Close", "Fermer")}
                   </Button>
                 </div>
               ) : null}              <form
@@ -2735,7 +2763,26 @@ function ProfessionalCourseBuilder({
                   if (editingBlock) {
                     updateBlock.mutate({ blockId: editingBlock.id, body });
                   } else {
-                    addBlock.mutate({ lessonId: selectedLesson.id, body });
+                    const placeAfter = String(form.get("placeInSection") ?? "");
+                    const lessonId = selectedLesson.id;
+                    addBlock.mutate(
+                      { lessonId, body },
+                      {
+                        onSuccess: (result: any) => {
+                          const newId = result?.block?.id as string | undefined;
+                          if (!newId || !placeAfter) return;
+                          // Insert the new component at the end of the chosen section.
+                          const ids = orderedBlocks.map((block) => block.id as string);
+                          const start = ids.indexOf(placeAfter);
+                          if (start < 0) return;
+                          let end = start + 1;
+                          while (end < ids.length && !["section", "continue"].includes(orderedBlocks[end]?.block_type)) end += 1;
+                          if (end >= ids.length) return;
+                          ids.splice(end, 0, newId);
+                          reorder.mutate({ lessonId, blockIds: ids });
+                        },
+                      },
+                    );
                     event.currentTarget.reset();
                     setBlockContent(defaultContent(blockType, fr));
                   }
@@ -2780,6 +2827,23 @@ function ProfessionalCourseBuilder({
                     <Input name="title" defaultValue={editingBlock?.title ?? ""} />
                   </Field>
                 </div>
+                {!editingBlock && orderedBlocks.some((block) => ["section", "continue"].includes(block.block_type)) ? (
+                  <Field
+                    label={label(fr, "Add it in section", "Ajouter dans la section")}
+                    hint={label(fr, "The component is placed at the end of this section. You can still drag it afterwards.", "Le composant est placé à la fin de cette section. Vous pourrez encore le glisser ensuite.")}
+                  >
+                    <select name="placeInSection" className={selectClass} defaultValue="">
+                      <option value="">{label(fr, "End of the lesson", "Fin de la leçon")}</option>
+                      {orderedBlocks
+                        .filter((block) => ["section", "continue"].includes(block.block_type))
+                        .map((block, index) => (
+                          <option key={block.id} value={block.id}>
+                            {`${index + 1}. ${String(block.content?.title || block.title || label(fr, "Untitled section", "Section sans titre"))}`}
+                          </option>
+                        ))}
+                    </select>
+                  </Field>
+                ) : null}
                 <div className="rounded-xl border border-border bg-surface-2/40 p-3">
                   <BlockContentEditor
                     type={blockType}
@@ -2790,6 +2854,82 @@ function ProfessionalCourseBuilder({
                     imageUrl={(id) => orgApiUrl(orgSlug, `documents/${id}/preview`)}
                   />
                 </div>
+                {MEDIA_FILE_TYPES.has(blockType) ? (
+                  <div className="space-y-3 rounded-xl border-2 border-brand/30 bg-brand/[.04] p-4">
+                    <div>
+                      <p className="text-sm font-semibold text-ink">
+                        {label(fr, `${blockName(blockType, fr)} file`, `Fichier : ${blockName(blockType, fr)}`)}
+                      </p>
+                      <p className="mt-1 text-xs leading-5 text-ink-secondary">
+                        {label(
+                          fr,
+                          "1. Upload the file from your computer, or pick one already in the company library. 2. Save. The component appears where it sits in the lesson outline (drag it into the right section).",
+                          "1. Téléversez le fichier depuis votre ordinateur, ou choisissez-en un déjà dans la bibliothèque. 2. Enregistrez. Le composant apparaît à sa place dans le parcours de la leçon (glissez-le dans la bonne section).",
+                        )}
+                      </p>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field label={label(fr, "Upload from your computer", "Téléverser depuis l’ordinateur")}>
+                        <Input
+                          type="file"
+                          accept={MEDIA_ACCEPT[blockType] ?? MEDIA_ACCEPT.file}
+                          disabled={upload.isPending}
+                          onChange={(event) => {
+                            const file = event.currentTarget.files?.[0];
+                            if (file) upload.mutate(file);
+                          }}
+                        />
+                      </Field>
+                      <Field label={label(fr, "Or pick from the library", "Ou choisir dans la bibliothèque")}>
+                        <select
+                          key={`${editingBlock?.id ?? "new-block"}-${uploadedDocumentId ?? "library"}-${blockType}`}
+                          className={selectClass}
+                          name="documentId"
+                          defaultValue={uploadedDocumentId ?? editingBlock?.document_id ?? ""}
+                        >
+                          <option value="">{label(fr, "No file selected", "Aucun fichier sélectionné")}</option>
+                          {courseDocumentGroups.map((group) => {
+                            const documents = group.documents.filter((document) => mediaMatches(blockType, document.mimeType));
+                            return documents.length ? (
+                              <optgroup key={group.key} label={group.name}>
+                                {documents.map((document) => (
+                                  <option key={document.id} value={document.id}>
+                                    {document.title || document.fileName}
+                                  </option>
+                                ))}
+                              </optgroup>
+                            ) : null;
+                          })}
+                        </select>
+                      </Field>
+                    </div>
+                    {upload.isPending ? (
+                      <p className="rounded-lg bg-brand/10 px-3 py-2 text-xs font-medium text-brand">
+                        {label(fr, "Uploading the secure course file…", "Téléversement sécurisé du fichier de cours…")}
+                      </p>
+                    ) : null}
+                    {recentlyUploadedDocument ? (
+                      <p className="rounded-lg border border-good/25 bg-good/10 px-3 py-2 text-xs font-medium text-good">
+                        {label(fr, "Ready — click Save to add it to the lesson", "Prêt — cliquez sur Enregistrer pour l’ajouter à la leçon")} · {recentlyUploadedDocument.title || recentlyUploadedDocument.fileName}
+                      </p>
+                    ) : null}
+                    <p className="text-[11px] leading-5 text-ink-muted">
+                      {label(fr, "Only private company-library files are offered. Restricted and project-only documents stay excluded.", "Seuls les fichiers de la bibliothèque privée de l’entreprise sont proposés. Les documents restreints ou limités à un projet restent exclus.")}
+                    </p>
+                  </div>
+                ) : null}
+                {blockType === "link" ? (
+                  <div className="space-y-2 rounded-xl border-2 border-brand/30 bg-brand/[.04] p-4">
+                    <Field
+                      label={label(fr, "Page address (URL)", "Adresse de la page (URL)")}
+                      hint={label(fr, "The learner opens this page in a new tab. Use the title to say what it is.", "L’apprenant ouvre cette page dans un nouvel onglet. Utilisez le titre pour dire ce que c’est.")}
+                    >
+                      <Input name="externalUrl" type="url" required defaultValue={editingBlock?.external_url ?? ""} placeholder="https://…" />
+                    </Field>
+                  </div>
+                ) : (
+                  <input type="hidden" name="externalUrl" value={editingBlock?.external_url ?? ""} />
+                )}
                 <details className="rounded-xl border border-border bg-surface-1/75 p-3">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-ink marker:hidden">
                     <span>{label(fr, "Advanced block options", "Options avancées du bloc")}</span>
@@ -2816,92 +2956,7 @@ function ProfessionalCourseBuilder({
                   <Field label={label(fr, "Questions to draw", "Questions à inclure")}>
                     <Input name="drawCount" type="number" min="1" defaultValue={String(editingBlock?.content?.drawCount ?? 1)} />
                   </Field>
-                </div>                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field
-                    label={label(
-                      fr,
-                      "Existing secure document",
-                      "Document sécurisé existant",
-                    )}
-                  >
-                    <select
-                      key={`${editingBlock?.id ?? "new-block"}-${uploadedDocumentId ?? "library"}`}
-                      className={selectClass}
-                      name="documentId"
-                      defaultValue={uploadedDocumentId ?? editingBlock?.document_id ?? ""}
-                    >
-                      <option value="">
-                        {label(fr, "No file selected", "Aucun fichier sélectionné")}
-                      </option>
-                      {courseDocumentGroups.length ? (
-                        courseDocumentGroups.map((group) => (
-                          <optgroup key={group.key} label={group.name}>
-                            {group.documents.map((document) => (
-                              <option key={document.id} value={document.id}>
-                                {document.title || document.fileName} · {document.fileName} · {document.mimeType}
-                              </option>
-                            ))}
-                          </optgroup>
-                        ))
-                      ) : (
-                        <option value="" disabled>
-                          {label(
-                            fr,
-                            "No company files are available yet",
-                            "Aucun fichier de l’entreprise disponible pour le moment",
-                          )}
-                        </option>
-                      )}
-                    </select>
-                  </Field>
-                  <Field label={label(fr, "External URL", "Lien externe")}>
-                    <Input
-                      name="externalUrl"
-                      type="url"
-                      defaultValue={editingBlock?.external_url ?? ""}
-                      placeholder="https://…"
-                    />
-                  </Field>
-                </div>
-                <Field
-                  label={label(
-                    fr,
-                    "Upload a secure course file",
-                    "Téléverser un fichier sécurisé de cours",
-                  )}
-                  hint={label(
-                    fr,
-                    "Choose Document, Video, Audio, Image or Downloadable file above. After upload, the file is selected automatically and will appear in the lesson after you save this block.",
-                    "Choisissez Document, Vidéo, Audio, Image ou Fichier téléchargeable ci-dessus. Après le téléversement, le fichier est sélectionné automatiquement et apparaîtra dans la leçon après l’enregistrement du bloc.",
-                  )}
-                >
-                  <Input
-                    type="file"
-                    accept="application/pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.txt,image/*,video/mp4,video/webm,audio/*"
-                    disabled={upload.isPending}
-                    onChange={(event) => {
-                      const file = event.currentTarget.files?.[0];
-                      if (file) upload.mutate(file);
-                    }}
-                  />
-                </Field>
-                {upload.isPending ? (
-                  <p className="rounded-lg bg-brand/10 px-3 py-2 text-xs font-medium text-brand">
-                    {label(fr, "Uploading the secure course file…", "Téléversement sécurisé du fichier de cours…")}
-                  </p>
-                ) : null}
-                {recentlyUploadedDocument ? (
-                  <p className="rounded-lg border border-good/25 bg-good/10 px-3 py-2 text-xs font-medium text-good">
-                    {label(fr, "Ready to attach", "Prêt à être attaché")} · {recentlyUploadedDocument.title || recentlyUploadedDocument.fileName}
-                  </p>
-                ) : null}
-                <p className="text-xs leading-5 text-ink-secondary">
-                  {label(
-                    fr,
-                    "Only private company-library files are offered here. Project-only and restricted documents stay excluded so employees never receive confidential files by mistake.",
-                    "Seuls les fichiers de la bibliothèque privée de l’entreprise sont proposés ici. Les documents limités à un projet ou restreints restent exclus pour ne jamais exposer un fichier confidentiel aux employés.",
-                  )}
-                </p>
+                </div>                
                 <div className="grid gap-3 sm:grid-cols-3">
                   <Field label={label(fr, "Order", "Ordre")}>
                     <Input
@@ -2993,6 +3048,8 @@ function ProfessionalCourseBuilder({
                   {editingBlock ? label(fr, "Save changes", "Enregistrer les modifications") : label(fr, "Add content block", "Ajouter le bloc")}
                 </Button>
               </form>
+              </div>
+              </div>
             </section>
           ) : (
             <EmptyState
@@ -3462,6 +3519,23 @@ function ArchiveCourseDialog({
       </div>
     </Dialog>
   );
+}
+const MEDIA_FILE_TYPES = new Set(["image", "video", "audio", "document", "file"]);
+const MEDIA_ACCEPT: Record<string, string> = {
+  image: "image/*",
+  video: "video/mp4,video/webm,video/quicktime",
+  audio: "audio/*",
+  document: "application/pdf",
+  file: "application/pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.txt,.zip,image/*,video/*,audio/*",
+};
+/** Library files that suit a media component (any file for "Download"). */
+function mediaMatches(type: string, mimeType?: string | null) {
+  const mime = String(mimeType ?? "");
+  if (type === "image") return mime.startsWith("image/");
+  if (type === "video") return mime.startsWith("video/");
+  if (type === "audio") return mime.startsWith("audio/");
+  if (type === "document") return mime === "application/pdf";
+  return true;
 }
 function Dialog({
   title,

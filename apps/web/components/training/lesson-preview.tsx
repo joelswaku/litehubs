@@ -162,12 +162,20 @@ function BasicPreview({ block, raw, fr, media }: { block: RichBlock; raw: Builde
       return <div>{titleLine}{block.documentId ? <iframe title={block.title ?? "document"} src={media(block.documentId) ?? ""} className="h-[28rem] w-full rounded-xl border border-border bg-white" /> : null}</div>;
     case "file":
     case "link":
-      return (
-        <div className="flex items-center gap-3 rounded-xl border border-border bg-surface-2 p-4">
-          {block.type === "file" ? <Download className="size-5 text-[var(--tb-primary,#24488f)]" /> : <FileText className="size-5 text-[var(--tb-primary,#24488f)]" />}
-          <div className="min-w-0"><p className="font-semibold text-ink">{block.title ?? raw.external_url ?? t(fr, "File", "Fichier")}</p>{body ? <p className="text-sm text-ink-secondary">{body}</p> : null}</div>
-        </div>
-      );
+      {
+        const href = block.type === "link" ? raw.external_url ?? null : block.documentId ? media(block.documentId) : null;
+        return (
+          <a
+            href={href ?? undefined}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-3 rounded-xl border border-border bg-surface-2 p-4 transition hover:border-[var(--tb-primary,#24488f)]"
+          >
+            {block.type === "file" ? <Download className="size-5 text-[var(--tb-primary,#24488f)]" /> : <FileText className="size-5 text-[var(--tb-primary,#24488f)]" />}
+            <div className="min-w-0"><p className="font-semibold text-ink">{block.title ?? raw.external_url ?? t(fr, "File", "Fichier")}</p>{body ? <p className="text-sm text-ink-secondary">{body}</p> : null}</div>
+          </a>
+        );
+      }
     case "checklist":
     case "procedure":
       return (

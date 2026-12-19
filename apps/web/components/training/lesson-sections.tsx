@@ -181,20 +181,25 @@ export function SectionFrame<B extends SectionBlock>({
     ) : null;
 
   if (layout === "cover" || layout === "banner") {
+    // With text under the picture, the picture stays short so the whole intro fits on one screen.
+    const hasBody = blocks.length > 0 || Boolean(children);
+    const heroHeight = hasBody
+      ? layout === "cover" ? "min-h-[15rem] h-[34vh] max-h-[22rem]" : "min-h-[12rem] h-[26vh] max-h-[17rem]"
+      : layout === "cover" ? "min-h-[68vh]" : "min-h-[42vh]";
     return (
       <section data-section-index={index} data-block-id={section.header?.id} className="scroll-mt-2">
-        <div className={`relative isolate flex items-end overflow-hidden text-white ${layout === "cover" ? "min-h-[68vh]" : "min-h-[42vh]"}`} style={imageId ? undefined : { background: "linear-gradient(135deg, var(--tb-primary), color-mix(in srgb, var(--tb-primary) 55%, black))" }}>
+        <div className={`relative isolate flex items-end overflow-hidden text-white ${heroHeight}`} style={imageId ? undefined : { background: "linear-gradient(135deg, var(--tb-primary), color-mix(in srgb, var(--tb-primary) 55%, black))" }}>
           {imageId ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={mediaUrl(imageId)} alt="" className="absolute inset-0 -z-10 size-full object-cover" />
           ) : null}
           <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(0,0,0,.05)_15%,rgba(0,0,0,.78)),linear-gradient(90deg,rgba(0,0,0,.35),transparent_65%)]" />
-          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className={`mx-auto w-full ${widthClass[s.width ?? "wide"]} px-6 pb-12 sm:px-10 sm:pb-16`}>
+          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className={`mx-auto w-full ${widthClass[s.width ?? "wide"]} px-6 sm:px-10 ${hasBody ? "pb-7 sm:pb-9" : "pb-12 sm:pb-16"}`}>
             <span className="mb-5 block h-1.5 w-16 bg-[var(--tb-accent)]" />
             {heading(true)}
           </motion.div>
         </div>
-        {blocks.length || children ? <div className={`${spacing} ${light && background !== "image" ? lightText : ""}`} style={background === "image" ? {} : light ? { ...bgStyle, ...invert } : bgStyle}>{body}</div> : null}
+        {blocks.length || children ? <div className={`py-6 sm:py-8 [&>[data-block-id]]:my-5 ${light && background !== "image" ? lightText : ""}`} style={background === "image" ? {} : light ? { ...bgStyle, ...invert } : bgStyle}>{body}</div> : null}
       </section>
     );
   }
