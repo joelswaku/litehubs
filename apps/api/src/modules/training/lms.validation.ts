@@ -169,6 +169,8 @@ export const updateBlockSchema = z.object({
 export const trainingAiAssistantSchema = z.object({
   action: z.enum([
     "course_outline",
+    // A whole course from a topic: lessons written out, steps, checklists, quizzes.
+    "full_course",
     "objectives",
     "policy_to_lessons",
     "quiz_questions",

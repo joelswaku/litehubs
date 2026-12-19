@@ -1206,8 +1206,22 @@ function ProfessionalTrainingReader({
       }
     }
   };
+  const doneLessons = outline.filter((item) => item.lesson.progress.status === "completed").length;
+  const coursePercent = Math.max(
+    0,
+    Math.min(100, Math.round(Number(course.assignment.progressPercent ?? (outline.length ? (doneLessons / outline.length) * 100 : 0)))),
+  );
   const outlineList = (compact = false) => (
     <div className={compact ? "space-y-2" : "space-y-3"}>
+      <div className="rounded-xl bg-[linear-gradient(135deg,#1e1b4b,#4338ca)] p-3 text-white shadow-sm">
+        <p className="line-clamp-2 text-sm font-bold leading-5">{course.assignment.course.name}</p>
+        <p className="mt-2 text-[11px] font-black uppercase tracking-[.14em] text-white/85">
+          {label(fr, `${coursePercent}% complete`, `${coursePercent} % terminé`)}
+        </p>
+        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/25">
+          <div className="h-full rounded-full bg-white transition-all duration-500" style={{ width: `${coursePercent}%` }} />
+        </div>
+      </div>
       {course.modules.map((outlineModule) => (
         <div key={outlineModule.id}>
           <p className="px-2 pb-1 text-xs font-semibold text-ink">
@@ -1375,7 +1389,7 @@ function ProfessionalTrainingReader({
             <div>
               {focusMode ? null : (
               <p className="text-xs font-semibold uppercase tracking-[.14em] text-brand">
-                {module.title}
+                {label(fr, `Lesson ${lessonIndex + 1} of ${outline.length}`, `Leçon ${lessonIndex + 1} sur ${outline.length}`)} · {module.title}
               </p>
               )}
               <h2 className={focusMode ? "text-base font-semibold text-ink" : "mt-1 text-2xl font-semibold tracking-tight text-ink"}>
@@ -2133,7 +2147,20 @@ function ProfessionalBlockReader({
             )}
           </p>
         ) : null}
-        {items.length ? (
+        {items.length && block.type === "procedure" ? (
+          <ProcedureStepper
+            fr={fr}
+            items={items}
+            completed={complete}
+            disabled={disabled}
+            onDone={() =>
+              action({
+                action: "checklist",
+                checklistItemIds: items.map((item, index) => String(item.id ?? index)),
+              })
+            }
+          />
+        ) : items.length ? (
           <div className="mt-4 space-y-2">
             {items.map((item, index) => {
               const id = String(item.id ?? index);
@@ -2143,7 +2170,7 @@ function ProfessionalBlockReader({
               return (
                 <label
                   key={id}
-                  className="flex items-start gap-3 rounded-xl border border-border p-3 text-sm text-ink"
+                  className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm text-ink transition ${selected ? "border-good/40 bg-good/[.07]" : "border-border hover:border-brand/40 hover:bg-brand/[.03]"}`}
                 >
                   <input
                     type="checkbox"
@@ -2416,6 +2443,77 @@ function ProfessionalBlockReader({
 }
 
 /** 75 → "1:15", 3725 → "1:02:05". */
+/** A procedure shown one step at a time, like Step 1 · Step 2 · Step 3 tabs. */
+function ProcedureStepper({
+  fr,
+  items,
+  completed,
+  disabled,
+  onDone,
+}: {
+  fr: boolean;
+  items: Array<Record<string, unknown>>;
+  completed: boolean;
+  disabled: boolean;
+  onDone: () => void;
+}) {
+  const [step, setStep] = useState(0);
+  const last = items.length - 1;
+  const text = (index: number) => {
+    const item = items[index] ?? {};
+    return String(item.label ?? item.text ?? item.title ?? label(fr, `Step ${index + 1}`, `Étape ${index + 1}`));
+  };
+  return (
+    <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-surface-1 shadow-sm">
+      <div className="flex overflow-x-auto border-b border-border bg-surface-2/70">
+        {items.map((_, index) => (
+          <button
+            key={index}
+            type="button"
+            onClick={() => setStep(index)}
+            className={`min-w-[6.5rem] flex-1 px-3 py-3 text-[11px] font-black uppercase tracking-[.16em] transition ${
+              index === step
+                ? "bg-surface-1 text-brand shadow-[inset_0_-3px_0_var(--brand)]"
+                : index < step || completed
+                  ? "text-good hover:text-ink"
+                  : "text-ink-muted hover:text-ink"
+            }`}
+          >
+            {label(fr, `Step ${index + 1}`, `Étape ${index + 1}`)}
+          </button>
+        ))}
+      </div>
+      <div className="grid min-h-[10rem] place-items-center px-5 py-8 text-center sm:px-10">
+        <p key={step} className="max-w-2xl text-base font-medium leading-7 text-ink sm:text-lg">
+          {text(step)}
+        </p>
+      </div>
+      <div className="flex items-center justify-between gap-2 border-t border-border bg-surface-2/40 px-4 py-3">
+        <Button type="button" size="sm" variant="ghost" disabled={step === 0} onClick={() => setStep(step - 1)}>
+          <ArrowLeft className="size-4" />
+          {label(fr, "Previous", "Précédent")}
+        </Button>
+        <span className="text-xs font-semibold tabular-nums text-ink-muted">
+          {step + 1} / {items.length}
+        </span>
+        {step < last ? (
+          <Button type="button" size="sm" onClick={() => setStep(step + 1)}>
+            {label(fr, "Next", "Suivant")}
+            <ChevronRight className="size-4" />
+          </Button>
+        ) : completed ? (
+          <Badge variant="good">{label(fr, "Done", "Terminé")}</Badge>
+        ) : (
+          <Button type="button" size="sm" disabled={disabled} onClick={onDone}>
+            <CheckCircle2 className="size-4" />
+            {label(fr, "I understand the steps", "J’ai compris les étapes")}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function clock(seconds: number) {
   const total = Math.max(0, Math.floor(seconds || 0));
   const hours = Math.floor(total / 3600);

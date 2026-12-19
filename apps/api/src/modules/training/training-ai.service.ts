@@ -13,6 +13,25 @@ import type { TrainingAiAssistantInput } from "./lms.validation";
 type AiAction = TrainingAiAssistantInput["action"];
 
 const actionInstructions: Record<AiAction, string> = {
+  full_course: [
+    "Create a COMPLETE, ready-to-review employee training course on the topic given in the source (any field: livestock, biosecurity, workplace safety, customer service, IT, etc.).",
+    "Use proven adult-learning methods: one idea per lesson, short paragraphs, concrete workplace examples, numbered procedures, a checklist the learner ticks, a short knowledge check after each module, and a final assessment.",
+    "Plain, respectful language. No invented laws, figures or brand names; when a local rule or number must be confirmed, write it as \"[à confirmer par l'entreprise]\".",
+    "Return exactly this JSON shape:",
+    '{"title":"…","summary":"one sentence","description":"…","learningObjectives":["…"],"estimatedDurationMinutes":45,',
+    '"modules":[{"title":"…","introduction":"…","lessons":[{"title":"…","summary":"…","estimatedDurationMinutes":8,"blocks":[',
+    '{"type":"heading","body":"…"},',
+    '{"type":"text","body":"2 to 4 short paragraphs separated by blank lines"},',
+    '{"type":"callout","body":"key safety or quality point"},',
+    '{"type":"procedure","title":"…","body":"when to use it","items":["step 1","step 2","step 3"]},',
+    '{"type":"checklist","title":"…","items":["…","…","…"]},',
+    '{"type":"quiz","title":"Vérifiez vos acquis","questions":[{"question":"…","options":["…","…","…","…"],"correctAnswer":0,"explanation":"…"}]}',
+    ']}]}],',
+    '"finalQuiz":{"title":"Évaluation finale","questions":[{"question":"…","options":["…","…","…","…"],"correctAnswer":1,"explanation":"…"}]},',
+    '"acknowledgments":[{"text":"I have read and understood …"}]}',
+    "Rules: 3 to 5 modules; 2 to 4 lessons per module; every lesson has a heading, at least one text block and one procedure, checklist or callout; the LAST lesson of each module ends with a quiz of 3 questions;",
+    "finalQuiz has 8 to 10 questions covering the whole course; correctAnswer is the 0-based index of the right option; exactly one right option per question; plausible wrong options.",
+  ].join("\n"),
   course_outline:
     "Create a concise course outline with modules, lessons, learning objectives, estimated minutes, and mandatory acknowledgments.",
   objectives:
@@ -146,10 +165,11 @@ export async function createTrainingAiDraft(
       body: JSON.stringify({
         model: env.ai.model,
         input: prompt,
-        max_output_tokens: 2_000,
+        // A full course is long: more room and more time.
+        max_output_tokens: input.action === "full_course" ? 16_000 : 2_000,
         store: false,
       }),
-      signal: AbortSignal.timeout(45_000),
+      signal: AbortSignal.timeout(input.action === "full_course" ? 170_000 : 45_000),
     });
   } catch {
     throw new ServiceUnavailableError(

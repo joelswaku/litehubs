@@ -1517,7 +1517,10 @@ function ProfessionalCourseBuilder({
         draft: unknown;
         usage: { used: number; limit: number };
         reviewRequired: boolean;
-      }>(orgUrl(orgSlug, "training-ai"), body),
+      }>(orgUrl(orgSlug, "training-ai"), body, {
+        // Writing a whole course takes up to ~3 minutes.
+        timeout: body.action === "full_course" ? 190_000 : 60_000,
+      }),
     onSuccess: (result) => {
       setAiOutlineDraft(
         result.draft && typeof result.draft === "object" && !Array.isArray(result.draft)
@@ -1540,7 +1543,7 @@ function ProfessionalCourseBuilder({
       replaceExisting: boolean;
       applyCourseDetails: boolean;
     }) =>
-      post<{ imported: boolean; duplicate: boolean; modules: number; lessons: number; acknowledgments: number }>(
+      post<{ imported: boolean; duplicate: boolean; modules: number; lessons: number; acknowledgments: number; blocks?: number }>(
         orgUrl(orgSlug, `training-courses/${courseRef.courseId}/ai-outline`),
         body,
       ),
@@ -1550,8 +1553,8 @@ function ProfessionalCourseBuilder({
           ? label(fr, "This AI plan is already in this draft.", "Ce plan IA est déjà présent dans ce brouillon.")
           : label(
               fr,
-              `${result.modules} module(s), ${result.lessons} lesson(s) and ${result.acknowledgments} acknowledgment(s) were added to the draft. Review their content before publishing.`,
-              `${result.modules} module(s), ${result.lessons} leçon(s) et ${result.acknowledgments} attestation(s) ont été ajoutés au brouillon. Vérifiez leur contenu avant publication.`,
+              `${result.modules} module(s), ${result.lessons} lesson(s), ${result.blocks ?? 0} content block(s) and ${result.acknowledgments} acknowledgment(s) were added to the draft. Review their content before publishing.`,
+              `${result.modules} module(s), ${result.lessons} leçon(s), ${result.blocks ?? 0} bloc(s) de contenu et ${result.acknowledgments} attestation(s) ont été ajoutés au brouillon. Vérifiez leur contenu avant publication.`,
             ),
       );
       refresh();
@@ -2015,7 +2018,7 @@ function ProfessionalCourseBuilder({
                 event.preventDefault();
                 const form = new FormData(event.currentTarget);
                 aiDraft.mutate({
-                  action: String(form.get("action") ?? "course_outline"),
+                  action: String(form.get("action") ?? "full_course"),
                   sourceText: String(form.get("sourceText") ?? "").trim(),
                   courseTitle: builder.data?.course?.name ?? null,
                   targetLanguage: fr ? "fr" : "en",
@@ -2028,8 +2031,11 @@ function ProfessionalCourseBuilder({
                   <select
                     className={selectClass}
                     name="action"
-                    defaultValue="course_outline"
+                    defaultValue="full_course"
                   >
+                    <option value="full_course">
+                      {label(fr, "Complete course from a topic (lessons, steps, quizzes)", "Formation complète à partir d’un sujet (leçons, étapes, quiz)")}
+                    </option>
                     <option value="course_outline">
                       {label(fr, "Course outline", "Plan de cours")}
                     </option>
@@ -2079,8 +2085,13 @@ function ProfessionalCourseBuilder({
               <Field
                 label={label(
                   fr,
-                  "Approved source text",
-                  "Texte source autorisé",
+                  "Topic or approved source text",
+                  "Sujet ou texte source autorisé",
+                )}
+                hint={label(
+                  fr,
+                  "For a complete course, a topic is enough, e.g. “Biosecurity on a pig farm: entering the site, disinfection, sick animals”. Add your own rules to make it exact.",
+                  "Pour une formation complète, un sujet suffit, ex. « Biosécurité en élevage porcin : entrée sur le site, désinfection, animaux malades ». Ajoutez vos propres règles pour qu’elle soit exacte.",
                 )}
                 required
               >
@@ -2088,7 +2099,9 @@ function ProfessionalCourseBuilder({
               </Field>
               <Button type="submit" loading={aiDraft.isPending}>
                 <Sparkles className="size-4" />
-                {label(fr, "Generate review draft", "Générer le brouillon")}
+                {aiDraft.isPending
+                  ? label(fr, "Writing… (up to 3 minutes for a complete course)", "Rédaction… (jusqu’à 3 minutes pour une formation complète)")
+                  : label(fr, "Generate review draft", "Générer le brouillon")}
               </Button>
             </form>
             {aiDraftText ? (
@@ -2101,7 +2114,7 @@ function ProfessionalCourseBuilder({
                           {label(fr, "Course plan ready to add", "Plan de cours prêt à être ajouté")}
                         </p>
                         <p className="mt-1 max-w-2xl text-xs leading-5 text-ink-secondary">
-                          {label(fr, "Add the proposed modules, lessons and required acknowledgments to this editable draft. The AI never publishes the course.", "Ajoutez les modules, leçons et attestations proposés à ce brouillon modifiable. L’IA ne publie jamais le cours.")}
+                          {label(fr, "Add the proposed modules, lessons, their content (text, steps, checklists, quizzes) and acknowledgments to this editable draft. The AI never publishes the course.", "Ajoutez les modules, leçons, leur contenu (textes, étapes, checklists, quiz) et les attestations à ce brouillon modifiable. L’IA ne publie jamais le cours.")}
                         </p>
                       </div>
                       <Badge variant="outline">

@@ -451,6 +451,81 @@ const textList = (value: unknown) =>
         (item): item is string => typeof item === "string" && Boolean(item.trim()),
       ).map((item) => item.trim())
     : [];
+/** Quiz questions written by the AI: answer = index of the right option. */
+function aiQuizQuestions(raw: unknown) {
+  return objects(raw)
+    .slice(0, 20)
+    .flatMap((question, index) => {
+      const prompt = firstText(question.question, question.prompt, question.texte);
+      const options = textList(question.options ?? question.choices ?? question.choix).slice(0, 6);
+      if (!prompt || options.length < 2) return [];
+      let answer = Number(question.correctAnswer ?? question.correct ?? question.answer ?? question.bonne_reponse);
+      if (!Number.isInteger(answer) || answer < 0 || answer >= options.length) {
+        const byText = options.findIndex(
+          (option) => option.toLowerCase() === String(question.correctAnswer ?? question.answer ?? "").trim().toLowerCase(),
+        );
+        if (byText < 0) return [];
+        answer = byText;
+      }
+      return [
+        {
+          id: `q${index + 1}`,
+          type: "single_choice",
+          question: prompt,
+          options,
+          correctAnswer: answer,
+          explanation: firstText(question.explanation, question.explication),
+          points: 1,
+        },
+      ];
+    });
+}
+
+/** Content blocks of a lesson written by the AI (text, steps, checklist, quiz…). */
+function aiLessonBlocks(raw: unknown) {
+  const blocks: { type: string; title: string | null; content: Record<string, unknown>; required: boolean }[] = [];
+  for (const block of objects(raw).slice(0, 30)) {
+    const kind = String(block.type ?? block.blockType ?? "text").toLowerCase();
+    const title = firstText(block.title, block.titre);
+    const body = firstText(block.body, block.text, block.texte, block.content, block.message);
+    const items = textList(block.items ?? block.steps ?? block.etapes)
+      .slice(0, 20)
+      .map((label, index) => ({ id: `i${index + 1}`, label }));
+    if (kind === "heading" && body) blocks.push({ type: "heading", title: null, content: { body }, required: false });
+    else if (["callout", "tip", "warning", "important"].includes(kind) && body)
+      blocks.push({ type: "callout", title, content: { message: body }, required: false });
+    else if (["procedure", "steps"].includes(kind) && items.length)
+      blocks.push({ type: "procedure", title, content: { body: body ?? "", items }, required: false });
+    else if (kind === "checklist" && items.length)
+      blocks.push({ type: "checklist", title, content: { body: body ?? "", items }, required: true });
+    else if (kind === "quiz") {
+      const questions = aiQuizQuestions(block.questions);
+      if (questions.length)
+        blocks.push({ type: "quiz", title: title ?? "Vérifiez vos acquis", content: { questions, passingScore: 70, maxAttempts: 3 }, required: true });
+    } else if (["reflection", "question", "single_question"].includes(kind) && body)
+      blocks.push({ type: "reflection", title, content: { body }, required: false });
+    else if (kind === "acknowledgment" && body)
+      blocks.push({ type: "acknowledgment", title, content: { body }, required: true });
+    else if (body) blocks.push({ type: "text", title, content: { body }, required: false });
+  }
+  return blocks;
+}
+
+async function insertAiBlocks(
+  client: PoolClient,
+  context: TrainingContext,
+  lessonId: string,
+  blocks: ReturnType<typeof aiLessonBlocks>,
+) {
+  for (const [index, block] of blocks.entries())
+    await client.query(
+      `INSERT INTO training_content_blocks (organization_id,lesson_id,block_type,title,content,minimum_watched_percent,allow_download,sort_order,is_required,created_by)
+       VALUES ($1,$2,$3,$4,$5::jsonb,90,false,$6,$7,$8)`,
+      [context.organizationId, lessonId, block.type, block.title, json(block.content), index + 1, block.required, context.userId],
+    );
+  return blocks.length;
+}
+
 const importedCode = (prefix: string, position: number, title: string) => {
   const suffix = title
     .normalize("NFD")
@@ -604,6 +679,8 @@ export async function importAiOutline(
     let moduleCount = 0;
     let lessonCount = 0;
     let lastLessonId: string | null = null;
+    let lastModuleId: string | null = null;
+    let blockCount = 0;
     for (const [moduleIndex, rawModule] of objects(draft.modules).entries()) {
       const moduleTitle = firstText(rawModule.title, rawModule.titre)!;
       const objectives = textList(rawModule.learningObjectives ?? rawModule.objectifs_pedagogiques);
@@ -655,7 +732,41 @@ export async function importAiOutline(
         );
         lastLessonId = lesson.rows[0]!.id;
         lessonCount += 1;
+        // Full AI course: the lesson comes with its written content.
+        blockCount += await insertAiBlocks(client, context, lastLessonId, aiLessonBlocks(rawLesson.blocks ?? rawLesson.blocs));
       }
+      lastModuleId = module.rows[0]!.id;
+    }
+
+    // Final assessment of a full AI course: its own lesson at the end.
+    const finalQuiz = draft.finalQuiz && typeof draft.finalQuiz === "object" ? (draft.finalQuiz as Record<string, unknown>) : null;
+    const finalQuestions = finalQuiz ? aiQuizQuestions(finalQuiz.questions) : [];
+    if (lastModuleId && finalQuestions.length) {
+      const finalTitle = firstText(finalQuiz!.title) ?? "Évaluation finale";
+      const lessonOrder = await client.query<{ count: string }>(
+        "SELECT COUNT(*)::text AS count FROM training_lessons WHERE organization_id=$1 AND module_id=$2",
+        [context.organizationId, lastModuleId],
+      );
+      const finalLesson = await client.query<{ id: string }>(
+        `INSERT INTO training_lessons (organization_id,course_id,version_id,module_id,code,title,summary,estimated_duration_minutes,sort_order,is_required,require_sequential,completion_mode,created_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,10,$8,true,false,'learner_confirmation',$9) RETURNING id`,
+        [
+          context.organizationId,
+          courseId,
+          input.versionId,
+          lastModuleId,
+          importedCode("ai_final", 1, finalTitle),
+          finalTitle,
+          "Répondez aux questions pour valider la formation.",
+          Number(lessonOrder.rows[0]?.count ?? 0) + 1,
+          context.userId,
+        ],
+      );
+      lessonCount += 1;
+      lastLessonId = finalLesson.rows[0]!.id;
+      blockCount += await insertAiBlocks(client, context, lastLessonId, [
+        { type: "quiz", title: finalTitle, content: { questions: finalQuestions, passingScore: 70, maxAttempts: 3 }, required: true },
+      ]);
     }
 
     const acknowledgments = objects(
@@ -687,6 +798,7 @@ export async function importAiOutline(
       modules: moduleCount,
       lessons: lessonCount,
       acknowledgments: acknowledgmentCount,
+      blocks: blockCount,
       aiReviewRequired: true,
       courseName: course.name,
     });
@@ -696,6 +808,7 @@ export async function importAiOutline(
       modules: moduleCount,
       lessons: lessonCount,
       acknowledgments: acknowledgmentCount,
+      blocks: blockCount,
     };
   });
 }
