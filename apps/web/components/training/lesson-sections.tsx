@@ -319,9 +319,9 @@ export function SectionedLesson<B extends SectionBlock>({
     const section = sections[Math.min(current, last)]!;
     return (
       <>
-        <div className="flex items-center gap-1.5 px-6 pb-2 sm:px-10" aria-label={t(fr, "Sections", "Sections")}>
+        <div className="mx-auto flex max-w-5xl items-center gap-1.5 px-6 pb-3 sm:px-10" aria-label={t(fr, "Sections", "Sections")}>
           {sections.map((item, index) => (
-            <span key={item.key} className={`h-1.5 flex-1 rounded-full transition ${index <= current ? "bg-[var(--tb-primary)]" : "bg-surface-3"}`} />
+            <span key={item.key} className={`h-1 flex-1 rounded-full transition ${index <= current ? "bg-[var(--tb-primary)]" : "bg-surface-3"}`} />
           ))}
         </div>
         <motion.div key={section.key} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.3 }}>

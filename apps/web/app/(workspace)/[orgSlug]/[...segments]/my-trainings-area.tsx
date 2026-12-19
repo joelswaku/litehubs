@@ -1463,13 +1463,13 @@ function ProfessionalTrainingReader({
         </div>
 
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto bg-surface-1">
-          <header className="mx-auto max-w-3xl px-6 pt-12 pb-4 sm:px-10 sm:pt-16">
-            <p className="mb-3 text-[13px] font-bold uppercase tracking-[.16em] text-[var(--tb-primary)]">{module.title}</p>
-            <h1 className="text-[2.25rem] font-bold leading-[1.08] tracking-[-.03em] text-ink sm:text-[2.625rem]">{lesson.title}</h1>
-            <p className="mt-4 text-[13px] font-bold uppercase tracking-[.14em] text-ink-secondary">
-              {label(fr, `Lesson ${lessonIndex + 1} of ${outline.length}`, `Leçon ${lessonIndex + 1} sur ${outline.length}`)}
+          {/* Compact lesson header: the module is already in the outline. */}
+          <header className="mx-auto flex max-w-5xl flex-wrap items-baseline gap-x-3 gap-y-1 px-6 pt-5 pb-3 sm:px-10">
+            <p className="text-[12px] font-bold uppercase tracking-[.14em] text-[var(--tb-primary)]">
+              {label(fr, `Lesson ${lessonIndex + 1}/${outline.length}`, `Leçon ${lessonIndex + 1}/${outline.length}`)}
               {lesson.estimatedDurationMinutes ? ` · ${lesson.estimatedDurationMinutes} min` : ""}
             </p>
+            <h1 className="text-[1.25rem] font-bold leading-snug tracking-[-.01em] text-ink sm:text-[1.375rem]">{lesson.title}</h1>
           </header>
 
           {locked ? (

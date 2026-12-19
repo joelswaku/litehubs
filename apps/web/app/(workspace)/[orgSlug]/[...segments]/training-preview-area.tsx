@@ -46,7 +46,7 @@ export function TrainingPreviewArea({ orgSlug, path }: { orgSlug: string; path: 
           orgSlug={orgSlug}
           fr={fr}
           title={lesson.title}
-          position={fr ? `Leçon ${index + 1} sur ${lessons.length}` : `Lesson ${index + 1} of ${lessons.length}`}
+          position={fr ? `Leçon ${index + 1}/${lessons.length}` : `Lesson ${index + 1}/${lessons.length}`}
           blocks={lesson.blocks ?? []}
           moduleTitle={lesson.moduleTitle}
           mode={lesson.presentation_mode ?? branding.data?.branding.revealMode ?? "hybrid"}

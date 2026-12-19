@@ -90,10 +90,9 @@ export function LessonPreview({
   const sections = splitSections(items);
   return (
     <div className="bg-surface-1 pb-20">
-      <header className="mx-auto max-w-3xl px-6 pt-12 pb-4 sm:px-10 sm:pt-16">
-        {moduleTitle ? <p className="mb-3 text-[13px] font-bold uppercase tracking-[.16em] text-[var(--tb-primary,#24488f)]">{moduleTitle}</p> : null}
-        <h1 className="text-[2.25rem] font-bold leading-[1.08] tracking-[-.03em] text-ink sm:text-[2.625rem]">{title}</h1>
-        {position ? <p className="mt-4 text-[13px] font-bold uppercase tracking-[.14em] text-ink-secondary">{position}</p> : null}
+      <header className="mx-auto flex max-w-5xl flex-wrap items-baseline gap-x-3 gap-y-1 px-6 pt-5 pb-3 sm:px-10" title={moduleTitle}>
+        {position ? <p className="text-[12px] font-bold uppercase tracking-[.14em] text-[var(--tb-primary,#24488f)]">{position}</p> : null}
+        <h1 className="text-[1.25rem] font-bold leading-snug tracking-[-.01em] text-ink sm:text-[1.375rem]">{title}</h1>
       </header>
       {blocks.length ? (
         <SectionedLesson
