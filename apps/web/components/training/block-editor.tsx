@@ -398,7 +398,7 @@ function SectionEditor({ fr, value, onChange, images }: { fr: boolean; value: Co
   const usesImage = ["cover", "banner", "split-left", "split-right"].includes(layout) || str(value.background) === "image";
   return (
     <div className="space-y-3">
-      <p className="text-[11px] text-ink-muted">{t(fr, "Every component placed after this one belongs to this section, until the next section.", "Tous les composants placés après celui-ci appartiennent à cette section, jusqu’à la section suivante.")}</p>
+      <p className="rounded-lg bg-brand/[.06] p-2.5 text-xs text-ink-secondary">{t(fr, "Here: the title and look of the screen. Its content (text, cards, video…) is listed under it in the lesson outline: use “Edit” on each one, or “Add a component to this screen”.", "Ici : le titre et l’apparence de l’écran. Son contenu (texte, cartes, vidéo…) est listé dessous dans le parcours de la leçon : utilisez « Modifier » sur chacun, ou « Ajouter un composant à cet écran ».")}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <L label={t(fr, "Section title", "Titre de la section")}><Input value={str(value.title)} onChange={(event) => set({ title: event.target.value })} /></L>
         <L label={t(fr, "Subtitle", "Sous-titre")}><Input value={str(value.subtitle)} onChange={(event) => set({ subtitle: event.target.value })} /></L>
@@ -426,6 +426,10 @@ function SectionEditor({ fr, value, onChange, images }: { fr: boolean; value: Co
             </select>
           </L>
         ) : null}
+      </div>
+      <details className="rounded-lg border border-border bg-surface-1 p-3">
+        <summary className="cursor-pointer text-sm font-semibold text-ink">{t(fr, "More settings (text colour, width, spacing, button…)", "Plus de réglages (couleur du texte, largeur, espacement, bouton…)")}</summary>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
         {choice("textColor", t(fr, "Text colour", "Couleur du texte"), [["auto", t(fr, "Automatic", "Automatique")], ["dark", t(fr, "Dark", "Foncé")], ["light", t(fr, "White", "Blanc")]], "auto")}
         {choice("align", t(fr, "Alignment", "Alignement"), [["left", t(fr, "Left", "À gauche")], ["center", t(fr, "Centred", "Centré")]], "left")}
         {choice("width", t(fr, "Content width", "Largeur du contenu"), [["narrow", t(fr, "Narrow", "Étroite")], ["normal", t(fr, "Normal", "Normale")], ["wide", t(fr, "Wide", "Large")]], "normal")}
@@ -433,7 +437,8 @@ function SectionEditor({ fr, value, onChange, images }: { fr: boolean; value: Co
         {choice("navigation", t(fr, "Button at the end of the section", "Bouton en fin de section"), [["button", t(fr, "Centred button", "Bouton centré")], ["full", t(fr, "Full-width bar", "Barre pleine largeur")]], "button")}
         <L label={t(fr, "Button text", "Texte du bouton")} hint={t(fr, "Empty = CONTINUE", "Vide = CONTINUER")}><Input value={str(value.buttonLabel)} onChange={(event) => set({ buttonLabel: event.target.value })} /></L>
         {choice("gate", t(fr, "To go on", "Pour continuer"), [["activities", t(fr, "The section’s activities must be done", "Les activités de la section doivent être faites")], ["none", t(fr, "Free (activities stay required for the lesson)", "Libre (les activités restent obligatoires pour la leçon)")]], "activities")}
-      </div>
+        </div>
+      </details>
     </div>
   );
 }

@@ -1444,6 +1444,7 @@ function ProfessionalCourseBuilder({
   useEffect(() => {
     if (!editingBlockId) return;
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setEditingBlockId(null); };
+    // (the add window has its own Escape handler below)
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [editingBlockId]);
@@ -1778,6 +1779,14 @@ function ProfessionalCourseBuilder({
     reorder.mutate({ lessonId: selectedLesson.id, blockIds: ids });
   };
   const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile" | null>(null);
+  /** "Add a component" window: the new component goes after `after` (null = end of the lesson). */
+  const [adding, setAdding] = useState<{ after: string | null; screen: string } | null>(null);
+  const openAdd = (after: string | null, screen: string) => {
+    setEditingBlockId(null);
+    setBlockType("text");
+    setBlockContent(defaultContent("text", fr));
+    setAdding({ after, screen });
+  };
   const [moveLearners, setMoveLearners] = useState(false);
   const sectionCount = Math.max(1, lessonBlocks.filter((block) => block.block_type === "section" || block.block_type === "continue").length + (lessonBlocks[0] && ["section", "continue"].includes(lessonBlocks[0].block_type) ? 0 : 1));
   const updateLesson = useMutation({
@@ -2583,7 +2592,15 @@ function ProfessionalCourseBuilder({
                   </div>
                 </div>
                 <div className="space-y-2">
-                  {orderedBlocks.length ? orderedBlocks.map((block: any, blockIndex: number) => (
+                  {orderedBlocks.length ? (() => {
+                    // One card per screen: the section (layout) and the components shown with it.
+                    const screens: Array<{ header: any | null; items: Array<{ block: any; index: number }> }> = [];
+                    orderedBlocks.forEach((block: any, index: number) => {
+                      if (["section", "continue"].includes(block.block_type) || !screens.length)
+                        screens.push({ header: ["section", "continue"].includes(block.block_type) ? block : null, items: [] });
+                      if (!["section", "continue"].includes(block.block_type)) screens.at(-1)!.items.push({ block, index });
+                    });
+                    const renderRow = (block: any, blockIndex: number) => (
                     <div
                       key={block.id}
                       draggable={isDraftVersion}
@@ -2608,7 +2625,9 @@ function ProfessionalCourseBuilder({
                           {blockCaption(block, fr)}
                         </span>
                         <span className="mt-0.5 block text-xs text-ink-muted">
-                          {blockTypeName(block.block_type, fr)}
+                          {block.block_type === "section"
+                            ? label(fr, "Screen title and layout", "Titre et mise en page de l’écran")
+                            : blockTypeName(block.block_type, fr)}
                           {!isPassiveBlock(block) && !["section", "continue"].includes(block.block_type) ? ` · ${label(fr, "activity to complete", "activité à réaliser")}` : ""}
                         </span>
                       </span>
@@ -2658,22 +2677,86 @@ function ProfessionalCourseBuilder({
                         </Button>
                       </div>
                     </div>
-                  )) : (
+);
+                    const addHere = (after: string, screenName: string, text: string) =>
+                      isDraftVersion ? (
+                        <button
+                          type="button"
+                          onClick={() => openAdd(after, screenName)}
+                          className="ml-5 flex w-[calc(100%-1.25rem)] items-center justify-center gap-1.5 rounded-lg border border-dashed border-brand/30 py-1.5 text-xs font-semibold text-brand opacity-70 transition hover:bg-brand/[.05] hover:opacity-100"
+                        >
+                          <Plus className="size-3.5" />
+                          {text}
+                        </button>
+                      ) : null;
+                    return screens.map((screen, screenIndex) => {
+                      const screenName = String(screen.header?.content?.title || screen.header?.title || label(fr, `Screen ${screenIndex + 1}`, `Écran ${screenIndex + 1}`));
+                      const last = screen.items.at(-1)?.block.id ?? screen.header?.id ?? null;
+                      return (
+                        <div key={screen.header?.id ?? `start-${screenIndex}`} className="rounded-2xl border border-brand/20 bg-surface-1 p-2.5">
+                          <p className="mb-1.5 px-1 text-[11px] font-black uppercase tracking-[.14em] text-brand">
+                            {label(fr, `Screen ${screenIndex + 1}`, `Écran ${screenIndex + 1}`)}
+                            <span className="ml-2 font-semibold normal-case tracking-normal text-ink-muted">
+                              {label(fr, "what the learner sees on one page", "ce que l’employé voit sur une même page")}
+                            </span>
+                          </p>
+                          <div className="space-y-1.5">
+                            {screen.header ? renderRow(screen.header, orderedBlocks.indexOf(screen.header)) : null}
+                            {screen.items.map(({ block, index }) => (
+                              <div key={block.id} className="space-y-1.5">
+                                {renderRow(block, index)}
+                              </div>
+                            ))}
+                            {last ? addHere(last, screenName, label(fr, "Add a component to this screen", "Ajouter un composant à cet écran")) : null}
+                          </div>
+                        </div>
+                      );
+                    });
+                  })() : (
                     <div className="rounded-xl border border-dashed border-border bg-surface-2/50 p-3 text-sm text-ink-secondary">
                       {label(fr, "No content in this lesson yet. Add the first block below.", "Cette leçon ne contient pas encore de contenu. Ajoutez le premier bloc ci-dessous.")}
                     </div>
                   )}
+                  {isDraftVersion ? (
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <Button type="button" variant="secondary" onClick={() => { openAdd(null, ""); setBlockType("section"); setBlockContent(defaultContent("section", fr)); }}>
+                        <Plus className="size-4" />
+                        {label(fr, "New screen (section)", "Nouvel écran (section)")}
+                      </Button>
+                      <Button type="button" onClick={() => openAdd(null, "")}>
+                        <Plus className="size-4" />
+                        {label(fr, "Add a component at the end", "Ajouter un composant à la fin")}
+                      </Button>
+                    </div>
+                  ) : null}
                 </div>
               </div>
               <div
-                className={editingBlock ? "fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-ink/60 p-3 sm:p-8" : ""}
-                onMouseDown={(event) => { if (editingBlock && event.target === event.currentTarget) setEditingBlockId(null); }}
+                className={editingBlock || adding ? "fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-ink/60 p-3 sm:p-8" : "hidden"}
+                onMouseDown={(event) => { if (event.target === event.currentTarget) { setEditingBlockId(null); setAdding(null); } }}
+                onKeyDown={(event) => { if (event.key === "Escape") { setEditingBlockId(null); setAdding(null); } }}
               >
               <div
-                role={editingBlock ? "dialog" : undefined}
-                aria-modal={editingBlock ? true : undefined}
-                className={editingBlock ? "w-full max-w-4xl rounded-3xl border border-border bg-surface-1 p-4 shadow-2xl sm:p-6" : ""}
+                role="dialog"
+                aria-modal={true}
+                className="w-full max-w-4xl rounded-3xl border border-border bg-surface-1 p-4 shadow-2xl sm:p-6"
               >
+              {adding && !editingBlock ? (
+                <div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/25 bg-brand/10 p-3 backdrop-blur">
+                  <div>
+                    <p className="text-sm font-semibold text-brand">{label(fr, "Add a component", "Ajouter un composant")}</p>
+                    <p className="mt-0.5 text-xs text-ink-secondary">
+                      {adding.screen
+                        ? label(fr, `It will appear on the screen « ${adding.screen} ».`, `Il apparaîtra sur l’écran « ${adding.screen} ».`)
+                        : label(fr, "It will be added at the end of the lesson.", "Il sera ajouté à la fin de la leçon.")}
+                    </p>
+                  </div>
+                  <Button type="button" size="sm" variant="secondary" onClick={() => setAdding(null)}>
+                    <X className="size-4" />
+                    {label(fr, "Close", "Fermer")}
+                  </Button>
+                </div>
+              ) : null}
               {editingBlock ? (
                 <div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/25 bg-brand/10 p-3 backdrop-blur">
                   <div>
@@ -2759,22 +2842,20 @@ function ProfessionalCourseBuilder({
                   if (editingBlock) {
                     updateBlock.mutate({ blockId: editingBlock.id, body });
                   } else {
-                    const placeAfter = String(form.get("placeInSection") ?? "");
+                    const placeAfter = adding?.after ?? "";
                     const lessonId = selectedLesson.id;
                     addBlock.mutate(
                       { lessonId, body },
                       {
                         onSuccess: (result: any) => {
+                          setAdding(null);
                           const newId = result?.block?.id as string | undefined;
                           if (!newId || !placeAfter) return;
                           // Insert the new component at the end of the chosen section.
                           const ids = orderedBlocks.map((block) => block.id as string);
-                          const start = ids.indexOf(placeAfter);
-                          if (start < 0) return;
-                          let end = start + 1;
-                          while (end < ids.length && !["section", "continue"].includes(orderedBlocks[end]?.block_type)) end += 1;
-                          if (end >= ids.length) return;
-                          ids.splice(end, 0, newId);
+                          const at = ids.indexOf(placeAfter);
+                          if (at < 0 || at === ids.length - 1) return;
+                          ids.splice(at + 1, 0, newId);
                           reorder.mutate({ lessonId, blockIds: ids });
                         },
                       },
@@ -2794,8 +2875,8 @@ function ProfessionalCourseBuilder({
                       : label(fr, "Pick a component, fill it in, then check it with Preview.", "Choisissez un composant, remplissez-le, puis vérifiez-le avec Aperçu.")}
                   </p>
                 </div>
-                {/* Picking another component converts the content (steps -> cards…). */}
-                {(
+                {/* Picking another component converts the content (steps -> cards…). A screen stays a screen. */}
+                {editingBlock && ["section", "continue"].includes(editingBlock.block_type) ? null : (
                 <div className="space-y-3">
                   {BLOCK_GROUPS.map((group) => (
                     <div key={group.id}>
@@ -2828,23 +2909,7 @@ function ProfessionalCourseBuilder({
                     <Input name="title" defaultValue={editingBlock?.title ?? ""} />
                   </Field>
                 </div>
-                {!editingBlock && orderedBlocks.some((block) => ["section", "continue"].includes(block.block_type)) ? (
-                  <Field
-                    label={label(fr, "Add it in section", "Ajouter dans la section")}
-                    hint={label(fr, "The component is placed at the end of this section. You can still drag it afterwards.", "Le composant est placé à la fin de cette section. Vous pourrez encore le glisser ensuite.")}
-                  >
-                    <select name="placeInSection" className={selectClass} defaultValue="">
-                      <option value="">{label(fr, "End of the lesson", "Fin de la leçon")}</option>
-                      {orderedBlocks
-                        .filter((block) => ["section", "continue"].includes(block.block_type))
-                        .map((block, index) => (
-                          <option key={block.id} value={block.id}>
-                            {`${index + 1}. ${String(block.content?.title || block.title || label(fr, "Untitled section", "Section sans titre"))}`}
-                          </option>
-                        ))}
-                    </select>
-                  </Field>
-                ) : null}
+
                 <div className="rounded-xl border border-border bg-surface-2/40 p-3">
                   <BlockContentEditor
                     type={blockType}
