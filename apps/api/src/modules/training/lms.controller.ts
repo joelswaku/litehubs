@@ -12,6 +12,7 @@ import type {
   LearnerBlockProgressInput,
   TrainingAiAssistantInput,
   ApplyAiOutlineInput,
+  TrainingBrandingInput,
 } from "./lms.validation";
 
 function context(req: Request): TrainingContext {
@@ -131,6 +132,7 @@ export const learnerBlockFile: RequestHandler = async (req, res) => {
     context(req),
     param(req, "assignmentId"),
     param(req, "blockId"),
+    typeof req.query.documentId === "string" ? req.query.documentId : undefined,
   );
   res.type(file.mimeType);
   res.setHeader(
@@ -286,4 +288,40 @@ export const learnerCertificatePdf: RequestHandler = async (req, res) => {
     `attachment; filename="${certificate.number.replace(/[^A-Za-z0-9_-]/g, "")}.pdf"`,
   );
   res.send(buffer);
+};
+
+export const trainingBranding: RequestHandler = async (req, res) =>
+  res.json({ branding: await lms.trainingBranding(context(req)) });
+export const saveTrainingBranding: RequestHandler = async (req, res) =>
+  res.json({
+    branding: await lms.saveTrainingBranding(
+      context(req),
+      req.body as TrainingBrandingInput,
+    ),
+  });
+export const setCourseCover: RequestHandler = async (req, res) =>
+  res.json(
+    await lms.setCourseCover(
+      context(req),
+      param(req, "courseId"),
+      (req.body as { documentId: string | null }).documentId,
+    ),
+  );
+export const reorderLessonBlocks: RequestHandler = async (req, res) =>
+  res.json(
+    await lms.reorderLessonBlocks(
+      context(req),
+      param(req, "lessonId"),
+      (req.body as { blockIds: string[] }).blockIds,
+    ),
+  );
+export const learnerMedia: RequestHandler = async (req, res) => {
+  const file = await lms.learnerMedia(
+    context(req),
+    param(req, "assignmentId"),
+    param(req, "kind") as "logo" | "cover",
+  );
+  res.type(file.mimeType);
+  res.setHeader("Cache-Control", "private, max-age=300");
+  res.send(file.buffer);
 };

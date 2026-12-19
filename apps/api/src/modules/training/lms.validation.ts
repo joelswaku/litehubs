@@ -138,6 +138,42 @@ export const blockTypes = [
   "single_question",
   "quiz",
   "supervisor_verification",
+  // Presentation
+  "banner",
+  "quote",
+  "gallery",
+  "divider",
+  // Explore
+  "accordion",
+  "tabs",
+  "flashcards",
+  "hotspot",
+  "diagram",
+  // Practice, graded by the server
+  "matching",
+  "sorting",
+  "scenario",
+  // Pacing: reveals the rest of the lesson
+  "continue",
+] as const;
+/** Reading content: never asks the learner for a validation. */
+export const passiveBlockTypes = [
+  "heading",
+  "text",
+  "image",
+  "document",
+  "file",
+  "link",
+  "callout",
+  "banner",
+  "quote",
+  "gallery",
+  "divider",
+  "accordion",
+  "tabs",
+  "flashcards",
+  "hotspot",
+  "diagram",
 ] as const;
 export const createBlockSchema = z.object({
   blockType: z.enum(blockTypes),
@@ -275,7 +311,16 @@ export const learnerBlockProgressSchema = z.object({
     "checklist",
     "acknowledge",
     "response",
+    "interaction",
   ]),
+  /** Answer of a matching, sorting or scenario activity. */
+  interaction: z
+    .object({
+      pairs: z.record(z.string().max(80), z.string().max(80)).optional(),
+      order: z.array(z.string().max(80)).max(50).optional(),
+      path: z.array(z.string().max(80)).max(60).optional(),
+    })
+    .optional(),
   videoPositionSeconds: z.coerce.number().int().min(0).max(172800).optional(),
   /** Length of the media as read by the player; used when the course did not store it. */
   durationSeconds: z.coerce.number().min(1).max(172800).optional(),
@@ -286,6 +331,26 @@ export const learnerBlockProgressSchema = z.object({
   responseText: z.string().trim().min(1).max(10000).optional(),
 });
 export const learnerBlockParams = lmsAssignmentParams.extend({ blockId: id });
+export const learnerBlockFileQuery = z.object({
+  /** Another image of the same block (gallery, hotspot, banner background). */
+  documentId: id.optional(),
+  download: z.string().optional(),
+});
+export const learnerMediaParams = lmsAssignmentParams.extend({
+  kind: z.enum(["logo", "cover"]),
+});
+export const blockOrderSchema = z.object({
+  blockIds: z.array(id).min(1).max(300),
+});
+const hexColor = z.string().trim().regex(/^#[0-9A-Fa-f]{6}$/);
+export const trainingBrandingSchema = z.object({
+  primaryColor: hexColor,
+  accentColor: hexColor,
+  logoDocumentId: id.nullable().optional(),
+  coverDocumentId: id.nullable().optional(),
+  revealMode: z.enum(["continue", "scroll"]).default("continue"),
+});
+export const courseCoverSchema = z.object({ documentId: id.nullable() });
 export const quizSubmissionSchema = z.object({
   answers: z.array(z.unknown()).min(1).max(100),
 });
@@ -326,3 +391,4 @@ export const lessonQuestionAnswerSchema = z
 export const lessonQuestionQuery = z.object({
   status: z.enum(["open", "answered", "all"]).optional(),
 });
+export type TrainingBrandingInput = z.infer<typeof trainingBrandingSchema>;

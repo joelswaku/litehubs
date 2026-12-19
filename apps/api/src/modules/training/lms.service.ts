@@ -14,7 +14,14 @@ import {
   notifyOrganizationOwnersInTransaction,
 } from "../notifications/notifications.service";
 import type { TrainingContext } from "./training.service";
+import {
+  gradeInteraction,
+  learnerContent,
+  lessonIncompleteSql,
+  type InteractionResult,
+} from "./training-components";
 import type {
+  TrainingBrandingInput,
   CreateBlockInput,
   CreateLessonInput,
   CreateModuleInput,
@@ -51,8 +58,9 @@ async function courseFor(
     validity_months: number | null;
     code: string;
     name: string;
+    cover_document_id: string | null;
   }>(
-    "SELECT id,current_version_id,lifecycle_status,completion_mode,validity_months,code,name FROM training_courses WHERE organization_id=$1 AND id=$2",
+    "SELECT id,current_version_id,lifecycle_status,completion_mode,validity_months,code,name,cover_document_id FROM training_courses WHERE organization_id=$1 AND id=$2",
     [context.organizationId, courseId],
   );
   const course = result.rows[0];
@@ -1123,10 +1131,13 @@ export async function publishCourse(
 }
 
 function publicBlock(block: any) {
-  const content =
+  const content = learnerContent(
+    block.id,
+    block.block_type,
     typeof block.content === "object" && block.content
       ? { ...block.content }
-      : {};
+      : {},
+  );
   if (block.block_type === "quiz" && Array.isArray((content as any).questions))
     (content as any).questions = (content as any).questions.map(
       ({
@@ -1159,6 +1170,11 @@ export async function learnerCourse(
 ) {
   return withTenantContext(context, async (client) => {
     const assignment = await ownAssignment(client, context, assignmentId);
+    const branding = await brandingRow(client, context);
+    const cover = await client.query<{ cover_document_id: string | null }>(
+      "SELECT cover_document_id FROM training_courses WHERE organization_id=$1 AND id=$2",
+      [context.organizationId, assignment.course_id],
+    );
     const modules = await client.query(
       `SELECT id,title,introduction,summary,sort_order,is_required FROM training_modules WHERE organization_id=$1 AND version_id=$2 ORDER BY sort_order,created_at`,
       [context.organizationId, assignment.course_version_id],
@@ -1175,6 +1191,15 @@ export async function learnerCourse(
         )
       : { rows: [] as any[] };
     return {
+      branding: {
+        primaryColor: branding.primary_color,
+        accentColor: branding.accent_color,
+        revealMode: branding.reveal_mode,
+        hasLogo: Boolean(branding.logo_document_id),
+        hasCover: Boolean(
+          cover.rows[0]?.cover_document_id ?? branding.cover_document_id,
+        ),
+      },
       assignment: {
         id: assignment.id,
         status: assignment.status,
@@ -1410,7 +1435,21 @@ export async function recordLearnerBlockProgress(
       ? old.checklist_state
       : [];
     let response = old.response_text ?? null;
-    if (input.action === "heartbeat") {
+    let interaction: InteractionResult | null = null;
+    if (input.action === "interaction") {
+      interaction = gradeInteraction(
+        blockId,
+        block.block_type,
+        content,
+        input.interaction,
+      );
+      if (!interaction)
+        throw new BadRequestError("This content has no activity to answer", {
+          field: "action",
+        });
+      response = JSON.stringify({ answer: input.interaction, result: interaction });
+      if (interaction.correct) completed = true;
+    } else if (input.action === "heartbeat") {
       if (!["video", "audio"].includes(block.block_type))
         throw new BadRequestError(
           "Heartbeat is only valid for video or audio content",
@@ -1455,7 +1494,7 @@ export async function recordLearnerBlockProgress(
       response = input.responseText ?? null;
       completed = Boolean(response);
     } else if (input.action === "confirm") {
-      if (["quiz", "supervisor_verification"].includes(block.block_type))
+      if (["quiz", "supervisor_verification", "matching", "sorting", "scenario"].includes(block.block_type))
         throw new ConflictError(
           "This content needs its dedicated completion workflow",
           { field: "action" },
@@ -1481,10 +1520,7 @@ export async function recordLearnerBlockProgress(
       ],
     );
     const required = await client.query<{ incomplete: string }>(
-      `SELECT COUNT(b.id) FILTER (WHERE b.is_required AND (p.completed_at IS NULL OR (b.block_type='acknowledgment' AND p.acknowledged_at IS NULL)))::text AS incomplete
-         FROM training_content_blocks b
-         LEFT JOIN training_assignment_content_progress p ON p.organization_id=b.organization_id AND p.assignment_id=$3 AND p.block_id=b.id
-        WHERE b.organization_id=$1 AND b.lesson_id=$2`,
+      lessonIncompleteSql("$2", "$3"),
       [context.organizationId, block.lesson_id, assignment.id],
     );
     const lessonStatus =
@@ -1526,6 +1562,7 @@ export async function recordLearnerBlockProgress(
       watchedSeconds: watched,
       videoPositionSeconds: position,
       lessonStatus,
+      interaction,
       assignment: assignmentProgress,
     };
   });
@@ -1584,10 +1621,7 @@ async function saveLessonCompletion(
   lastBlockId: string,
 ) {
   const required = await client.query<{ incomplete: string }>(
-    `SELECT COUNT(b.id) FILTER (WHERE b.is_required AND (p.completed_at IS NULL OR (b.block_type='acknowledgment' AND p.acknowledged_at IS NULL)))::text AS incomplete
-       FROM training_content_blocks b
-       LEFT JOIN training_assignment_content_progress p ON p.organization_id=b.organization_id AND p.assignment_id=$3 AND p.block_id=b.id
-      WHERE b.organization_id=$1 AND b.lesson_id=$2`,
+    lessonIncompleteSql("$2", "$3"),
     [context.organizationId, lessonId, assignment.id],
   );
   const incomplete = Number(required.rows[0]?.incomplete ?? 0);
@@ -1874,10 +1908,21 @@ export async function validateProfessionalAssignment(
 }
 
 /** Training content uses the existing private document store; an employee receives a file only when it belongs to their assigned course. */
+/** Every document id a block's content refers to (gallery images, hotspot or banner pictures…). */
+function contentDocumentIds(value: unknown, found = new Set<string>()): Set<string> {
+  if (Array.isArray(value)) value.forEach((item) => contentDocumentIds(item, found));
+  else if (value && typeof value === "object")
+    for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+      if (/documentid$/i.test(key) && isUuid(item)) found.add(item);
+      else contentDocumentIds(item, found);
+    }
+  return found;
+}
 export async function learnerBlockFile(
   context: TrainingContext,
   assignmentId: string,
   blockId: string,
+  documentId?: string,
 ) {
   return withTenantContext(context, async (client) => {
     const assignment = await ownAssignment(client, context, assignmentId);
@@ -1887,14 +1932,21 @@ export async function learnerBlockFile(
       assignment,
       blockId,
     );
-    if (!block.document_id) throw new NotFoundError("Training file not found");
+    // Only the block's own file, or a picture its content refers to.
+    const wanted =
+      documentId &&
+      documentId !== block.document_id &&
+      contentDocumentIds(block.content).has(documentId)
+        ? documentId
+        : block.document_id;
+    if (!wanted) throw new NotFoundError("Training file not found");
     const document = await client.query<{
       storage_path: string;
       file_name: string;
       mime_type: string;
     }>(
       "SELECT storage_path,file_name,mime_type FROM documents WHERE organization_id=$1 AND id=$2 AND is_confidential=false",
-      [context.organizationId, block.document_id],
+      [context.organizationId, wanted],
     );
     const file = document.rows[0];
     if (!file) throw new NotFoundError("Training file not found");
@@ -2112,6 +2164,167 @@ export async function learnerCertificateFileInfo(
         courseCode: assignment.course_code,
         approvedByName: certificate.approved_by_name,
       },
+    };
+  });
+}
+
+/* ---------------------------------------------------------------------------
+ * Training branding, course cover and block ordering.
+ * ------------------------------------------------------------------------- */
+type BrandingRow = {
+  primary_color: string;
+  accent_color: string;
+  logo_document_id: string | null;
+  cover_document_id: string | null;
+  reveal_mode: string;
+};
+async function brandingRow(
+  client: PoolClient,
+  context: TrainingContext,
+): Promise<BrandingRow> {
+  const result = await client.query<BrandingRow>(
+    "SELECT primary_color,accent_color,logo_document_id,cover_document_id,reveal_mode FROM training_branding WHERE organization_id=$1",
+    [context.organizationId],
+  );
+  if (result.rows[0]) return result.rows[0];
+  // No training branding yet: start from the company colour when it has one.
+  const settings = await client.query<{ primary_color: string | null }>(
+    "SELECT primary_color FROM organization_settings WHERE organization_id=$1",
+    [context.organizationId],
+  );
+  const primary = settings.rows[0]?.primary_color;
+  return {
+    primary_color: primary && /^#[0-9A-Fa-f]{6}$/.test(primary) ? primary : "#24488f",
+    accent_color: "#6643ae",
+    logo_document_id: null,
+    cover_document_id: null,
+    reveal_mode: "continue",
+  };
+}
+const brandingOut = (row: BrandingRow) => ({
+  primaryColor: row.primary_color,
+  accentColor: row.accent_color,
+  logoDocumentId: row.logo_document_id,
+  coverDocumentId: row.cover_document_id,
+  revealMode: row.reveal_mode,
+});
+export async function trainingBranding(context: TrainingContext) {
+  assertManager(context);
+  return withTenantContext(context, async (client) =>
+    brandingOut(await brandingRow(client, context)),
+  );
+}
+export async function saveTrainingBranding(
+  context: TrainingContext,
+  input: TrainingBrandingInput,
+) {
+  assertManager(context);
+  return withTenantContext(context, async (client) => {
+    await assertDocument(client, context, input.logoDocumentId);
+    await assertDocument(client, context, input.coverDocumentId);
+    const result = await client.query<BrandingRow>(
+      `INSERT INTO training_branding (organization_id,primary_color,accent_color,logo_document_id,cover_document_id,reveal_mode)
+       VALUES ($1,$2,$3,$4,$5,$6)
+       ON CONFLICT (organization_id) DO UPDATE SET primary_color=$2,accent_color=$3,logo_document_id=$4,cover_document_id=$5,reveal_mode=$6
+       RETURNING primary_color,accent_color,logo_document_id,cover_document_id,reveal_mode`,
+      [
+        context.organizationId,
+        input.primaryColor,
+        input.accentColor,
+        input.logoDocumentId ?? null,
+        input.coverDocumentId ?? null,
+        input.revealMode,
+      ],
+    );
+    return brandingOut(result.rows[0]!);
+  });
+}
+export async function setCourseCover(
+  context: TrainingContext,
+  courseId: string,
+  documentId: string | null,
+) {
+  assertManager(context);
+  return withTenantContext(context, async (client) => {
+    await courseFor(client, context, courseId);
+    await assertDocument(client, context, documentId);
+    await client.query(
+      "UPDATE training_courses SET cover_document_id=$3 WHERE organization_id=$1 AND id=$2",
+      [context.organizationId, courseId, documentId],
+    );
+    return { courseId, coverDocumentId: documentId };
+  });
+}
+/** Saves a new order for every block of a draft lesson in one transaction. */
+export async function reorderLessonBlocks(
+  context: TrainingContext,
+  lessonId: string,
+  blockIds: string[],
+) {
+  assertManager(context);
+  return withTenantContext(context, async (client) => {
+    const lesson = await client.query<{ course_id: string; version_id: string }>(
+      "SELECT course_id,version_id FROM training_lessons WHERE organization_id=$1 AND id=$2",
+      [context.organizationId, lessonId],
+    );
+    const row = lesson.rows[0];
+    if (!row) throw new NotFoundError("Training lesson not found");
+    await draftVersionFor(client, context, row.course_id, row.version_id);
+    const existing = await client.query<{ id: string }>(
+      "SELECT id FROM training_content_blocks WHERE organization_id=$1 AND lesson_id=$2",
+      [context.organizationId, lessonId],
+    );
+    const known = new Set(existing.rows.map((item) => item.id));
+    if (
+      blockIds.length !== known.size ||
+      new Set(blockIds).size !== blockIds.length ||
+      blockIds.some((id) => !known.has(id))
+    )
+      throw new BadRequestError("Send every block of this lesson exactly once", {
+        field: "blockIds",
+      });
+    await client.query(
+      `UPDATE training_content_blocks b SET sort_order=o.position
+         FROM unnest($3::uuid[]) WITH ORDINALITY AS o(id, position)
+        WHERE b.organization_id=$1 AND b.lesson_id=$2 AND b.id=o.id`,
+      [context.organizationId, lessonId, blockIds],
+    );
+    return { lessonId, blockIds };
+  });
+}
+/** The company logo or the course cover, for the learner player. */
+export async function learnerMedia(
+  context: TrainingContext,
+  assignmentId: string,
+  kind: "logo" | "cover",
+) {
+  return withTenantContext(context, async (client) => {
+    const assignment = await ownAssignment(client, context, assignmentId);
+    const branding = await brandingRow(client, context);
+    let documentId = kind === "logo" ? branding.logo_document_id : null;
+    if (kind === "cover") {
+      const course = await client.query<{ cover_document_id: string | null }>(
+        "SELECT cover_document_id FROM training_courses WHERE organization_id=$1 AND id=$2",
+        [context.organizationId, assignment.course_id],
+      );
+      documentId = course.rows[0]?.cover_document_id ?? branding.cover_document_id;
+    }
+    if (!documentId) throw new NotFoundError("Training image not found");
+    const document = await client.query<{
+      storage_path: string;
+      file_name: string;
+      mime_type: string;
+    }>(
+      "SELECT storage_path,file_name,mime_type FROM documents WHERE organization_id=$1 AND id=$2 AND is_confidential=false",
+      [context.organizationId, documentId],
+    );
+    const file = document.rows[0];
+    if (!file || !file.mime_type.startsWith("image/"))
+      throw new NotFoundError("Training image not found");
+    return {
+      fileName: file.file_name,
+      mimeType: file.mime_type,
+      buffer: await readPrivateDocument(file.storage_path),
     };
   });
 }

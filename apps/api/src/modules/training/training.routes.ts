@@ -63,6 +63,11 @@ import {
   lessonQuestionParams,
   lessonQuestionAnswerSchema,
   lessonQuestionQuery,
+  learnerBlockFileQuery,
+  learnerMediaParams,
+  blockOrderSchema,
+  trainingBrandingSchema,
+  courseCoverSchema,
 } from "./lms.validation";
 export const trainingRoutes = Router();
 trainingRoutes.get(
@@ -428,10 +433,50 @@ trainingRoutes.post(
 trainingRoutes.get(
   "/organizations/:orgSlug/my-trainings/:assignmentId/blocks/:blockId/content",
   authenticate,
-  validate({ params: learnerBlockParams }),
+  validate({ params: learnerBlockParams, query: learnerBlockFileQuery }),
   requireOrganization,
   requireActiveEmployeeProfile,
   lmsController.learnerBlockFile,
+);
+trainingRoutes.get(
+  "/organizations/:orgSlug/my-trainings/:assignmentId/media/:kind",
+  authenticate,
+  validate({ params: learnerMediaParams }),
+  requireOrganization,
+  requireActiveEmployeeProfile,
+  lmsController.learnerMedia,
+);
+// Training look and feel of the company, course cover and block order.
+trainingRoutes.get(
+  "/organizations/:orgSlug/training-branding",
+  authenticate,
+  requireOrganization,
+  requirePermission("training.create"),
+  lmsController.trainingBranding,
+);
+trainingRoutes.put(
+  "/organizations/:orgSlug/training-branding",
+  authenticate,
+  validate({ body: trainingBrandingSchema }),
+  requireOrganization,
+  requirePermission("training.create"),
+  lmsController.saveTrainingBranding,
+);
+trainingRoutes.put(
+  "/organizations/:orgSlug/training-courses/:courseId/cover",
+  authenticate,
+  validate({ params: lmsCourseParams, body: courseCoverSchema }),
+  requireOrganization,
+  requirePermission("training.create"),
+  lmsController.setCourseCover,
+);
+trainingRoutes.put(
+  "/organizations/:orgSlug/training-lessons/:lessonId/block-order",
+  authenticate,
+  validate({ params: lmsLessonParams, body: blockOrderSchema }),
+  requireOrganization,
+  requirePermission("training.create"),
+  lmsController.reorderLessonBlocks,
 );
 trainingRoutes.patch(
   "/organizations/:orgSlug/training-assignments/:assignmentId/professional-validation",
