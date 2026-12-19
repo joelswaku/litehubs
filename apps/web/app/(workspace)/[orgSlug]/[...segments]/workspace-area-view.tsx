@@ -32,6 +32,7 @@ import { EmployeesArea } from "./employees-area";
 import { LeaveArea } from "./leave-area";
 import { TrainingArea } from "./training-area";
 import { MyTrainingsArea } from "./my-trainings-area";
+import { TrainingPreviewArea } from "./training-preview-area";
 import { MyTasksArea } from "./my-tasks-area";
 import { OperationsArea, type OperationsAreaKind } from "./operations-area";
 import { IncidentsArea } from "./incidents-area";
@@ -69,7 +70,9 @@ export function WorkspaceAreaView({
   // /appointments. Old bookmarks must not fall through to the generic screen.
   // Keep older or French bookmarks working.  A link must never fall through
   // to the generic "ready" screen merely because its route was renamed.
-  const canonicalPath = [
+  const canonicalPath = path.startsWith("/training-preview/")
+    ? "/training"
+    : [
     "/appointment",
     "/appointement",
     "/rendez-vous",
@@ -199,6 +202,8 @@ export function WorkspaceAreaView({
   if (path === "/employees") return <EmployeesArea orgSlug={orgSlug} />;
   if (path === "/leave") return <LeaveArea orgSlug={orgSlug} />;
   if (path === "/training") return <TrainingArea orgSlug={orgSlug} />;
+  if (path.startsWith("/training-preview/"))
+    return <TrainingPreviewArea orgSlug={orgSlug} path={path} />;
   if (path === "/my-trainings") return <MyTrainingsArea orgSlug={orgSlug} />;
   if (path.startsWith("/my-trainings/"))
     return (

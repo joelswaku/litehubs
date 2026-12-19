@@ -12,8 +12,13 @@ import {
   CircleAlert,
   ClipboardCheck,
   ExternalLink,
+  Eye,
   FileText,
   GraduationCap,
+  GripVertical,
+  Monitor,
+  Palette,
+  Smartphone,
   LibraryBig,
   Link as LinkIcon,
   PlayCircle,
@@ -32,11 +37,21 @@ import {
   NoAccessState,
   SkeletonCard,
 } from "@/components/ui/states";
-import { api, ApiError, del, get, orgApiUrl, orgUrl, patch, post } from "@/lib/api";
+import { api, ApiError, del, get, orgApiUrl, orgUrl, patch, post, put } from "@/lib/api";
 import { can } from "@/lib/permissions";
 import { useLanguage } from "@/providers/language-provider";
 import { useSessionUser } from "@/stores/session-store";
 import { confirmText } from "@/components/ui/confirm-dialog";
+import {
+  BLOCK_CATALOG,
+  BLOCK_GROUPS,
+  blockDefinition,
+  blockName,
+  defaultContent,
+} from "@/components/training/block-catalog";
+import { BlockContentEditor } from "@/components/training/block-editor";
+import { TrainingBrandingPanel } from "@/components/training/branding-panel";
+import { isActivity } from "@/components/training/lesson-preview";
 
 type Employee = {
   id: string;
@@ -221,6 +236,7 @@ const blockTypeNames: Record<string, [string, string]> = {
   document: ["Document", "Document"],
 };
 const blockTypeName = (type: string, fr: boolean) => {
+  if (blockDefinition(type)) return blockName(type, fr);
   const names = blockTypeNames[type];
   return names ? label(fr, names[0], names[1]) : type;
 };
@@ -1694,16 +1710,61 @@ function ProfessionalCourseBuilder({
     ) ?? selectedModule?.lessons?.[0];  const editingBlock =
     selectedLesson?.blocks?.find((block: any) => block.id === editingBlockId) ??
     null;
-  const editorContent = (block: any) => {
-    if (!block) return "";
-    const content = block.content ?? {};
-    if (block.block_type === "checklist" || block.block_type === "procedure")
-      return Array.isArray(content.items)
-        ? content.items.map((item: any) => String(item.label ?? "")).join("\n")
-        : "";
-    if (block.block_type === "quiz") return JSON.stringify(content, null, 2);
-    return String(content.body ?? content.text ?? content.description ?? "");
+  // Component being written: its type and its content, edited visually.
+  const [blockType, setBlockType] = useState("text");
+  const [blockContent, setBlockContent] = useState<Record<string, unknown>>({ body: "" });
+  useEffect(() => {
+    if (editingBlock) {
+      const content = { ...(editingBlock.content ?? {}) };
+      if (content.body === undefined && (content.text || content.description))
+        content.body = content.text ?? content.description;
+      setBlockType(editingBlock.block_type);
+      setBlockContent(content);
+    } else {
+      setBlockType("text");
+      setBlockContent(defaultContent("text", fr));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingBlock?.id]);
+  const chooseBlockType = (type: string) => {
+    setBlockType(type);
+    // Keep what was typed when switching between similar text components.
+    setBlockContent((current) => {
+      const fresh = defaultContent(type, fr);
+      const text = String(current.body ?? current.message ?? "");
+      if (text && "body" in fresh) fresh.body = text;
+      if (text && "message" in fresh) fresh.message = text;
+      return fresh;
+    });
   };
+  const libraryImages = courseDocuments
+    .filter((document) => courseFileKind(document.mimeType) === "image")
+    .map((document) => ({ id: document.id, name: String(document.title || document.fileName) }));
+  // Drag and drop order of the lesson's components.
+  const [flowOrder, setFlowOrder] = useState<string[] | null>(null);
+  const [dragBlockId, setDragBlockId] = useState<string | null>(null);
+  useEffect(() => setFlowOrder(null), [selectedLesson?.id, selectedLesson?.blocks?.length]);
+  const lessonBlocks: any[] = selectedLesson?.blocks ?? [];
+  const orderedBlocks: any[] = flowOrder
+    ? flowOrder.map((id) => lessonBlocks.find((block) => block.id === id)).filter(Boolean)
+    : lessonBlocks;
+  const reorder = useMutation({
+    mutationFn: ({ lessonId, blockIds }: { lessonId: string; blockIds: string[] }) =>
+      put(orgUrl(orgSlug, `training-lessons/${lessonId}/block-order`), { blockIds }),
+    onSuccess: refresh,
+    onError: () => setFlowOrder(null),
+  });
+  const dropOn = (targetId: string) => {
+    if (!dragBlockId || dragBlockId === targetId || !selectedLesson) return;
+    const ids = orderedBlocks.map((block) => block.id as string);
+    const from = ids.indexOf(dragBlockId);
+    const to = ids.indexOf(targetId);
+    ids.splice(to, 0, ids.splice(from, 1)[0]!);
+    setFlowOrder(ids);
+    reorder.mutate({ lessonId: selectedLesson.id, blockIds: ids });
+  };
+  const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile" | null>(null);
+  const [brandingOpen, setBrandingOpen] = useState(false);
   const error =
     apiError(builder.error) ??
     apiError(documents.error) ??
@@ -2453,12 +2514,31 @@ function ProfessionalCourseBuilder({
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">
                   {label(fr, "Lesson flow", "Parcours de la leçon")}
                 </p>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-ink-secondary">
+                    {isDraftVersion
+                      ? label(fr, "Drag the components to reorder them.", "Glissez les composants pour les réorganiser.")
+                      : label(fr, "Published version: create a draft revision to change it.", "Version publiée : créez une révision brouillon pour la modifier.")}
+                  </p>
+                  <div className="flex gap-1.5">
+                    <Button type="button" size="sm" variant="secondary" disabled={!lessonBlocks.length} onClick={() => setPreviewDevice("desktop")}>
+                      <Eye className="size-4" />
+                      {label(fr, "Preview", "Aperçu")}
+                    </Button>
+                  </div>
+                </div>
                 <div className="space-y-2">
-                  {selectedLesson.blocks?.length ? selectedLesson.blocks.map((block: any, blockIndex: number) => (
+                  {orderedBlocks.length ? orderedBlocks.map((block: any, blockIndex: number) => (
                     <div
                       key={block.id}
-                      className="flex items-center gap-3 rounded-xl border border-border bg-surface-2/70 px-3 py-2.5 text-sm"
+                      draggable={isDraftVersion}
+                      onDragStart={() => setDragBlockId(block.id)}
+                      onDragEnd={() => setDragBlockId(null)}
+                      onDragOver={(event) => event.preventDefault()}
+                      onDrop={() => { dropOn(block.id); setDragBlockId(null); }}
+                      className={`flex items-center gap-3 rounded-xl border bg-surface-2/70 px-3 py-2.5 text-sm transition ${dragBlockId === block.id ? "border-brand opacity-60" : "border-border"} ${editingBlockId === block.id ? "ring-2 ring-brand/40" : ""}`}
                     >
+                      {isDraftVersion ? <GripVertical className="size-4 shrink-0 cursor-grab text-ink-muted" /> : null}
                       <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand/10 text-xs font-bold text-brand">
                         {blockIndex + 1}
                       </span>
@@ -2468,10 +2548,10 @@ function ProfessionalCourseBuilder({
                         </span>
                         <span className="mt-0.5 block text-xs text-ink-muted">
                           {blockTypeName(block.block_type, fr)}
+                          {isActivity(block.block_type) ? ` · ${label(fr, "activity to complete", "activité à réaliser")}` : ""}
                         </span>
                       </span>
                       <div className="flex shrink-0 items-center gap-1.5">
-                        <Badge variant="outline">#{block.sort_order}</Badge>
                         <Button
                           type="button"
                           size="sm"
@@ -2555,44 +2635,21 @@ function ProfessionalCourseBuilder({
                   }
                   const form = new FormData(event.currentTarget);
                   const type = String(form.get("blockType") ?? "text");
-                  const raw = String(form.get("content") ?? "").trim();
-                  let content: Record<string, unknown> = { body: raw };
-                  try {
-                    if (type === "checklist" || type === "procedure")
-                      content = {
-                        items: raw
-                          .split(/\r?\n/)
-                          .map((value, index) => ({
-                            id: `item_${index + 1}`,
-                            label: value.trim(),
-                            required: true,
-                          }))
-                          .filter((item) => item.label),
-                      };
-                    if (type === "quiz") {
-                      const questionBankId = String(
-                        form.get("questionBankId") ?? "",
-                      ).trim();
-                      content = questionBankId
-                        ? {
-                            questionBankId,
-                            drawCount: Number(form.get("drawCount") || 1),
-                            passingScore: Number(form.get("passingScore") || 70),
-                          }
-                        : {
-                            ...JSON.parse(raw),
-                            passingScore: Number(form.get("passingScore") || 70),
-                          };
+                  let content: Record<string, unknown> = { ...blockContent };
+                  const questionBankId = String(form.get("questionBankId") ?? "").trim();
+                  if (type === "quiz" && questionBankId)
+                    content = {
+                      questionBankId,
+                      drawCount: Number(form.get("drawCount") || 1),
+                      passingScore: Number(blockContent.passingScore ?? 80),
+                    };
+                  if (type === "quiz" && !questionBankId) {
+                    const questions = Array.isArray(blockContent.questions) ? (blockContent.questions as Array<Record<string, unknown>>) : [];
+                    const incomplete = !questions.length || questions.some((question) => !String(question.question ?? "").trim() || !Array.isArray(question.options) || (question.options as unknown[]).filter((option) => String(option).trim()).length < 2);
+                    if (incomplete) {
+                      setContentError(label(fr, "Each question needs a text and at least two answers.", "Chaque question doit avoir un texte et au moins deux réponses."));
+                      return;
                     }
-                  } catch {
-                    setContentError(
-                      label(
-                        fr,
-                        "Quiz content must be valid JSON.",
-                        "Le contenu du quiz doit être un JSON valide.",
-                      ),
-                    );
-                    return;
                   }
                   setContentError(null);
                   const selectedDocumentId = String(
@@ -2633,60 +2690,59 @@ function ProfessionalCourseBuilder({
                   } else {
                     addBlock.mutate({ lessonId: selectedLesson.id, body });
                     event.currentTarget.reset();
+                    setBlockContent(defaultContent(blockType, fr));
                   }
                 }}
               >
                 <div>
                   <p className="text-sm font-semibold text-ink">
-                    {label(fr, "Add a learning block", "Ajouter un bloc d’apprentissage")}
+                    {editingBlock ? label(fr, "Edit the component", "Modifier le composant") : label(fr, "Add a component", "Ajouter un composant")}
                   </p>
                   <p className="mt-1 text-xs text-ink-secondary">
-                    {label(fr, "Choose a format, then add only the information this block needs.", "Choisissez un format, puis ajoutez uniquement les informations utiles à ce bloc.")}
+                    {label(fr, "Pick a component, fill it in, then check it with Preview.", "Choisissez un composant, remplissez-le, puis vérifiez-le avec Aperçu.")}
                   </p>
                 </div>
+                <div className="space-y-3">
+                  {BLOCK_GROUPS.map((group) => (
+                    <div key={group.id}>
+                      <p className="mb-1.5 text-[11px] font-black uppercase tracking-[.12em] text-ink-muted">{fr ? group.fr : group.en}</p>
+                      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-4">
+                        {BLOCK_CATALOG.filter((item) => item.group === group.id).map((item) => (
+                          <button
+                            key={item.type}
+                            type="button"
+                            onClick={() => chooseBlockType(item.type)}
+                            title={fr ? item.hintFr : item.hintEn}
+                            className={`rounded-lg border px-2.5 py-2 text-left text-xs transition ${blockType === item.type ? "border-brand bg-brand/10 font-semibold text-brand" : "border-border bg-surface-1 text-ink hover:border-brand/40"}`}
+                          >
+                            {fr ? item.fr : item.en}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field
-                    label={label(fr, "Content type", "Type de contenu")}
-                    required
-                  >
-                    <select
-                      className={selectClass}
-                      name="blockType"
-                      defaultValue={editingBlock?.block_type ?? "text"}
-                    >
-                      <option value="text">Rich text</option>
-                      <option value="heading">Heading</option>
-                      <option value="image">Image</option>
-                      <option value="document">Secure PDF/document</option>
-                      <option value="video">Video</option>
-                      <option value="audio">Audio</option>
-                      <option value="file">Downloadable file</option>
-                      <option value="link">Secure external link</option>
-                      <option value="callout">Callout / warning</option>
-                      <option value="checklist">Checklist</option>
-                      <option value="procedure">Procedure</option>
-                      <option value="acknowledgment">Acknowledgment</option>
-                      <option value="reflection">Reflection</option>
-                      <option value="quiz">Quiz</option>
-                      <option value="supervisor_verification">
-                        Supervisor verification
-                      </option>
-                    </select>
-                  </Field>
+                  <input type="hidden" name="blockType" value={blockType} />
+                  <div className="rounded-xl border border-border bg-surface-1 px-3 py-2 sm:col-span-1">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">{label(fr, "Component", "Composant")}</p>
+                    <p className="text-sm font-semibold text-ink">{blockName(blockType, fr)}</p>
+                    <p className="text-xs text-ink-secondary">{(() => { const item = blockDefinition(blockType); return item ? (fr ? item.hintFr : item.hintEn) : ""; })()}</p>
+                  </div>
                   <Field label={label(fr, "Title", "Titre")}>
                     <Input name="title" defaultValue={editingBlock?.title ?? ""} />
                   </Field>
                 </div>
-                <Field
-                  label={label(fr, "Content", "Contenu")}
-                  hint={label(
-                    fr,
-                    "For a checklist, one item per line. For a quiz, enter JSON with questions, options, correctAnswer and passing score.",
-                    "Pour une liste, un élément par ligne. Pour un quiz, saisissez le JSON avec questions, options, correctAnswer et note requise.",
-                  )}
-                >
-                  <Textarea name="content" rows={5} defaultValue={editorContent(editingBlock)} />
-                </Field>
+                <div className="rounded-xl border border-border bg-surface-2/40 p-3">
+                  <BlockContentEditor
+                    type={blockType}
+                    value={blockContent}
+                    onChange={setBlockContent}
+                    fr={fr}
+                    images={libraryImages}
+                    imageUrl={(id) => orgApiUrl(orgSlug, `documents/${id}/preview`)}
+                  />
+                </div>
                 <details className="rounded-xl border border-border bg-surface-1/75 p-3">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-ink marker:hidden">
                     <span>{label(fr, "Advanced block options", "Options avancées du bloc")}</span>
@@ -2907,6 +2963,60 @@ function ProfessionalCourseBuilder({
             />
           )}
           </section>
+          {courseRef.courseId ? (
+            <section className="rounded-2xl border border-border bg-surface-1 p-4 shadow-sm">
+              <button type="button" onClick={() => setBrandingOpen(!brandingOpen)} className="flex w-full items-center justify-between gap-3 text-left">
+                <span className="flex items-center gap-2">
+                  <Palette className="size-4 text-brand" />
+                  <span>
+                    <span className="block font-semibold text-ink">{label(fr, "Course look", "Apparence de la formation")}</span>
+                    <span className="block text-xs text-ink-secondary">{label(fr, "Company colours, logo, cover image and pacing.", "Couleurs de l’entreprise, logo, image de couverture et rythme.")}</span>
+                  </span>
+                </span>
+                <ChevronRight className={`size-4 text-brand transition-transform ${brandingOpen ? "rotate-90" : ""}`} />
+              </button>
+              {brandingOpen ? (
+                <div className="mt-4 border-t border-border pt-4">
+                  <TrainingBrandingPanel
+                    orgSlug={orgSlug}
+                    fr={fr}
+                    courseId={courseRef.courseId}
+                    courseCoverId={builder.data?.course?.cover_document_id ?? null}
+                    images={libraryImages}
+                    onSaved={refresh}
+                  />
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+          {previewDevice && selectedLesson && versionId ? (
+            <div className="fixed inset-0 z-[90] flex flex-col bg-black/70 p-3 backdrop-blur-sm" role="dialog" aria-modal="true">
+              <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 rounded-t-xl bg-surface-1 px-3 py-2">
+                <p className="min-w-0 truncate text-sm font-semibold text-ink">{label(fr, "Preview", "Aperçu")} · {selectedLesson.title}</p>
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button type="button" size="sm" variant={previewDevice === "desktop" ? "primary" : "secondary"} onClick={() => setPreviewDevice("desktop")}>
+                    <Monitor className="size-4" />
+                    <span className="hidden sm:inline">{label(fr, "Computer", "Ordinateur")}</span>
+                  </Button>
+                  <Button type="button" size="sm" variant={previewDevice === "mobile" ? "primary" : "secondary"} onClick={() => setPreviewDevice("mobile")}>
+                    <Smartphone className="size-4" />
+                    <span className="hidden sm:inline">{label(fr, "Phone", "Mobile")}</span>
+                  </Button>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setPreviewDevice(null)} aria-label={label(fr, "Close", "Fermer")}>
+                    <X className="size-4" />
+                  </Button>
+                </div>
+              </div>
+              <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 justify-center rounded-b-xl bg-surface-3 p-3">
+                <iframe
+                  key={`${selectedLesson.id}-${previewDevice}-${selectedLesson.blocks?.length ?? 0}`}
+                  title={label(fr, "Lesson preview", "Aperçu de la leçon")}
+                  src={`/${orgSlug}/training-preview/${courseRef.courseId}/${versionId}/${selectedLesson.id}`}
+                  className={`h-full rounded-lg border border-border bg-white shadow-xl ${previewDevice === "mobile" ? "w-[390px] max-w-full" : "w-full"}`}
+                />
+              </div>
+            </div>
+          ) : null}
           <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-good/25 bg-good/5 p-4 shadow-sm">
             <div>
               <h3 className="font-semibold text-ink">

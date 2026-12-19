@@ -259,7 +259,8 @@ function HotspotBlock({ block, fr, mediaUrl }: RichBlockProps) {
   const spots = rows(block.content.spots);
   const [active, setActive] = useState<string | null>(null);
   const [seen, setSeen] = useState<Set<string>>(new Set());
-  const url = block.documentId ? mediaUrl(null) : null;
+  const imageId = str(block.content.imageDocumentId) || null;
+  const url = imageId ? mediaUrl(imageId) : block.documentId ? mediaUrl(null) : null;
   const current = spots.find((spot) => str(spot.id) === active);
   if (!url) return null;
   return (

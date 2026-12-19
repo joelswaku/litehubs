@@ -514,6 +514,53 @@ function aiLessonBlocks(raw: unknown) {
       blocks.push({ type: "reflection", title, content: { body }, required: false });
     else if (kind === "acknowledgment" && body)
       blocks.push({ type: "acknowledgment", title, content: { body }, required: true });
+    else if (["accordion", "tabs"].includes(kind) && objects(block.items).length)
+      blocks.push({
+        type: kind,
+        title,
+        content: { items: objects(block.items).slice(0, 12).map((item, index) => ({ id: `i${index + 1}`, title: firstText(item.title, item.titre) ?? "", body: firstText(item.body, item.text, item.texte) ?? "" })) },
+        required: false,
+      });
+    else if (kind === "flashcards" && objects(block.cards).length)
+      blocks.push({
+        type: "flashcards",
+        title,
+        content: { cards: objects(block.cards).slice(0, 12).map((card, index) => ({ id: `c${index + 1}`, front: firstText(card.front, card.recto) ?? "", back: firstText(card.back, card.verso) ?? "" })) },
+        required: false,
+      });
+    else if (kind === "matching" && objects(block.pairs).length >= 2)
+      blocks.push({
+        type: "matching",
+        title,
+        content: { instructions: firstText(block.instructions) ?? "", pairs: objects(block.pairs).slice(0, 8).map((pair, index) => ({ id: `p${index + 1}`, left: firstText(pair.left) ?? "", right: firstText(pair.right) ?? "" })) },
+        required: true,
+      });
+    else if (kind === "sorting" && items.length >= 2)
+      blocks.push({
+        type: "sorting",
+        title,
+        content: { instructions: firstText(block.instructions) ?? "", items: items.slice(0, 10).map((item, index) => ({ id: `s${index + 1}`, label: item.label })) },
+        required: true,
+      });
+    else if (kind === "scenario" && objects(block.choices).length >= 2) {
+      const choices = objects(block.choices).slice(0, 4);
+      const nodes: Array<Record<string, unknown>> = [
+        {
+          id: "start",
+          text: firstText(block.situation, body) ?? "",
+          choices: choices.map((choice, index) => ({ id: `c${index + 1}`, label: firstText(choice.label) ?? "", next: `end${index + 1}`, feedback: "" })),
+        },
+        ...choices.map((choice, index) => ({
+          id: `end${index + 1}`,
+          text: firstText(choice.consequence, choice.feedback) ?? "",
+          outcome: choice.correct === true ? "success" : "failure",
+          choices: [],
+        })),
+      ];
+      if (choices.some((choice) => choice.correct === true))
+        blocks.push({ type: "scenario", title, content: { startId: "start", nodes }, required: true });
+    } else if (kind === "continue" && blocks.length)
+      blocks.push({ type: "continue", title: null, content: {}, required: true });
     else if (body) blocks.push({ type: "text", title, content: { body }, required: false });
   }
   return blocks;
