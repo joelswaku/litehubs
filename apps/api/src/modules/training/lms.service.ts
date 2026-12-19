@@ -747,9 +747,10 @@ export async function importAiOutline(
         "SELECT COUNT(*)::text AS count FROM training_lessons WHERE organization_id=$1 AND module_id=$2",
         [context.organizationId, lastModuleId],
       );
+      // Sequential: the final assessment opens only once every lesson is done.
       const finalLesson = await client.query<{ id: string }>(
         `INSERT INTO training_lessons (organization_id,course_id,version_id,module_id,code,title,summary,estimated_duration_minutes,sort_order,is_required,require_sequential,completion_mode,created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,10,$8,true,false,'learner_confirmation',$9) RETURNING id`,
+         VALUES ($1,$2,$3,$4,$5,$6,$7,10,$8,true,true,'learner_confirmation',$9) RETURNING id`,
         [
           context.organizationId,
           courseId,
