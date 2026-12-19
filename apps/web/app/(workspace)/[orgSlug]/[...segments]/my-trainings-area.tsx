@@ -17,15 +17,19 @@ import {
   ExternalLink,
   FileText,
   Loader2,
+  LockKeyhole,
   Maximize2,
+  Menu,
   Minimize2,
   Pause,
   Play,
   PlayCircle,
   RotateCcw,
   ShieldCheck,
+  StickyNote,
   Volume2,
   VolumeX,
+  X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -1145,6 +1149,36 @@ function ProfessionalTrainingReader({
     if (!selected?.lesson.id) return;
     setBlockIndex(nextBlockIndex);
   }, [selected?.lesson.id, nextBlockIndex]);
+  // Rise-style reader: blocks appear one after another with "Continuer".
+  const readOnly =
+    !canUpdate || ["completed", "awaiting_review", "waived"].includes(course.assignment.status);
+  const courseQuizPassed = ["completed", "awaiting_review"].includes(course.assignment.status);
+  const blockDone = (block: ProfessionalBlock) =>
+    block.type === "acknowledgment"
+      ? Boolean(block.progress.acknowledgedAt)
+      : Boolean(block.progress.completedAt) || (block.type === "quiz" && courseQuizPassed);
+  const selectedLesson = selected?.lesson;
+  const firstOpenIndex = selectedLesson ? selectedLesson.blocks.findIndex((block) => !blockDone(block)) : -1;
+  const shownCount = !selectedLesson
+    ? 0
+    : readOnly || firstOpenIndex < 0
+      ? selectedLesson.blocks.length
+      : firstOpenIndex + 1;
+  const lastShownRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const previousShown = useRef(shownCount);
+  const [panel, setPanel] = useState<"notes" | null>(null);
+  useEffect(() => {
+    // Another lesson: start at its top.
+    scrollRef.current?.scrollTo({ top: 0 });
+    previousShown.current = Number.POSITIVE_INFINITY;
+  }, [selectedLesson?.id]);
+  useEffect(() => {
+    // A new block was revealed by "Continuer": bring it into view.
+    if (shownCount > previousShown.current)
+      lastShownRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    previousShown.current = shownCount;
+  }, [shownCount]);
   if (!selected)
     return (
       <EmptyState
@@ -1206,369 +1240,228 @@ function ProfessionalTrainingReader({
       }
     }
   };
-  const doneLessons = outline.filter((item) => item.lesson.progress.status === "completed").length;
-  const coursePercent = Math.max(
-    0,
-    Math.min(100, Math.round(Number(course.assignment.progressPercent ?? (outline.length ? (doneLessons / outline.length) * 100 : 0)))),
-  );
-  const outlineList = (compact = false) => (
-    <div className={compact ? "space-y-2" : "space-y-3"}>
-      <div className="rounded-xl bg-[linear-gradient(135deg,#1e1b4b,#4338ca)] p-3 text-white shadow-sm">
-        <p className="line-clamp-2 text-sm font-bold leading-5">{course.assignment.course.name}</p>
-        <p className="mt-2 text-[11px] font-black uppercase tracking-[.14em] text-white/85">
-          {label(fr, `${coursePercent}% complete`, `${coursePercent} % terminé`)}
-        </p>
-        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/25">
-          <div className="h-full rounded-full bg-white transition-all duration-500" style={{ width: `${coursePercent}%` }} />
+  const coursePercent = Math.max(0, Math.min(100, Math.round(Number(course.assignment.progressPercent ?? 0))));
+  /** A lesson that opens only once the earlier required lessons are done. */
+  const isLocked = (index: number) =>
+    outline[index]?.lesson.sequential === true &&
+    outline.slice(0, index).some(({ lesson: row }) => row.required && row.progress.status !== "completed");
+  // Blocks a learner passes with "Continuer"; the others are finished inside the block.
+  const passiveTypes = ["heading", "text", "callout", "image", "document", "file", "link"];
+  const locked = isLocked(lessonIndex);
+  const firstOpenBlock = lesson.blocks.findIndex((block) => !blockDone(block));
+  const shown = readOnly || firstOpenBlock < 0 ? lesson.blocks : lesson.blocks.slice(0, firstOpenBlock + 1);
+  const current = !readOnly && firstOpenBlock >= 0 ? lesson.blocks[firstOpenBlock] : null;
+  const lessonDone = firstOpenBlock < 0;
+  const continueCurrent = () => {
+    if (!current) return;
+    if (current.type === "procedure") {
+      const items = Array.isArray(current.content?.items) ? (current.content.items as Array<Record<string, unknown>>) : [];
+      progress.mutate({
+        blockId: current.id,
+        body: { action: "checklist", checklistItemIds: items.map((item, index) => String(item.id ?? index)) },
+      });
+    } else progress.mutate({ blockId: current.id, body: { action: "confirm" } });
+  };
+  const statusIcon = (row: ProfessionalLesson, index: number) =>
+    row.progress.status === "completed" ? (
+      <CheckCircle2 className="size-5 shrink-0 text-brand" />
+    ) : isLocked(index) ? (
+      <LockKeyhole className="size-4 shrink-0 text-ink-muted" />
+    ) : row.progress.status === "in_progress" ? (
+      <span className="size-4 shrink-0 rounded-full border-2 border-brand border-r-transparent" />
+    ) : (
+      <span className="size-4 shrink-0 rounded-full border-2 border-border-strong" />
+    );
+  return (
+    <main ref={readerRef} className="fixed inset-0 z-[70] flex bg-page text-ink">
+      {/* Course outline — always visible on large screens, a drawer on phones. */}
+      <aside
+        className={`${outlineOpen ? "fixed inset-y-0 left-0 z-20 flex shadow-2xl" : "hidden"} w-[19rem] shrink-0 flex-col border-r border-border bg-surface-1 lg:static lg:flex lg:shadow-none`}
+      >
+        <div className="m-3 rounded-2xl bg-[radial-gradient(circle_at_85%_10%,rgba(129,140,248,.35),transparent_35%),linear-gradient(135deg,#102b55,#24488f_58%,#6643ae)] p-4 text-white shadow-lg">
+          <p className="line-clamp-3 text-lg font-bold leading-6">{course.assignment.course.name}</p>
+          <p className="mt-4 text-[11px] font-black uppercase tracking-[.16em] text-white/90">
+            {label(fr, `${coursePercent}% complete`, `${coursePercent} % terminé`)}
+          </p>
+          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/25">
+            <div className="h-full rounded-full bg-white transition-all duration-500" style={{ width: `${coursePercent}%` }} />
+          </div>
+        </div>
+        <nav className="min-h-0 flex-1 overflow-y-auto pb-6">
+          {course.modules.map((outlineModule) => (
+            <div key={outlineModule.id} className="border-t border-border">
+              <p className="px-5 pt-4 pb-2 text-[11px] font-black uppercase tracking-[.12em] text-ink-muted">
+                {outlineModule.title}
+              </p>
+              {outlineModule.lessons.map((row) => {
+                const index = outline.findIndex((item) => item.lesson.id === row.id);
+                const active = index === lessonIndex;
+                return (
+                  <button
+                    key={row.id}
+                    type="button"
+                    onClick={() => openLesson(index, row, true)}
+                    className={`flex w-full items-center gap-3 border-l-4 px-4 py-3 text-left text-sm transition ${active ? "border-brand bg-brand/[.07] font-semibold text-ink" : "border-transparent text-ink-secondary hover:bg-surface-2"}`}
+                  >
+                    <span className="min-w-0 flex-1 leading-5">{row.title}</span>
+                    {statusIcon(row, index)}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+      </aside>
+      {outlineOpen ? <button type="button" aria-label={label(fr, "Close", "Fermer")} className="fixed inset-0 z-10 bg-black/30 lg:hidden" onClick={() => setOutlineOpen(false)} /> : null}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface-1 px-3">
+          <button
+            type="button"
+            className="grid size-9 place-items-center rounded-lg text-ink-secondary hover:bg-surface-2 lg:hidden"
+            onClick={() => setOutlineOpen(true)}
+            aria-label={label(fr, "Course outline", "Plan du cours")}
+          >
+            <Menu className="size-5" />
+          </button>
+          <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-secondary">{course.assignment.course.name}</p>
+          <button
+            type="button"
+            onClick={() => setPanel(panel === "notes" ? null : "notes")}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${panel === "notes" ? "border-brand bg-brand/10 text-brand" : "border-border text-ink-secondary hover:bg-surface-2"}`}
+          >
+            <StickyNote className="size-3.5" />
+            <span className="hidden sm:inline">{label(fr, "Notes & questions", "Notes et questions")}</span>
+          </button>
+          <Link
+            href={`/${orgSlug}/my-trainings`}
+            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-brand px-3 text-xs font-bold text-white hover:opacity-90"
+          >
+            <X className="size-3.5" />
+            {label(fr, "Exit course", "Quitter")}
+          </Link>
+        </div>
+
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto bg-surface-1">
+          <header className="mx-auto max-w-4xl px-6 pt-12 pb-8 sm:px-10 sm:pt-16">
+            <h2 className="text-3xl font-bold tracking-[-.03em] text-ink sm:text-5xl">{lesson.title}</h2>
+            <p className="mt-4 text-[11px] font-black uppercase tracking-[.16em] text-ink-muted">
+              {label(fr, `Lesson ${lessonIndex + 1} of ${outline.length}`, `Leçon ${lessonIndex + 1} sur ${outline.length}`)}
+              {lesson.estimatedDurationMinutes ? ` · ${lesson.estimatedDurationMinutes} min` : ""}
+            </p>
+          </header>
+
+          {locked ? (
+            <div className="mx-auto mb-16 max-w-3xl px-6">
+              <div className="flex items-start gap-3 rounded-2xl border border-border bg-surface-2 p-5 text-sm text-ink-secondary">
+                <LockKeyhole className="mt-0.5 size-5 shrink-0 text-ink-muted" />
+                {label(
+                  fr,
+                  "Finish the previous lessons first. This lesson opens once they are completed.",
+                  "Terminez d’abord les leçons précédentes. Cette leçon s’ouvre dès qu’elles sont terminées.",
+                )}
+              </div>
+            </div>
+          ) : lesson.blocks.length === 0 ? (
+            <p className="mx-auto max-w-3xl px-6 pb-16 text-sm text-ink-secondary">
+              {label(fr, "Your manager is still preparing this lesson.", "Votre responsable prépare encore cette leçon.")}
+            </p>
+          ) : (
+            <>
+              {shown.map((block, index) => (
+                <div
+                  key={block.id}
+                  ref={index === shown.length - 1 ? lastShownRef : undefined}
+                  className={block.type === "heading" ? "my-6" : "mx-auto my-6 max-w-4xl scroll-mt-4 px-6 sm:px-10"}
+                >
+                  <ProfessionalBlockReader
+                    block={block}
+                    orgSlug={orgSlug}
+                    assignmentId={assignmentId}
+                    fr={fr}
+                    disabled={readOnly}
+                    onProgress={(body) => progress.mutate({ blockId: block.id, body })}
+                    progressLoading={progress.isPending}
+                    onQuiz={(values) => quiz.mutate({ blockId: block.id, values })}
+                    quizLoading={quiz.isPending}
+                    quizResult={quiz.data}
+                    courseQuizPassed={courseQuizPassed}
+                    answers={answers}
+                    setAnswers={setAnswers}
+                    heartbeatRef={heartbeatRef}
+                    focusMode={false}
+                    immersive
+                  />
+                </div>
+              ))}
+              {progress.isError || quiz.isError ? (
+                <p className="mx-auto max-w-4xl px-6 text-sm text-critical">{errorText(progress.error ?? quiz.error, fr)}</p>
+              ) : null}
+              {current ? (
+                passiveTypes.includes(current.type) ? (
+                  <button
+                    type="button"
+                    onClick={continueCurrent}
+                    disabled={progress.isPending}
+                    className="mt-10 flex h-16 w-full items-center justify-center gap-2 bg-brand text-sm font-black uppercase tracking-[.18em] text-white transition hover:brightness-110 disabled:opacity-70"
+                  >
+                    {progress.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+                    {label(fr, "Continue", "Continuer")}
+                  </button>
+                ) : (
+                  <div className="mt-10 flex h-16 w-full items-center justify-center bg-surface-2 px-4 text-center text-xs font-bold uppercase tracking-[.14em] text-ink-muted">
+                    {label(fr, "Complete the activity above to continue", "Terminez l’activité ci-dessus pour continuer")}
+                  </div>
+                )
+              ) : lessonDone || readOnly ? (
+                lessonIndex < outline.length - 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => openLesson(lessonIndex + 1, outline[lessonIndex + 1]!.lesson)}
+                    className="mt-10 flex h-16 w-full items-center justify-center gap-2 bg-brand text-sm font-black uppercase tracking-[.18em] text-white transition hover:brightness-110"
+                  >
+                    {label(fr, "Next lesson", "Leçon suivante")}
+                    <ArrowRight className="size-4" />
+                  </button>
+                ) : (
+                  <div className="mt-10 flex min-h-16 w-full items-center justify-center gap-2 bg-good/10 px-4 py-4 text-center text-sm font-bold text-good-ink">
+                    <Award className="size-5" />
+                    {course.assignment.status === "completed"
+                      ? label(fr, "Course completed. Your certificate is ready.", "Formation terminée. Votre certificat est prêt.")
+                      : course.assignment.status === "awaiting_review"
+                        ? label(fr, "Waiting for your supervisor’s validation.", "En attente de la validation de votre responsable.")
+                        : label(fr, "Last lesson finished.", "Dernière leçon terminée.")}
+                    {course.assignment.status === "completed" ? (
+                      <a
+                        href={orgApiUrl(orgSlug, `my-trainings/${assignmentId}/professional-certificate.pdf`)}
+                        className="ml-2 inline-flex h-9 items-center gap-2 rounded-md bg-good px-3 text-sm font-semibold text-white"
+                      >
+                        <FileText className="size-4" />
+                        {label(fr, "Certificate", "Certificat")}
+                      </a>
+                    ) : null}
+                  </div>
+                )
+              ) : null}
+            </>
+          )}
+          <div className="h-16" />
         </div>
       </div>
-      {course.modules.map((outlineModule) => (
-        <div key={outlineModule.id}>
-          <p className="px-2 pb-1 text-xs font-semibold text-ink">
-            {outlineModule.title}
-          </p>
-          <div className="space-y-1">
-            {outlineModule.lessons.map((row) => {
-              const index = outline.findIndex((item) => item.lesson.id === row.id);
-              return (
-                <button
-                  key={row.id}
-                  type="button"
-                  onClick={() => openLesson(index, row, compact)}
-                  className={`flex w-full items-center gap-3 rounded-xl p-3 text-left transition ${index === lessonIndex ? "bg-brand/10 text-brand" : "text-ink-secondary hover:bg-surface-2 hover:text-ink"}`}
-                >
-                  <span
-                    className={`grid size-6 shrink-0 place-items-center rounded-full text-xs ${row.progress.status === "completed" ? "bg-good text-white" : "bg-surface-3 text-ink-muted"}`}
-                  >
-                    {row.progress.status === "completed" ? (
-                      <CheckCircle2 className="size-3.5" />
-                    ) : (
-                      index + 1
-                    )}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                    {row.title}
-                  </span>
-                  {row.required ? <span className="text-[10px] font-semibold">*</span> : null}
-                </button>
-              );
-            })}
+
+      {/* Notes and questions: a small side panel, closed by default. */}
+      {panel === "notes" ? (
+        <aside className="fixed inset-y-0 right-0 z-30 flex w-full max-w-sm flex-col border-l border-border bg-surface-1 shadow-2xl">
+          <div className="flex h-12 items-center justify-between border-b border-border px-4">
+            <p className="text-sm font-semibold text-ink">{label(fr, "Notes & questions", "Notes et questions")}</p>
+            <button type="button" className="rounded-lg p-1.5 text-ink-muted hover:bg-surface-2" onClick={() => setPanel(null)} aria-label={label(fr, "Close", "Fermer")}>
+              <X className="size-4" />
+            </button>
           </div>
-        </div>
-      ))}
-    </div>
-  );
-  return (
-    <main
-      ref={readerRef}
-      className={
-        focusMode
-          ? "fixed inset-0 z-[70] flex flex-col gap-2 overflow-y-auto bg-page p-2"
-          : "mx-auto max-w-7xl space-y-4 p-4 sm:p-5 lg:p-7"
-      }
-    >
-      {focusMode ? null : (
-      <Link
-        href={`/${orgSlug}/my-trainings`}
-        className="inline-flex items-center gap-2 text-sm font-semibold text-brand hover:underline"
-      >
-        <ArrowLeft className="size-4" />
-        {label(fr, "My training", "Mes formations")}
-      </Link>
-      )}
-      <header className={`relative overflow-hidden rounded-2xl border border-brand/20 bg-[radial-gradient(circle_at_87%_12%,rgba(129,140,248,.25),transparent_28%),linear-gradient(135deg,#102b55,#24488f_58%,#6643ae)] p-3.5 text-white shadow-[0_18px_40px_-30px_rgba(13,36,85,.95)] ${focusMode ? "shrink-0 py-2 sm:px-4 sm:py-2" : "sm:p-4"}`}>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="truncate text-lg font-semibold tracking-tight sm:text-xl">
-              {course.assignment.course.name}
-            </h1>
-            {focusMode ? (
-              <p className="mt-0.5 text-[11px] text-indigo-50/90">
-                {label(fr, "Progress", "Progression")} ·{" "}
-                <b className="text-white">{course.assignment.progressPercent}%</b>
-                {"  ·  "}
-                {label(fr, "Lessons", "Leçons")} ·{" "}
-                <b className="text-white">
-                  {completedCount}/{requiredCount}
-                </b>
-              </p>
-            ) : (
-            <p className="mt-1 max-w-3xl truncate text-xs text-indigo-50/90 sm:text-sm">
-              {course.assignment.course.summary ??
-                label(
-                  fr,
-                  "Complete each required lesson and assessment to validate this course.",
-                  "Terminez chaque leçon et évaluation requise pour valider ce parcours.",
-                )}
-            </p>
-            )}
+          <div className="min-h-0 flex-1 overflow-y-auto p-3">
+            <LessonNotesPanel key={lesson.id} orgSlug={orgSlug} assignmentId={assignmentId} lessonId={lesson.id} fr={fr} compact />
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <Badge variant={statusVariant(course.assignment.status)}>
-              {statusText(course.assignment.status, fr)}
-            </Badge>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => void toggleReadingSpace()}
-              className="h-8 border border-white/20 bg-white/10 px-2.5 text-xs text-white hover:bg-white/20 hover:text-white"
-            >
-              {focusMode ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
-              {focusMode
-                ? label(fr, "Reduce", "Réduire")
-                : label(fr, "Large screen", "Grand écran")}
-            </Button>
-          </div>
-        </div>
-        {focusMode ? null : (
-        <>
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-          <span className="rounded-md bg-white/10 px-2 py-1 text-indigo-50">
-            {label(fr, "Progress", "Progression")} · <b className="text-white">{course.assignment.progressPercent}%</b>
-          </span>
-          <span className="rounded-md bg-white/10 px-2 py-1 text-indigo-50">
-            {label(fr, "Lessons", "Leçons")} · <b className="text-white">{completedCount}/{requiredCount}</b>
-          </span>
-          <span className="rounded-md bg-white/10 px-2 py-1 text-indigo-50">
-            {label(fr, "Deadline", "Échéance")} · <b className="text-white">{date(course.assignment.dueOn, fr)}</b>
-          </span>
-        </div>
-        <div className="mt-3 h-1 overflow-hidden rounded-full bg-white/15">
-          <div
-            className="h-full rounded-full bg-emerald-300 transition-[width]"
-            style={{ width: `${course.assignment.progressPercent}%` }}
-          />
-        </div>
-        </>
-        )}
-      </header>
-      <section className="space-y-3">
-        <details
-          className="rounded-2xl border border-border bg-surface-1 p-3 shadow-sm xl:hidden"
-          open={outlineOpen}
-          onToggle={(event) => setOutlineOpen(event.currentTarget.open)}
-        >
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-2 py-1 text-left marker:hidden">
-            <span>
-              <span className="block text-xs font-semibold uppercase tracking-wide text-ink-muted">
-                {label(fr, "Course outline", "Plan du cours")}
-              </span>
-              <span className="mt-1 block max-w-[15rem] truncate text-sm font-semibold text-ink">
-                {lessonIndex + 1}/{outline.length} · {lesson.title}
-              </span>
-            </span>
-            <ChevronRight className={`size-5 shrink-0 text-brand transition-transform ${outlineOpen ? "rotate-90" : ""}`} />
-          </summary>
-          <div className="mt-3 max-h-[50vh] overflow-y-auto border-t border-border pt-3">
-            {outlineList(true)}
-          </div>
-        </details>
-        <div className={outlineOpen ? "grid gap-4 xl:grid-cols-[18rem_minmax(0,1fr)] xl:gap-5" : undefined}>
-          {outlineOpen ? (
-            <aside className="hidden rounded-2xl border border-border bg-surface-1 p-3 shadow-sm xl:block">
-              <div className="flex items-center justify-between gap-2 px-2 py-1">
-                <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-                  {label(fr, "Course outline", "Plan du cours")}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setOutlineOpen(false)}
-                  className="text-xs font-semibold text-brand hover:underline"
-                >
-                  {label(fr, "Hide", "Masquer")}
-                </button>
-              </div>
-              <div className="mt-2 max-h-[68vh] overflow-y-auto border-t border-border pt-3">
-                {outlineList(true)}
-              </div>
-            </aside>
-          ) : null}
-        <article className={`rounded-2xl border border-border bg-surface-1 shadow-sm ${focusMode ? "p-2 sm:p-3" : "p-5 sm:p-7"}`}>
-          <div className={`flex flex-wrap justify-between ${focusMode ? "items-center gap-2" : "items-start gap-3"}`}>
-            <div>
-              {focusMode ? null : (
-              <p className="text-xs font-semibold uppercase tracking-[.14em] text-brand">
-                {label(fr, `Lesson ${lessonIndex + 1} of ${outline.length}`, `Leçon ${lessonIndex + 1} sur ${outline.length}`)} · {module.title}
-              </p>
-              )}
-              <h2 className={focusMode ? "text-base font-semibold text-ink" : "mt-1 text-2xl font-semibold tracking-tight text-ink"}>
-                {lesson.title}
-              </h2>
-              {lesson.summary && !focusMode ? (
-                <p className="mt-2 max-w-3xl text-sm leading-6 text-ink-secondary">
-                  {lesson.summary}
-                </p>
-              ) : null}
-            </div>
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                onClick={() => setOutlineOpen((value) => !value)}
-              >
-                <BookOpenCheck className="size-4" />
-                {label(fr, "Course plan", "Plan du cours")}
-              </Button>
-              {lesson.required ? (
-                <Badge variant="warning">
-                  {label(fr, "Required", "Requis")}
-                </Badge>
-              ) : null}
-              {lesson.progress.status === "completed" ? (
-                <Badge variant="good">
-                  {label(fr, "Completed", "Terminée")}
-                </Badge>
-              ) : null}
-            </div>
-          </div>
-          {lesson.estimatedDurationMinutes && !focusMode ? (
-            <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-ink-muted">
-              <Clock3 className="size-3.5" />
-              {lesson.estimatedDurationMinutes} {label(fr, "min", "min")}
-            </p>
-          ) : null}
-          {activeBlock ? (
-            <div className={focusMode ? "mt-2" : "mt-6"}>
-              <div className={`mb-3 items-center justify-between gap-3 rounded-xl border border-brand/15 bg-brand/[.04] px-3 py-2 text-xs text-ink-secondary ${focusMode ? "hidden" : "flex"}`}>
-                <span className="font-semibold text-brand">
-                  {label(
-                    fr,
-                    `Lesson step ${blockIndex + 1} of ${lesson.blocks.length}`,
-                    `Étape de la leçon ${blockIndex + 1} sur ${lesson.blocks.length}`,
-                  )}
-                </span>
-                <span>
-                  {activeBlock.progress.completedAt ||
-                  (activeBlock.type === "quiz" &&
-                    ["completed", "awaiting_review"].includes(
-                      course.assignment.status,
-                    ))
-                    ? label(fr, "This step is complete.", "Cette étape est terminée.")
-                    : label(
-                        fr,
-                        "Complete this step to continue.",
-                        "Terminez cette étape pour continuer.",
-                      )}
-                </span>
-              </div>
-              <ProfessionalBlockReader
-                key={activeBlock.id}
-                block={activeBlock}
-                orgSlug={orgSlug}
-                assignmentId={assignmentId}
-                fr={fr}
-                disabled={
-                  !canUpdate ||
-                  ["completed", "awaiting_review", "waived"].includes(
-                    course.assignment.status,
-                  )
-                }
-                onProgress={(body) =>
-                  progress.mutate({ blockId: activeBlock.id, body })
-                }
-                progressLoading={progress.isPending}
-                onQuiz={(values) =>
-                  quiz.mutate({ blockId: activeBlock.id, values })
-                }
-                quizLoading={quiz.isPending}
-                quizResult={quiz.data}
-                courseQuizPassed={[
-                  "completed",
-                  "awaiting_review",
-                ].includes(course.assignment.status)}
-                answers={answers}
-                setAnswers={setAnswers}
-                heartbeatRef={heartbeatRef}
-                focusMode={focusMode}
-              />
-            </div>
-          ) : (
-            <EmptyState
-              title={label(fr, "No content in this lesson", "Aucun contenu dans cette leçon")}
-              description={label(
-                fr,
-                "Your manager is still preparing this lesson.",
-                "Votre responsable prépare encore cette leçon.",
-              )}
-            />
-          )}
-          {progress.isError || quiz.isError ? (
-            <p className="mt-4 text-sm text-critical">
-              {errorText(progress.error ?? quiz.error, fr)}
-            </p>
-          ) : null}
-          <div className={`flex items-center justify-between gap-3 border-t border-border ${focusMode ? "mt-2 pt-2" : "mt-7 pt-5"}`}>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={lessonIndex === 0}
-              onClick={() => setLessonIndex((value) => Math.max(0, value - 1))}
-            >
-              <ArrowLeft className="size-4" />
-              {label(fr, "Previous", "Précédent")}
-            </Button>
-            <span className="text-xs font-semibold text-ink-muted">
-              {lessonIndex + 1} / {outline.length}
-            </span>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={lessonIndex >= outline.length - 1}
-              onClick={() =>
-                setLessonIndex((value) =>
-                  Math.min(outline.length - 1, value + 1),
-                )
-              }
-            >
-              {label(fr, "Next", "Suivant")}
-              <ArrowRight className="size-4" />
-            </Button>
-          </div>
-          <div className="mt-4">
-            <LessonNotesPanel
-              key={lesson.id}
-              orgSlug={orgSlug}
-              assignmentId={assignmentId}
-              lessonId={lesson.id}
-              fr={fr}
-            />
-          </div>
-        </article>
-        </div>
-      </section>
-      {course.assignment.status === "awaiting_review" ? (
-        <section className="rounded-2xl border border-warning/30 bg-warning/10 p-4 text-sm text-ink">
-          <ShieldCheck className="mr-2 inline size-4 text-warning-ink" />
-          {label(
-            fr,
-            "Your completion is waiting for supervisor validation.",
-            "Votre complétion attend la validation du responsable.",
-          )}
-        </section>
-      ) : null}
-      {course.assignment.status === "completed" ? (
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-good/30 bg-good/10 p-4 text-sm text-good-ink">
-          <span>
-            <Award className="mr-2 inline size-4" />
-            {label(
-              fr,
-              "Course completed. Your certificate is ready.",
-              "Formation terminée. Votre certificat est prêt.",
-            )}
-          </span>
-          <a
-            href={orgApiUrl(
-              orgSlug,
-              `my-trainings/${assignmentId}/professional-certificate.pdf`,
-            )}
-            className="inline-flex h-9 items-center gap-2 rounded-md bg-good px-3 text-sm font-semibold text-white"
-          >
-            <FileText className="size-4" />
-            {label(fr, "Download certificate", "Télécharger le certificat")}
-          </a>
-        </section>
+        </aside>
       ) : null}
     </main>
   );
@@ -1669,6 +1562,7 @@ function ProfessionalBlockReader({
   setAnswers,
   heartbeatRef,
   focusMode,
+  immersive = false,
 }: {
   block: ProfessionalBlock;
   orgSlug: string;
@@ -1685,6 +1579,8 @@ function ProfessionalBlockReader({
   setAnswers: (value: Record<string, unknown>) => void;
   heartbeatRef: React.MutableRefObject<Record<string, number>>;
   focusMode: boolean;
+  /** Rise-style flowing page: no card chrome, no type labels. */
+  immersive?: boolean;
 }) {
   const content = block.content ?? {};
   const body = String(
@@ -1820,7 +1716,49 @@ function ProfessionalBlockReader({
     setMuted(video.muted);
   };
   return (
-    <section className="overflow-hidden rounded-2xl border border-border bg-surface-1">
+    <section className={immersive ? "" : "overflow-hidden rounded-2xl border border-border bg-surface-1"}>
+      {immersive && block.type === "heading" ? (
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.45 }}
+          className="bg-[linear-gradient(120deg,#24488f,#6643ae)] px-6 py-10 text-center text-white sm:py-14"
+        >
+          <h3 className="mx-auto max-w-3xl text-2xl font-bold leading-tight tracking-[-.02em] sm:text-4xl">
+            {body || block.title}
+          </h3>
+          {body && block.title && block.title !== body ? (
+            <p className="mx-auto mt-3 max-w-2xl text-sm text-white/80">{block.title}</p>
+          ) : null}
+        </motion.div>
+      ) : null}
+      {immersive && block.type === "image" && secureUrl ? (
+        <figure className="relative -mx-6 overflow-hidden sm:-mx-10 sm:rounded-2xl">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={secureUrl}
+            alt={block.title ?? label(fr, "Training image", "Image de formation")}
+            className="max-h-[34rem] w-full object-cover"
+            onLoad={() => action({ action: "open" })}
+          />
+          {block.title || body ? (
+            <figcaption className="absolute inset-0 flex items-end bg-[linear-gradient(180deg,transparent_35%,rgba(5,12,30,.78))] p-6 sm:p-10">
+              <div className="max-w-2xl text-white">
+                {block.title ? <p className="text-2xl font-bold leading-tight sm:text-3xl">{block.title}</p> : null}
+                {body ? <p className="mt-2 text-sm leading-6 text-white/90 sm:text-base">{body}</p> : null}
+              </div>
+            </figcaption>
+          ) : null}
+        </figure>
+      ) : null}
+      {immersive && (block.type === "heading" || (block.type === "image" && secureUrl)) ? null : (
+      <>
+      {immersive ? (
+        block.title && !["callout", "quiz"].includes(block.type) ? (
+          <h3 className="mb-3 text-xl font-bold tracking-tight text-ink sm:text-2xl">{block.title}</h3>
+        ) : null
+      ) : (
       <div className={`flex-wrap items-start justify-between gap-3 border-b border-border bg-surface-2/60 px-3 py-2 ${focusMode && block.type === "video" ? "hidden" : "flex"}`}>
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-brand">
@@ -1837,8 +1775,9 @@ function ProfessionalBlockReader({
           <Badge variant="good">{label(fr, "Complete", "Terminé")}</Badge>
         ) : null}
       </div>
-      <div className={focusMode && block.type === "video" ? "p-0" : "p-4"}>
-        {body && block.type === "heading" ? (
+      )}
+      <div className={immersive ? "" : focusMode && block.type === "video" ? "p-0" : "p-4"}>
+        {body && block.type === "callout" && immersive ? null : body && block.type === "heading" ? (
           <h3
             className={
               focusMode
@@ -1849,12 +1788,21 @@ function ProfessionalBlockReader({
             {body}
           </h3>
         ) : body ? (
-          <RichText text={body} large={focusMode} />
+          <RichText text={body} large={focusMode || immersive} />
         ) : null}
         {block.type === "callout" ? (
+          immersive ? (
+            <div className="relative overflow-hidden rounded-2xl border-l-[6px] border-brand bg-brand/[.06] p-6">
+              <p className="text-[11px] font-black uppercase tracking-[.16em] text-brand">
+                {block.title ?? label(fr, "Key point", "À retenir")}
+              </p>
+              <p className="mt-2 text-lg leading-8 text-ink">{String(content.message ?? body)}</p>
+            </div>
+          ) : (
           <div className="mt-3 rounded-xl border border-warning/30 bg-warning/10 p-3 text-sm text-ink">
             {String(content.message ?? body)}
           </div>
+          )
         ) : null}
         {secureUrl && block.type === "video" ? (
           <div
@@ -2407,6 +2355,7 @@ function ProfessionalBlockReader({
           </AnimatePresence>
         ) : null}
         {!complete &&
+        !immersive &&
         ![
           "quiz",
           "video",
@@ -2438,6 +2387,8 @@ function ProfessionalBlockReader({
           </p>
         ) : null}
       </div>
+      </>
+      )}
     </section>
   );
 }
@@ -2712,11 +2663,13 @@ function LessonNotesPanel({
   assignmentId,
   lessonId,
   fr,
+  compact = false,
 }: {
   orgSlug: string;
   assignmentId: string;
   lessonId: string;
   fr: boolean;
+  compact?: boolean;
 }) {
   const client = useQueryClient();
   const key = ["my-training-notes", orgSlug, assignmentId, lessonId];
@@ -2750,7 +2703,7 @@ function LessonNotesPanel({
   const questions = data.data?.questions ?? [];
   const waiting = questions.filter((item) => !item.answer).length;
   return (
-    <section className="grid gap-4 rounded-2xl border border-border bg-surface-1 p-4 shadow-sm lg:grid-cols-2">
+    <section className={compact ? "grid gap-5" : "grid gap-4 rounded-2xl border border-border bg-surface-1 p-4 shadow-sm lg:grid-cols-2"}>
       <div>
         <h3 className="text-sm font-semibold text-ink">
           {label(fr, "My notes", "Mes notes")}
