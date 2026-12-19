@@ -47,6 +47,7 @@ import {
   BLOCK_GROUPS,
   blockDefinition,
   blockName,
+  convertContent,
   defaultContent,
 } from "@/components/training/block-catalog";
 import { BlockContentEditor } from "@/components/training/block-editor";
@@ -1746,14 +1747,8 @@ function ProfessionalCourseBuilder({
   }, [editingBlock?.id]);
   const chooseBlockType = (type: string) => {
     setBlockType(type);
-    // Keep what was typed when switching between similar text components.
-    setBlockContent((current) => {
-      const fresh = defaultContent(type, fr);
-      const text = String(current.body ?? current.message ?? "");
-      if (text && "body" in fresh) fresh.body = text;
-      if (text && "message" in fresh) fresh.message = text;
-      return fresh;
-    });
+    // Keep what was written: steps become cards, cards become sections, etc.
+    setBlockContent((current) => convertContent(current, type, fr));
   };
   const libraryImages = courseDocuments
     .filter((document) => courseFileKind(document.mimeType) === "image")
@@ -2794,12 +2789,12 @@ function ProfessionalCourseBuilder({
                   </p>
                   <p className="mt-1 text-xs text-ink-secondary">
                     {editingBlock
-                      ? label(fr, "Change the content below, then save. To use another kind of component, add a new one and delete this one.", "Modifiez le contenu ci-dessous, puis enregistrez. Pour un autre type de composant, ajoutez-en un nouveau et supprimez celui-ci.")
+                      ? label(fr, "To change its look, pick another component: the text is carried over (steps become cards, etc.). Check it below, then save.", "Pour changer sa présentation, choisissez un autre composant : le texte est repris (les étapes deviennent des cartes, etc.). Vérifiez ci-dessous, puis enregistrez.")
                       : label(fr, "Pick a component, fill it in, then check it with Preview.", "Choisissez un composant, remplissez-le, puis vérifiez-le avec Aperçu.")}
                   </p>
                 </div>
-                {/* While editing, the type stays fixed: picking another component would erase the content. */}
-                {editingBlock ? null : (
+                {/* Picking another component converts the content (steps -> cards…). */}
+                {(
                 <div className="space-y-3">
                   {BLOCK_GROUPS.map((group) => (
                     <div key={group.id}>

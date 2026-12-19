@@ -136,3 +136,47 @@ export function defaultContent(type: string, fr: boolean): Record<string, unknow
       return {};
   }
 }
+
+/**
+ * Converts a component's content to another kind of component, keeping what
+ * was written: steps become flip cards, cards become accordion sections, etc.
+ */
+export function convertContent(from: Record<string, unknown>, type: string, fr: boolean): Record<string, unknown> {
+  const fresh = defaultContent(type, fr);
+  const rows = (value: unknown) =>
+    Array.isArray(value) ? value.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object") : [];
+  const s = (value: unknown) => String(value ?? "").trim();
+  // Everything listed in the old component, as title + text.
+  const entries: Array<{ title: string; body: string }> = [
+    ...rows(from.items).map((item) => ({ title: s(item.title ?? item.label), body: s(item.title ? item.body : "") })),
+    ...rows(from.cards).map((card) => ({ title: s(card.front), body: s(card.back) })),
+    ...rows(from.pairs).map((pair) => ({ title: s(pair.left), body: s(pair.right) })),
+    ...rows(from.nodes).filter((node) => node.label !== undefined).map((node) => ({ title: s(node.label), body: s(node.detail) })),
+  ].filter((entry) => entry.title || entry.body);
+  const text = s(from.body ?? from.message);
+  if (text && "body" in fresh) fresh.body = text;
+  if (text && "message" in fresh) fresh.message = text;
+  if (!entries.length) return fresh;
+  const step = (index: number) => (fr ? `Étape ${index + 1}` : `Step ${index + 1}`);
+  switch (type) {
+    case "checklist":
+    case "procedure":
+      return { ...fresh, items: entries.map((entry, index) => ({ id: itemId("item"), label: entry.body && entry.title ? `${entry.title} — ${entry.body}` : entry.title || entry.body || step(index), required: true })) };
+    case "flashcards":
+      // A list of steps: the card shows the step number, the back the action.
+      return { ...fresh, cards: entries.map((entry, index) => (entry.body ? { id: itemId("card"), front: entry.title, back: entry.body } : { id: itemId("card"), front: step(index), back: entry.title })) };
+    case "accordion":
+    case "tabs":
+      return { ...fresh, items: entries.map((entry, index) => (entry.body ? { id: itemId("it"), title: entry.title, body: entry.body } : { id: itemId("it"), title: step(index), body: entry.title })) };
+    case "sorting":
+      return { ...fresh, items: entries.map((entry) => ({ id: itemId("s"), label: entry.title || entry.body })) };
+    case "matching":
+      return entries.every((entry) => entry.title && entry.body)
+        ? { ...fresh, pairs: entries.map((entry) => ({ id: itemId("p"), left: entry.title, right: entry.body })) }
+        : fresh;
+    case "diagram":
+      return { ...fresh, nodes: entries.map((entry) => ({ id: itemId("n"), label: entry.title || entry.body, detail: entry.title ? entry.body : "", parentId: null })) };
+    default:
+      return fresh;
+  }
+}

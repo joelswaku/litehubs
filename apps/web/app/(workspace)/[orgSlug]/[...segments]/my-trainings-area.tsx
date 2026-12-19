@@ -1141,6 +1141,10 @@ function ProfessionalTrainingReader({
         body,
       ),
     onSuccess: onRefresh,
+    // The course was republished while the page was open: load the new version.
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 404) onRefresh();
+    },
   });
   const quiz = useMutation<
     QuizSubmissionResult,
