@@ -2523,6 +2523,11 @@ function EmployeeDialog({
                   </Field>
                 </div>
               ) : null}
+              {employee?.member?.memberId ? (
+                // Already linked: keep the link as is. Offering every team
+                // account here only invites a wrong re-link to someone else.
+                <input type="hidden" name="memberId" value={employee.member.memberId} />
+              ) : (
               <div className="mt-3">
                 <select
                   name="memberId"
@@ -2560,6 +2565,7 @@ function EmployeeDialog({
                     ))}
                 </select>
               </div>
+              )}
             </details>
           ) : null}
           {canInviteAccess && (!employee || !employee.member?.memberId) && !pendingInvitation ? (
