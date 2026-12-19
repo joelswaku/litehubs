@@ -198,6 +198,33 @@ type QuizQuestionInput = {
   correctOption: number;
 };
 
+/** Builder list: a block without a title shows the start of its content. */
+function blockCaption(block: any, fr: boolean): string {
+  if (block?.title) return String(block.title);
+  const content = block?.content ?? {};
+  const text = String(content.body ?? content.message ?? content.text ?? "").replace(/\s+/g, " ").trim();
+  if (text) return text.length > 90 ? `${text.slice(0, 90)}…` : text;
+  return label(fr, "Untitled block", "Bloc sans titre");
+}
+const blockTypeNames: Record<string, [string, string]> = {
+  heading: ["Heading", "Titre"],
+  text: ["Text", "Texte"],
+  callout: ["Key point", "Point clé"],
+  procedure: ["Procedure (steps)", "Procédure (étapes)"],
+  checklist: ["Checklist", "Checklist"],
+  quiz: ["Quiz", "Quiz"],
+  acknowledgment: ["Acknowledgment", "Attestation"],
+  reflection: ["Reflection", "Réflexion"],
+  single_question: ["Question", "Question"],
+  video: ["Video", "Vidéo"],
+  image: ["Image", "Image"],
+  document: ["Document", "Document"],
+};
+const blockTypeName = (type: string, fr: boolean) => {
+  const names = blockTypeNames[type];
+  return names ? label(fr, names[0], names[1]) : type;
+};
+
 function parseQuizLines(value: string, fr: boolean): QuizQuestionInput[] {
   const lines = value
     .split(/\r?\n/)
@@ -2437,10 +2464,10 @@ function ProfessionalCourseBuilder({
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium text-ink">
-                          {block.title || label(fr, "Untitled block", "Bloc sans titre")}
+                          {blockCaption(block, fr)}
                         </span>
                         <span className="mt-0.5 block text-xs text-ink-muted">
-                          {block.block_type}
+                          {blockTypeName(block.block_type, fr)}
                         </span>
                       </span>
                       <div className="flex shrink-0 items-center gap-1.5">
@@ -2504,7 +2531,7 @@ function ProfessionalCourseBuilder({
                       {label(fr, "Editing content block", "Modification du bloc de contenu")}
                     </p>
                     <p className="mt-0.5 text-xs text-ink-secondary">
-                      {editingBlock.title || label(fr, "Untitled block", "Bloc sans titre")}
+                      {blockCaption(editingBlock, fr)}
                     </p>
                   </div>
                   <Button type="button" size="sm" variant="secondary" onClick={() => setEditingBlockId(null)}>

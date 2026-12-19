@@ -493,7 +493,7 @@ function aiLessonBlocks(raw: unknown) {
       .map((label, index) => ({ id: `i${index + 1}`, label }));
     if (kind === "heading" && body) blocks.push({ type: "heading", title: null, content: { body }, required: false });
     else if (["callout", "tip", "warning", "important"].includes(kind) && body)
-      blocks.push({ type: "callout", title, content: { message: body }, required: false });
+      blocks.push({ type: "callout", title: title ?? "À retenir", content: { message: body }, required: false });
     else if (["procedure", "steps"].includes(kind) && items.length)
       blocks.push({ type: "procedure", title, content: { body: body ?? "", items }, required: false });
     else if (kind === "checklist" && items.length)
