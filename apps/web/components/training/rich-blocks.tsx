@@ -47,7 +47,42 @@ export type RichBlockProps = {
   onInteract?: (answer: InteractionAnswer) => Promise<InteractionResult | null>;
   /** Last saved attempt, to show it again after a reload. */
   savedResult?: InteractionResult | null;
+  /** "I understand" once everything was opened (components set as an activity). */
+  onConfirm?: () => void;
 };
+
+/**
+ * Footer of an interactive component set as an activity: the learner opens
+ * every card / section / tab / point, then confirms.
+ */
+function SeenAll({ fr, block, seen, total, complete, disabled, onConfirm, verb }: { fr: boolean; block: RichBlock; seen: number; total: number; complete?: boolean; disabled?: boolean; onConfirm?: () => void; verb: [string, string] }) {
+  if (block.content.requireCompletion !== true || !total) return null;
+  if (complete)
+    return (
+      <p className="mt-4 inline-flex items-center gap-2 text-[15px] font-semibold text-good-ink">
+        <Check className="size-4" />{t(fr, "Done", "Terminé")}
+      </p>
+    );
+  const all = seen >= total;
+  return (
+    <div className="mt-5 flex flex-wrap items-center gap-4">
+      <span className="text-[15px] font-semibold text-ink-secondary">
+        {t(fr, verb[0], verb[1])} : {Math.min(seen, total)}/{total}
+      </span>
+      <button
+        type="button"
+        disabled={!all || disabled || !onConfirm}
+        onClick={onConfirm}
+        className="inline-flex h-11 items-center gap-2 rounded-full px-6 text-[15px] font-bold text-[var(--tb-on-primary,#fff)] transition disabled:cursor-not-allowed disabled:opacity-40"
+        style={{ background: primary }}
+      >
+        <Check className="size-4" />
+        {t(fr, "I understand", "J’ai compris")}
+      </button>
+      {!all ? <span className="text-sm text-ink-muted">{t(fr, "Open everything to continue.", "Ouvrez tout pour continuer.")}</span> : null}
+    </div>
+  );
+}
 
 type Row = Record<string, unknown>;
 const rows = (value: unknown): Row[] =>
@@ -161,9 +196,10 @@ function GalleryBlock({ block, fr, mediaUrl }: RichBlockProps) {
 
 /* ----------------------------------------------------------------- explore */
 
-function AccordionBlock({ block }: RichBlockProps) {
+function AccordionBlock({ block, fr, complete, disabled, onConfirm }: RichBlockProps) {
   const items = rows(block.content.items);
   const [open, setOpen] = useState<string | null>(null);
+  const [seen, setSeen] = useState<Set<string>>(new Set());
   return (
     <div>
       <Title>{block.title}</Title>
@@ -173,7 +209,7 @@ function AccordionBlock({ block }: RichBlockProps) {
           const active = open === id;
           return (
             <div key={id}>
-              <button type="button" onClick={() => setOpen(active ? null : id)} className="flex w-full items-center justify-between gap-4 px-5 py-5 text-left text-[18px] font-semibold text-ink hover:bg-surface-2/60">
+              <button type="button" onClick={() => { setOpen(active ? null : id); setSeen(new Set(seen).add(id)); }} className="flex w-full items-center justify-between gap-4 px-5 py-5 text-left text-[18px] font-semibold text-ink hover:bg-surface-2/60">
                 {str(item.title)}
                 <ChevronDown className={`size-5 shrink-0 transition-transform ${active ? "rotate-180" : ""}`} style={{ color: primary }} />
               </button>
@@ -188,13 +224,15 @@ function AccordionBlock({ block }: RichBlockProps) {
           );
         })}
       </div>
+      <SeenAll fr={fr} block={block} seen={seen.size} total={items.length} complete={complete} disabled={disabled} onConfirm={onConfirm} verb={["Opened", "Ouverts"]} />
     </div>
   );
 }
 
-function TabsBlock({ block }: RichBlockProps) {
+function TabsBlock({ block, fr, complete, disabled, onConfirm }: RichBlockProps) {
   const items = rows(block.content.items);
   const [index, setIndex] = useState(0);
+  const [seen, setSeen] = useState<Set<number>>(new Set([0]));
   const current = items[Math.min(index, items.length - 1)];
   if (!current) return null;
   return (
@@ -208,7 +246,7 @@ function TabsBlock({ block }: RichBlockProps) {
               type="button"
               role="tab"
               aria-selected={itemIndex === index}
-              onClick={() => setIndex(itemIndex)}
+              onClick={() => { setIndex(itemIndex); setSeen(new Set(seen).add(itemIndex)); }}
               className={`shrink-0 border-b-[3px] px-5 py-3.5 text-sm font-bold uppercase tracking-[.08em] transition ${itemIndex === index ? "text-ink" : "border-transparent text-ink-muted hover:text-ink"}`}
               style={itemIndex === index ? { borderColor: primary } : undefined}
             >
@@ -222,13 +260,15 @@ function TabsBlock({ block }: RichBlockProps) {
           </motion.p>
         </AnimatePresence>
       </div>
+      <SeenAll fr={fr} block={block} seen={seen.size} total={items.length} complete={complete} disabled={disabled} onConfirm={onConfirm} verb={["Viewed", "Vus"]} />
     </div>
   );
 }
 
-function FlashcardsBlock({ block, fr }: RichBlockProps) {
+function FlashcardsBlock({ block, fr, complete, disabled, onConfirm }: RichBlockProps) {
   const cards = rows(block.content.cards);
   const [flipped, setFlipped] = useState<Record<string, boolean>>({});
+  const [seen, setSeen] = useState<Set<string>>(new Set());
   return (
     <div>
       <Title>{block.title}</Title>
@@ -238,7 +278,7 @@ function FlashcardsBlock({ block, fr }: RichBlockProps) {
           const id = str(card.id);
           const back = Boolean(flipped[id]);
           return (
-            <button key={id} type="button" onClick={() => setFlipped({ ...flipped, [id]: !back })} className="group h-52 [perspective:1200px]" aria-pressed={back}>
+            <button key={id} type="button" onClick={() => { setFlipped({ ...flipped, [id]: !back }); setSeen(new Set(seen).add(id)); }} className="group h-52 [perspective:1200px]" aria-pressed={back}>
               <span className="relative block size-full transition-transform duration-500 [transform-style:preserve-3d]" style={{ transform: back ? "rotateY(180deg)" : undefined }}>
                 <span className="absolute inset-0 flex items-center justify-center rounded-2xl p-5 text-center text-[1.35rem] font-bold text-white shadow-md [backface-visibility:hidden]" style={{ background: `linear-gradient(135deg, ${primary}, color-mix(in srgb, ${primary} 62%, black))`, boxShadow: `inset 0 -5px 0 ${accent}` }}>
                   {str(card.front)}
@@ -251,11 +291,12 @@ function FlashcardsBlock({ block, fr }: RichBlockProps) {
           );
         })}
       </div>
+      <SeenAll fr={fr} block={block} seen={seen.size} total={cards.length} complete={complete} disabled={disabled} onConfirm={onConfirm} verb={["Cards turned", "Cartes retournées"]} />
     </div>
   );
 }
 
-function HotspotBlock({ block, fr, mediaUrl }: RichBlockProps) {
+function HotspotBlock({ block, fr, mediaUrl, complete, disabled, onConfirm }: RichBlockProps) {
   const spots = rows(block.content.spots);
   const [active, setActive] = useState<string | null>(null);
   const [seen, setSeen] = useState<Set<string>>(new Set());
@@ -297,6 +338,7 @@ function HotspotBlock({ block, fr, mediaUrl }: RichBlockProps) {
           </motion.div>
         ) : null}
       </AnimatePresence>
+      <SeenAll fr={fr} block={block} seen={seen.size} total={spots.length} complete={complete} disabled={disabled} onConfirm={onConfirm} verb={["Points opened", "Points ouverts"]} />
     </div>
   );
 }

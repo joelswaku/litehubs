@@ -8,7 +8,7 @@
 import { useRef } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { Input, Textarea } from "@/components/ui/input";
-import { itemId } from "./block-catalog";
+import { COMPLETABLE_TYPES, itemId } from "./block-catalog";
 
 type Row = Record<string, unknown>;
 type Content = Record<string, unknown>;
@@ -110,6 +110,19 @@ export function BlockContentEditor({
   imageUrl: (documentId: string) => string;
 }) {
   const set = (patch: Content) => onChange({ ...value, ...patch });
+  if (COMPLETABLE_TYPES.has(type) && value.__wrapped !== true)
+    return (
+      <div className="space-y-3">
+        <label className="flex items-start gap-2 rounded-lg border border-brand/30 bg-brand/[.05] p-3 text-sm text-ink">
+          <input type="checkbox" className="mt-0.5" checked={value.requireCompletion === true} onChange={(event) => set({ requireCompletion: event.target.checked })} />
+          <span>
+            <b>{t(fr, "Activity: the learner must open everything", "Activité : l’employé doit tout ouvrir")}</b>
+            <span className="block text-xs text-ink-secondary">{t(fr, "Every card / section / tab / point must be opened, then “I understand” unlocks Continue.", "Chaque carte / section / onglet / point doit être ouvert, puis « J’ai compris » débloque Continuer.")}</span>
+          </span>
+        </label>
+        <BlockContentEditor type={type} value={{ ...value, __wrapped: true }} onChange={(next) => { const { __wrapped, ...rest } = next; void __wrapped; onChange(rest); }} fr={fr} images={images} imageUrl={imageUrl} />
+      </div>
+    );
   switch (type) {
     case "heading":
       return textEditor(fr, value, set, "body", 2, t(fr, "Section title", "Titre de la section"), " ");

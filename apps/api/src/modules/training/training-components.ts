@@ -31,7 +31,8 @@ export const passiveTypesSql = `(${passiveBlockTypes.map((type) => `'${type}'`).
 export const lessonIncompleteSql = (lessonParam: string, assignmentParam: string) => `
   SELECT (
     COUNT(b.id) FILTER (
-      WHERE b.is_required AND b.block_type NOT IN ${passiveTypesSql}
+      WHERE ((b.is_required AND b.block_type NOT IN ${passiveTypesSql})
+             OR b.content->>'requireCompletion' = 'true')
         AND (p.completed_at IS NULL OR (b.block_type='acknowledgment' AND p.acknowledged_at IS NULL))
     )
     + CASE WHEN COUNT(b.id) > 0

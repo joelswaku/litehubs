@@ -15,7 +15,7 @@
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { PASSIVE_TYPES } from "./block-catalog";
+import { isPassiveBlock } from "./block-catalog";
 import { FULL_BLEED_TYPES } from "./rich-blocks";
 
 export type PresentationMode = "continuous" | "sequential" | "hybrid";
@@ -67,7 +67,7 @@ export function splitSections<B extends SectionBlock>(blocks: B[]): LessonSectio
 
 /** Activities (not reading content) of a section. */
 export const sectionActivities = <B extends SectionBlock>(section: LessonSection<B>) =>
-  section.blocks.filter((block) => !PASSIVE_TYPES.has(block.type));
+  section.blocks.filter((block) => !isPassiveBlock(block));
 
 const t = (fr: boolean, en: string, french: string) => (fr ? french : en);
 

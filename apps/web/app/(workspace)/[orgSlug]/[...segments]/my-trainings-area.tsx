@@ -44,7 +44,7 @@ import { ApiError, get, orgApiUrl, orgUrl, patch, post, put } from "@/lib/api";
 import { can } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/providers/language-provider";
-import { PASSIVE_TYPES } from "@/components/training/block-catalog";
+import { isPassiveBlock } from "@/components/training/block-catalog";
 import { RichText } from "@/components/training/rich-text";
 import {
   NavButton,
@@ -1183,7 +1183,7 @@ function ProfessionalTrainingReader({
   const courseQuizPassed = ["completed", "awaiting_review"].includes(course.assignment.status);
   // Reading content never waits for a validation; activities do.
   const blockDone = (block: ProfessionalBlock) =>
-    PASSIVE_TYPES.has(block.type) ||
+    isPassiveBlock(block) ||
     (block.type === "acknowledgment"
       ? Boolean(block.progress.acknowledgedAt)
       : Boolean(block.progress.completedAt) || (block.type === "quiz" && courseQuizPassed));
@@ -1862,6 +1862,7 @@ function ProfessionalBlockReader({
         disabled={disabled}
         onInteract={onInteract}
         savedResult={savedResult}
+        onConfirm={() => action({ action: "confirm" })}
       />
     );
   }

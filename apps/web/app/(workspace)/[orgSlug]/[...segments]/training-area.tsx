@@ -52,7 +52,7 @@ import {
 } from "@/components/training/block-catalog";
 import { BlockContentEditor } from "@/components/training/block-editor";
 import { TrainingBrandingPanel } from "@/components/training/branding-panel";
-import { isActivity } from "@/components/training/lesson-preview";
+import { isPassiveBlock } from "@/components/training/block-catalog";
 
 type Employee = {
   id: string;
@@ -1746,9 +1746,10 @@ function ProfessionalCourseBuilder({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editingBlock?.id]);
   const chooseBlockType = (type: string) => {
+    const fromType = blockType;
     setBlockType(type);
     // Keep what was written: steps become cards, cards become sections, etc.
-    setBlockContent((current) => convertContent(current, type, fr));
+    setBlockContent((current) => convertContent(current, type, fr, fromType));
   };
   const libraryImages = courseDocuments
     .filter((document) => courseFileKind(document.mimeType) === "image")
@@ -2608,7 +2609,7 @@ function ProfessionalCourseBuilder({
                         </span>
                         <span className="mt-0.5 block text-xs text-ink-muted">
                           {blockTypeName(block.block_type, fr)}
-                          {isActivity(block.block_type) ? ` · ${label(fr, "activity to complete", "activité à réaliser")}` : ""}
+                          {!isPassiveBlock(block) && !["section", "continue"].includes(block.block_type) ? ` · ${label(fr, "activity to complete", "activité à réaliser")}` : ""}
                         </span>
                       </span>
                       <div className="flex shrink-0 items-center gap-1.5">

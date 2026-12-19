@@ -63,6 +63,14 @@ export const PASSIVE_TYPES = new Set([
   "gallery", "divider", "accordion", "tabs", "flashcards", "hotspot", "diagram", "section",
 ]);
 
+/** Interactive components the admin can turn into an activity ("see everything, then confirm"). */
+export const COMPLETABLE_TYPES = new Set(["flashcards", "accordion", "tabs", "hotspot"]);
+/** True when the component asks nothing of the learner. */
+export const isPassiveBlock = (block: { type?: string; block_type?: string; content?: Record<string, unknown> | null }) => {
+  const type = String(block.type ?? block.block_type ?? "");
+  return PASSIVE_TYPES.has(type) && !(COMPLETABLE_TYPES.has(type) && block.content?.requireCompletion === true);
+};
+
 export const blockDefinition = (type: string) =>
   BLOCK_CATALOG.find((item) => item.type === type);
 
@@ -141,8 +149,11 @@ export function defaultContent(type: string, fr: boolean): Record<string, unknow
  * Converts a component's content to another kind of component, keeping what
  * was written: steps become flip cards, cards become accordion sections, etc.
  */
-export function convertContent(from: Record<string, unknown>, type: string, fr: boolean): Record<string, unknown> {
+export function convertContent(from: Record<string, unknown>, type: string, fr: boolean, fromType?: string): Record<string, unknown> {
   const fresh = defaultContent(type, fr);
+  // Steps that had to be validated stay an activity once shown as cards, sections or tabs.
+  if (COMPLETABLE_TYPES.has(type) && (["procedure", "checklist"].includes(fromType ?? "") || from.requireCompletion === true))
+    fresh.requireCompletion = true;
   const rows = (value: unknown) =>
     Array.isArray(value) ? value.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object") : [];
   const s = (value: unknown) => String(value ?? "").trim();
