@@ -44,6 +44,14 @@ import { ApiError, get, orgApiUrl, orgUrl, patch, post, put } from "@/lib/api";
 import { can } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/providers/language-provider";
+import { PASSIVE_TYPES } from "@/components/training/block-catalog";
+import {
+  FULL_BLEED_TYPES,
+  RICH_BLOCK_TYPES,
+  RichBlockView,
+  type InteractionAnswer,
+  type InteractionResult,
+} from "@/components/training/rich-blocks";
 import { useSessionUser } from "@/stores/session-store";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -148,6 +156,14 @@ type ProfessionalLesson = {
   blocks: ProfessionalBlock[];
 };
 type ProfessionalCourseDetail = {
+  /** Training look of the company (colours, logo, cover). */
+  branding?: {
+    primaryColor: string;
+    accentColor: string;
+    revealMode: "continue" | "scroll";
+    hasLogo: boolean;
+    hasCover: boolean;
+  };
   assignment: {
     id: string;
     status: Status;
@@ -1153,15 +1169,18 @@ function ProfessionalTrainingReader({
   const readOnly =
     !canUpdate || ["completed", "awaiting_review", "waived"].includes(course.assignment.status);
   const courseQuizPassed = ["completed", "awaiting_review"].includes(course.assignment.status);
+  const revealAll = course.branding?.revealMode === "scroll";
+  // Reading content never waits for a validation; activities do.
   const blockDone = (block: ProfessionalBlock) =>
-    block.type === "acknowledgment"
+    PASSIVE_TYPES.has(block.type) ||
+    (block.type === "acknowledgment"
       ? Boolean(block.progress.acknowledgedAt)
-      : Boolean(block.progress.completedAt) || (block.type === "quiz" && courseQuizPassed);
+      : Boolean(block.progress.completedAt) || (block.type === "quiz" && courseQuizPassed));
   const selectedLesson = selected?.lesson;
   const firstOpenIndex = selectedLesson ? selectedLesson.blocks.findIndex((block) => !blockDone(block)) : -1;
   const shownCount = !selectedLesson
     ? 0
-    : readOnly || firstOpenIndex < 0
+    : readOnly || revealAll || firstOpenIndex < 0
       ? selectedLesson.blocks.length
       : firstOpenIndex + 1;
   const lastShownRef = useRef<HTMLDivElement | null>(null);
@@ -1169,10 +1188,44 @@ function ProfessionalTrainingReader({
   const previousShown = useRef(shownCount);
   const [panel, setPanel] = useState<"notes" | null>(null);
   useEffect(() => {
-    // Another lesson: start at its top.
-    scrollRef.current?.scrollTo({ top: 0 });
+    // Another lesson: resume where the learner stopped, else start at the top.
     previousShown.current = Number.POSITIVE_INFINITY;
+    const resumeId = selectedLesson?.progress.lastBlockId;
+    const timer = window.setTimeout(() => {
+      const target = resumeId
+        ? scrollRef.current?.querySelector<HTMLElement>(`[data-block-id="${resumeId}"]`)
+        : null;
+      if (target && selectedLesson?.progress.status !== "completed")
+        target.scrollIntoView({ block: "start" });
+      else scrollRef.current?.scrollTo({ top: 0 });
+    }, 60);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedLesson?.id]);
+  // Automatic save: each block the learner scrolls to is recorded as seen,
+  // which also remembers the position and completes a reading lesson at its end.
+  const seenRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const root = scrollRef.current;
+    if (!root || !selectedLesson || readOnly || typeof IntersectionObserver === "undefined") return;
+    const blocks = new Map(selectedLesson.blocks.map((block) => [block.id, block]));
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const id = (entry.target as HTMLElement).dataset.blockId ?? "";
+          const block = blocks.get(id);
+          if (!block || block.progress.openedAt || seenRef.current.has(id)) continue;
+          seenRef.current.add(id);
+          progress.mutate({ blockId: id, body: { action: "open" } });
+        }
+      },
+      { root, threshold: 0.35 },
+    );
+    root.querySelectorAll("[data-block-id]").forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedLesson?.id, shownCount, readOnly]);
   useEffect(() => {
     // A new block was revealed by "Continuer": bring it into view.
     if (shownCount > previousShown.current)
@@ -1245,46 +1298,59 @@ function ProfessionalTrainingReader({
   const isLocked = (index: number) =>
     outline[index]?.lesson.sequential === true &&
     outline.slice(0, index).some(({ lesson: row }) => row.required && row.progress.status !== "completed");
-  // Blocks a learner passes with "Continuer"; the others are finished inside the block.
-  const passiveTypes = ["heading", "text", "callout", "image", "document", "file", "link"];
   const locked = isLocked(lessonIndex);
   const firstOpenBlock = lesson.blocks.findIndex((block) => !blockDone(block));
-  const shown = readOnly || firstOpenBlock < 0 ? lesson.blocks : lesson.blocks.slice(0, firstOpenBlock + 1);
+  const shown = readOnly || revealAll || firstOpenBlock < 0 ? lesson.blocks : lesson.blocks.slice(0, firstOpenBlock + 1);
   const current = !readOnly && firstOpenBlock >= 0 ? lesson.blocks[firstOpenBlock] : null;
   const lessonDone = firstOpenBlock < 0;
   const continueCurrent = () => {
-    if (!current) return;
-    if (current.type === "procedure") {
-      const items = Array.isArray(current.content?.items) ? (current.content.items as Array<Record<string, unknown>>) : [];
-      progress.mutate({
-        blockId: current.id,
-        body: { action: "checklist", checklistItemIds: items.map((item, index) => String(item.id ?? index)) },
-      });
-    } else progress.mutate({ blockId: current.id, body: { action: "confirm" } });
+    if (current?.type === "continue")
+      progress.mutate({ blockId: current.id, body: { action: "confirm" } });
   };
+  const interact = (blockId: string) => async (answer: InteractionAnswer) => {
+    const result = (await progress.mutateAsync({
+      blockId,
+      body: { action: "interaction", interaction: answer },
+    })) as { interaction?: InteractionResult | null };
+    return result?.interaction ?? null;
+  };
+  const brand = course.branding;
+  const brandStyle = {
+    "--tb-primary": brand?.primaryColor ?? "#24488f",
+    "--tb-accent": brand?.accentColor ?? "#6643ae",
+  } as React.CSSProperties;
   const statusIcon = (row: ProfessionalLesson, index: number) =>
     row.progress.status === "completed" ? (
-      <CheckCircle2 className="size-5 shrink-0 text-brand" />
+      <CheckCircle2 className="size-5 shrink-0 text-[var(--tb-primary)]" />
     ) : isLocked(index) ? (
       <LockKeyhole className="size-4 shrink-0 text-ink-muted" />
     ) : row.progress.status === "in_progress" ? (
-      <span className="size-4 shrink-0 rounded-full border-2 border-brand border-r-transparent" />
+      <span className="size-4 shrink-0 rounded-full border-2 border-[var(--tb-primary)] border-r-transparent" />
     ) : (
       <span className="size-4 shrink-0 rounded-full border-2 border-border-strong" />
     );
   return (
-    <main ref={readerRef} className="fixed inset-0 z-[70] flex bg-page text-ink">
+    <main ref={readerRef} style={brandStyle} className="fixed inset-0 z-[70] flex bg-page text-ink">
       {/* Course outline — always visible on large screens, a drawer on phones. */}
       <aside
         className={`${outlineOpen ? "fixed inset-y-0 left-0 z-20 flex shadow-2xl" : "hidden"} w-[19rem] shrink-0 flex-col border-r border-border bg-surface-1 lg:static lg:flex lg:shadow-none`}
       >
-        <div className="m-3 rounded-2xl bg-[radial-gradient(circle_at_85%_10%,rgba(129,140,248,.35),transparent_35%),linear-gradient(135deg,#102b55,#24488f_58%,#6643ae)] p-4 text-white shadow-lg">
-          <p className="line-clamp-3 text-lg font-bold leading-6">{course.assignment.course.name}</p>
+        <div className="relative m-3 overflow-hidden rounded-2xl bg-[linear-gradient(135deg,var(--tb-primary),var(--tb-accent))] p-4 text-white shadow-lg">
+          {brand?.hasCover ? (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={orgApiUrl(orgSlug, `my-trainings/${assignmentId}/media/cover`)} alt="" className="absolute inset-0 size-full object-cover" />
+              <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.72))]" />
+            </>
+          ) : null}
+          <div className="relative">
+          <p className={`line-clamp-3 text-lg font-bold leading-6 ${brand?.hasCover ? "pt-16" : ""}`}>{course.assignment.course.name}</p>
           <p className="mt-4 text-[11px] font-black uppercase tracking-[.16em] text-white/90">
             {label(fr, `${coursePercent}% complete`, `${coursePercent} % terminé`)}
           </p>
           <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/25">
             <div className="h-full rounded-full bg-white transition-all duration-500" style={{ width: `${coursePercent}%` }} />
+          </div>
           </div>
         </div>
         <nav className="min-h-0 flex-1 overflow-y-auto pb-6">
@@ -1301,7 +1367,7 @@ function ProfessionalTrainingReader({
                     key={row.id}
                     type="button"
                     onClick={() => openLesson(index, row, true)}
-                    className={`flex w-full items-center gap-3 border-l-4 px-4 py-3 text-left text-sm transition ${active ? "border-brand bg-brand/[.07] font-semibold text-ink" : "border-transparent text-ink-secondary hover:bg-surface-2"}`}
+                    className={`flex w-full items-center gap-3 border-l-4 px-4 py-3 text-left text-sm transition ${active ? "border-[var(--tb-primary)] bg-surface-2 font-semibold text-ink" : "border-transparent text-ink-secondary hover:bg-surface-2"}`}
                   >
                     <span className="min-w-0 flex-1 leading-5">{row.title}</span>
                     {statusIcon(row, index)}
@@ -1324,6 +1390,10 @@ function ProfessionalTrainingReader({
           >
             <Menu className="size-5" />
           </button>
+          {brand?.hasLogo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={orgApiUrl(orgSlug, `my-trainings/${assignmentId}/media/logo`)} alt="" className="h-7 max-w-[7rem] object-contain" />
+          ) : null}
           <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-secondary">{course.assignment.course.name}</p>
           <button
             type="button"
@@ -1368,11 +1438,14 @@ function ProfessionalTrainingReader({
             </p>
           ) : (
             <>
-              {shown.map((block, index) => (
+              {shown.map((block, index) => block.type === "continue" ? (
+                <div key={block.id} data-block-id={block.id} ref={index === shown.length - 1 ? lastShownRef : undefined} />
+              ) : (
                 <div
                   key={block.id}
+                  data-block-id={block.id}
                   ref={index === shown.length - 1 ? lastShownRef : undefined}
-                  className={block.type === "heading" ? "my-6" : "mx-auto my-6 max-w-4xl scroll-mt-4 px-6 sm:px-10"}
+                  className={FULL_BLEED_TYPES.has(block.type) ? "my-8 scroll-mt-4" : "mx-auto my-8 max-w-4xl scroll-mt-4 px-6 sm:px-10"}
                 >
                   <ProfessionalBlockReader
                     block={block}
@@ -1391,22 +1464,23 @@ function ProfessionalTrainingReader({
                     heartbeatRef={heartbeatRef}
                     focusMode={false}
                     immersive
+                    onInteract={interact(block.id)}
                   />
                 </div>
               ))}
               {progress.isError || quiz.isError ? (
                 <p className="mx-auto max-w-4xl px-6 text-sm text-critical">{errorText(progress.error ?? quiz.error, fr)}</p>
               ) : null}
-              {current ? (
-                passiveTypes.includes(current.type) ? (
+              {current && !revealAll ? (
+                current.type === "continue" ? (
                   <button
                     type="button"
                     onClick={continueCurrent}
                     disabled={progress.isPending}
-                    className="mt-10 flex h-16 w-full items-center justify-center gap-2 bg-brand text-sm font-black uppercase tracking-[.18em] text-white transition hover:brightness-110 disabled:opacity-70"
+                    className="mt-10 flex h-16 w-full items-center justify-center gap-2 bg-[var(--tb-primary)] text-sm font-black uppercase tracking-[.18em] text-white transition hover:brightness-110 disabled:opacity-70"
                   >
                     {progress.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
-                    {label(fr, "Continue", "Continuer")}
+                    {String(current.content?.label ?? "") || label(fr, "Continue", "Continuer")}
                   </button>
                 ) : (
                   <div className="mt-10 flex h-16 w-full items-center justify-center bg-surface-2 px-4 text-center text-xs font-bold uppercase tracking-[.14em] text-ink-muted">
@@ -1418,7 +1492,7 @@ function ProfessionalTrainingReader({
                   <button
                     type="button"
                     onClick={() => openLesson(lessonIndex + 1, outline[lessonIndex + 1]!.lesson)}
-                    className="mt-10 flex h-16 w-full items-center justify-center gap-2 bg-brand text-sm font-black uppercase tracking-[.18em] text-white transition hover:brightness-110"
+                    className="mt-10 flex h-16 w-full items-center justify-center gap-2 bg-[var(--tb-primary)] text-sm font-black uppercase tracking-[.18em] text-white transition hover:brightness-110"
                   >
                     {label(fr, "Next lesson", "Leçon suivante")}
                     <ArrowRight className="size-4" />
@@ -1563,6 +1637,7 @@ function ProfessionalBlockReader({
   heartbeatRef,
   focusMode,
   immersive = false,
+  onInteract,
 }: {
   block: ProfessionalBlock;
   orgSlug: string;
@@ -1581,6 +1656,8 @@ function ProfessionalBlockReader({
   focusMode: boolean;
   /** Rise-style flowing page: no card chrome, no type labels. */
   immersive?: boolean;
+  /** Sends the answer of a matching, sorting or scenario activity. */
+  onInteract?: (answer: InteractionAnswer) => Promise<InteractionResult | null>;
 }) {
   const content = block.content ?? {};
   const body = String(
@@ -1715,6 +1792,27 @@ function ProfessionalBlockReader({
     video.muted = !video.muted;
     setMuted(video.muted);
   };
+  if (RICH_BLOCK_TYPES.has(block.type)) {
+    const base = orgApiUrl(orgSlug, `my-trainings/${assignmentId}/blocks/${block.id}/content`);
+    let savedResult: InteractionResult | null = null;
+    try {
+      const saved = block.progress.responseText ? JSON.parse(block.progress.responseText) : null;
+      savedResult = saved?.result ?? null;
+    } catch {
+      savedResult = null;
+    }
+    return (
+      <RichBlockView
+        block={block}
+        fr={fr}
+        mediaUrl={(documentId) => (documentId ? `${base}?documentId=${documentId}` : block.documentId ? base : null)}
+        complete={Boolean(block.progress.completedAt)}
+        disabled={disabled}
+        onInteract={onInteract}
+        savedResult={savedResult}
+      />
+    );
+  }
   return (
     <section className={immersive ? "" : "overflow-hidden rounded-2xl border border-border bg-surface-1"}>
       {immersive && block.type === "heading" ? (
@@ -1723,7 +1821,7 @@ function ProfessionalBlockReader({
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.45 }}
-          className="bg-[linear-gradient(120deg,#24488f,#6643ae)] px-6 py-10 text-center text-white sm:py-14"
+          className="bg-[linear-gradient(120deg,var(--tb-primary,#24488f),var(--tb-accent,#6643ae))] px-6 py-10 text-center text-white sm:py-14"
         >
           <h3 className="mx-auto max-w-3xl text-2xl font-bold leading-tight tracking-[-.02em] sm:text-4xl">
             {body || block.title}
@@ -1792,8 +1890,8 @@ function ProfessionalBlockReader({
         ) : null}
         {block.type === "callout" ? (
           immersive ? (
-            <div className="relative overflow-hidden rounded-2xl border-l-[6px] border-brand bg-brand/[.06] p-6">
-              <p className="text-[11px] font-black uppercase tracking-[.16em] text-brand">
+            <div className="relative overflow-hidden rounded-2xl border-l-[6px] border-[var(--tb-primary,#24488f)] bg-surface-2 p-6">
+              <p className="text-[11px] font-black uppercase tracking-[.16em] text-[var(--tb-primary,#24488f)]">
                 {block.title ?? label(fr, "Key point", "À retenir")}
               </p>
               <p className="mt-2 text-lg leading-8 text-ink">{String(content.message ?? body)}</p>
