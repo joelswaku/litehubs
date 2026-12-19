@@ -2,6 +2,7 @@ import type { Request, RequestHandler } from "express";
 import * as service from "./personal-finance.service";
 import {
   summaryQuery,
+  yearQuery,
   type CategoryInput,
   type CategoryUpdateInput,
   type DebtInput,
@@ -20,6 +21,10 @@ const noStore = (res: Parameters<RequestHandler>[1]) => res.setHeader("Cache-Con
 export const summary: RequestHandler = async (req, res) => {
   noStore(res);
   res.json(await service.summary(context(req), summaryQuery.parse(req.query).month));
+};
+export const year: RequestHandler = async (req, res) => {
+  noStore(res);
+  res.json(await service.year(context(req), yearQuery.parse(req.query).year));
 };
 export const saveSettings: RequestHandler = async (req, res) =>
   res.json(await service.saveSettings(context(req), req.body as SettingsInput));

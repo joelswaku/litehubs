@@ -2,15 +2,17 @@
 
 /**
  * "Mes finances" — the workspace owner's personal money: income, expenses,
- * budgets per category, debts and credits, recurring payments, in USD and FC.
+ * budgets per category, debts and credits, paychecks and regular payments
+ * (monthly, every 2 weeks, weekly — recorded automatically), a year view, in USD and FC.
  * Private: the API serves only the signed-in owner's own rows.
  */
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDownCircle,
   ArrowUpCircle,
   CalendarClock,
+  CalendarDays,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -51,6 +53,7 @@ type Debt = {
   lastPaymentOn: string | null;
   closed: boolean;
 };
+type Frequency = "once" | "monthly" | "biweekly" | "weekly";
 type Recurring = {
   id: string;
   kind: Kind;
@@ -62,6 +65,53 @@ type Recurring = {
   dayOfMonth: number;
   active: boolean;
   doneThisMonth: boolean;
+  frequency: Exclude<Frequency, "once">;
+  startOn: string;
+  endsOn: string | null;
+  autoRecord: boolean;
+  nextOn: string | null;
+};
+type Upcoming = {
+  recurringId: string;
+  kind: Kind;
+  label: string;
+  on: string;
+  amount: number;
+  currency: Currency;
+  amountUsd: number;
+  incoming: boolean;
+  categoryName: string | null;
+  categoryColor: string | null;
+  debtName: string | null;
+  frequency: string;
+  overdue: boolean;
+};
+type YearData = {
+  year: number;
+  settings: { cdfPerUsd: number; displayCurrency: Currency };
+  months: {
+    month: string;
+    inUsd: number;
+    outUsd: number;
+    plannedInUsd: number;
+    plannedOutUsd: number;
+    totalInUsd: number;
+    totalOutUsd: number;
+    balanceUsd: number;
+    cumulativeUsd: number;
+  }[];
+  totals: {
+    inUsd: number;
+    outUsd: number;
+    recordedInUsd: number;
+    recordedOutUsd: number;
+    plannedInUsd: number;
+    plannedOutUsd: number;
+    balanceUsd: number;
+    averageMonthlyOutUsd: number;
+  };
+  categories: { name: string; color: string | null; usd: number }[];
+  paydays: { on: string; label: string; amountUsd: number; recorded: boolean }[];
 };
 type Transaction = {
   id: string;
@@ -88,7 +138,11 @@ type Summary = {
     outUsd: number;
     remainingUsd: number;
     spentPercent: number | null;
+    plannedInUsd: number;
+    plannedOutUsd: number;
+    projectedRemainingUsd: number;
   };
+  upcoming: Upcoming[];
   budgets: { categoryId: string; name: string; color: string | null; spentUsd: number; budgetUsd: number | null; percent: number | null }[];
   debts: Debt[];
   recurring: Recurring[];
@@ -114,26 +168,45 @@ function money(value: number, currency: Currency) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(value);
 }
 
+type AddPreset = { kind: Kind; debtId?: string; frequency?: Frequency };
+
+const dateLabel = (iso: string, fr: boolean, options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" }) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString(fr ? "fr-FR" : "en-US", { ...options, timeZone: "UTC" });
+const frequencyLabel = (frequency: string, fr: boolean) =>
+  frequency === "biweekly"
+    ? tr(fr, "Toutes les 2 semaines", "Every 2 weeks")
+    : frequency === "weekly"
+      ? tr(fr, "Chaque semaine", "Every week")
+      : frequency === "monthly"
+        ? tr(fr, "Chaque mois", "Every month")
+        : tr(fr, "Une fois", "Once");
+
 export function PersonalFinanceArea({ orgSlug }: { orgSlug: string }) {
   const { locale } = useLanguage();
   const fr = locale === "fr";
   const queryClient = useQueryClient();
+  const [view, setView] = useState<"month" | "year">("month");
   const [month, setMonth] = useState(thisMonth);
-  const key = ["personal-finance", orgSlug, month];
+  const [year, setYear] = useState(() => Number(thisMonth().slice(0, 4)));
+  const [adding, setAdding] = useState<AddPreset | null>(null);
   const base = orgUrl(orgSlug, "personal-finance");
-  const data = useQuery({ queryKey: key, queryFn: () => get<Summary>(`${base}?month=${month}`) });
+  const data = useQuery({ queryKey: ["personal-finance", orgSlug, month], queryFn: () => get<Summary>(`${base}?month=${month}`) });
+  const yearData = useQuery({
+    queryKey: ["personal-finance", orgSlug, "year", year],
+    queryFn: () => get<YearData>(`${base}/year?year=${year}`),
+    enabled: view === "year",
+  });
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["personal-finance", orgSlug] });
-  const [prefill, setPrefill] = useState<{ kind: Kind; debtId?: string } | null>(null);
 
   if (data.isLoading)
     return (
-      <div className="mx-auto max-w-6xl p-4">
+      <div className="mx-auto max-w-7xl p-4">
         <SkeletonCard rows={6} />
       </div>
     );
   if (data.isError || !data.data)
     return (
-      <div className="mx-auto max-w-6xl p-4">
+      <div className="mx-auto max-w-7xl p-4">
         <ErrorState title={tr(fr, "Finances indisponibles", "Finances unavailable")} description={errorMessage(data.error)} onRetry={() => void data.refetch()} />
       </div>
     );
@@ -143,9 +216,10 @@ export function PersonalFinanceArea({ orgSlug }: { orgSlug: string }) {
   const rate = summary.settings.cdfPerUsd;
   const show = (usd: number) => money(display === "USD" ? usd : usd * rate, display);
   const monthLabel = new Date(`${month}-01T00:00:00Z`).toLocaleDateString(fr ? "fr-FR" : "en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+  const navButton = "rounded-lg p-1.5 text-ink-secondary hover:bg-surface-2";
 
   return (
-    <main className="mx-auto w-full max-w-6xl space-y-4 p-3 sm:p-5">
+    <main className="mx-auto w-full max-w-7xl space-y-4 p-3 sm:p-5">
       <header className="flex flex-wrap items-center gap-3">
         <span className="grid size-11 place-items-center rounded-2xl bg-[linear-gradient(135deg,var(--brand),#16a34a)] text-white shadow-sm">
           <Wallet className="size-5" />
@@ -157,32 +231,92 @@ export function PersonalFinanceArea({ orgSlug }: { orgSlug: string }) {
             {tr(fr, "Privé : visible seulement par vous.", "Private: only you can see this.")}
           </p>
         </div>
-        <div className="order-last flex w-full items-center justify-between gap-1 rounded-xl border border-border bg-surface-1 p-1 sm:order-none sm:w-auto">
-          <button type="button" className="rounded-lg p-1.5 text-ink-secondary hover:bg-surface-2" onClick={() => setMonth(shiftMonth(month, -1))} aria-label={tr(fr, "Mois précédent", "Previous month")}>
-            <ChevronLeft className="size-4" />
-          </button>
-          <span className="min-w-32 text-center text-sm font-semibold capitalize text-ink">{monthLabel}</span>
-          <button type="button" className="rounded-lg p-1.5 text-ink-secondary hover:bg-surface-2 disabled:opacity-40" disabled={month >= thisMonth()} onClick={() => setMonth(shiftMonth(month, 1))} aria-label={tr(fr, "Mois suivant", "Next month")}>
-            <ChevronRight className="size-4" />
-          </button>
+        <div className="flex rounded-xl border border-border bg-surface-1 p-1">
+          {(["month", "year"] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setView(value)}
+              className={`rounded-lg px-3 py-1 text-xs font-semibold ${view === value ? "bg-brand text-white shadow-sm" : "text-ink-secondary hover:text-ink"}`}
+            >
+              {value === "month" ? tr(fr, "Mois", "Month") : tr(fr, "Année", "Year")}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-1 rounded-xl border border-border bg-surface-1 p-1">
+          {view === "month" ? (
+            <>
+              <button type="button" className={navButton} onClick={() => setMonth(shiftMonth(month, -1))} aria-label={tr(fr, "Mois précédent", "Previous month")}>
+                <ChevronLeft className="size-4" />
+              </button>
+              <span className="min-w-32 text-center text-sm font-semibold capitalize text-ink">{monthLabel}</span>
+              <button type="button" className={navButton} onClick={() => setMonth(shiftMonth(month, 1))} aria-label={tr(fr, "Mois suivant", "Next month")}>
+                <ChevronRight className="size-4" />
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" className={navButton} onClick={() => setYear(year - 1)} aria-label={tr(fr, "Année précédente", "Previous year")}>
+                <ChevronLeft className="size-4" />
+              </button>
+              <span className="min-w-20 text-center text-sm font-semibold text-ink">{year}</span>
+              <button type="button" className={navButton} onClick={() => setYear(year + 1)} aria-label={tr(fr, "Année suivante", "Next year")}>
+                <ChevronRight className="size-4" />
+              </button>
+            </>
+          )}
         </div>
         <SettingsButton fr={fr} base={base} settings={summary.settings} onSaved={refresh} />
+        <Button onClick={() => setAdding({ kind: "expense" })}>
+          <Plus className="size-4" />
+          {tr(fr, "Ajouter", "Add")}
+        </Button>
       </header>
 
-      <Totals fr={fr} summary={summary} show={show} />
+      {view === "month" ? (
+        <>
+          <Totals fr={fr} summary={summary} show={show} isFuture={month > thisMonth()} />
+          <div className="grid gap-4 lg:grid-cols-[1.15fr_.85fr]">
+            <div className="space-y-4">
+              <UpcomingPanel fr={fr} base={base} summary={summary} month={month} show={show} onSaved={refresh} />
+              <Transactions fr={fr} base={base} summary={summary} onSaved={refresh} />
+            </div>
+            <div className="space-y-4">
+              <Recurrings fr={fr} base={base} summary={summary} month={month} onSaved={refresh} onAdd={() => setAdding({ kind: "income", frequency: "biweekly" })} />
+              <Debts fr={fr} base={base} summary={summary} onSaved={refresh} onPay={(debt) => setAdding({ kind: "debt_payment", debtId: debt.id })} />
+              <Budgets fr={fr} base={base} summary={summary} show={show} onSaved={refresh} />
+            </div>
+          </div>
+        </>
+      ) : yearData.isLoading ? (
+        <SkeletonCard rows={8} />
+      ) : yearData.isError || !yearData.data ? (
+        <ErrorState title={tr(fr, "Année indisponible", "Year unavailable")} description={errorMessage(yearData.error)} onRetry={() => void yearData.refetch()} />
+      ) : (
+        <YearView
+          fr={fr}
+          data={yearData.data}
+          show={show}
+          onOpenMonth={(value) => {
+            setMonth(value);
+            setView("month");
+          }}
+        />
+      )}
 
-      <div className="grid gap-4 lg:grid-cols-[1.1fr_.9fr]">
-        <div className="space-y-4">
-          <QuickAdd fr={fr} base={base} summary={summary} prefill={prefill} onDone={() => { setPrefill(null); void refresh(); }} />
-          <Budgets fr={fr} base={base} summary={summary} show={show} onSaved={refresh} />
-          <Transactions fr={fr} base={base} summary={summary} onSaved={refresh} />
-        </div>
-        <div className="space-y-4">
-          <Recurrings fr={fr} base={base} summary={summary} month={month} onSaved={refresh} />
-          <Debts fr={fr} base={base} summary={summary} onSaved={refresh} onPay={(debt) => setPrefill({ kind: "debt_payment", debtId: debt.id })} />
-          <Trend fr={fr} summary={summary} show={show} />
-        </div>
-      </div>
+      {adding ? (
+        <AddDialog
+          fr={fr}
+          base={base}
+          summary={summary}
+          preset={adding}
+          onClose={() => setAdding(null)}
+          onDone={() => {
+            setAdding(null);
+            void refresh();
+          }}
+        />
+      ) : null}
     </main>
   );
 }
@@ -205,111 +339,213 @@ function Panel({ title, icon, action, children }: { title: string; icon: ReactNo
 const selectClass =
   "h-9 w-full rounded-md border border-border-strong bg-surface-1 px-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-ring";
 
-function Totals({ fr, summary, show }: { fr: boolean; summary: Summary; show: (usd: number) => string }) {
+function Totals({ fr, summary, show, isFuture }: { fr: boolean; summary: Summary; show: (usd: number) => string; isFuture: boolean }) {
   const { totals } = summary;
-  const remainingGood = totals.remainingUsd >= 0;
+  const projected = totals.projectedRemainingUsd;
   const percent = Math.min(100, totals.spentPercent ?? (totals.outUsd > 0 ? 100 : 0));
+  const card = "rounded-2xl border border-border bg-surface-1 p-4";
+  const caption = "flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted";
   return (
-    <section className="grid gap-3 sm:grid-cols-3">
-      <div className="rounded-2xl border border-border bg-surface-1 p-4">
-        <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted">
+    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className={card}>
+        <p className={caption}>
           <ArrowDownCircle className="size-4 text-good" />
-          {tr(fr, "Entrées", "Money in")}
+          {tr(fr, "Reçu", "Received")}
         </p>
         <p className="mt-1 text-2xl font-semibold tabular-nums text-ink">{show(totals.inUsd)}</p>
-        {totals.debtReceivedUsd > 0 ? (
-          <p className="text-xs text-ink-secondary">{tr(fr, "dont remboursements reçus", "incl. repayments received")} {show(totals.debtReceivedUsd)}</p>
-        ) : null}
+        <p className="text-xs text-ink-secondary">
+          {totals.plannedInUsd > 0 ? `+ ${show(totals.plannedInUsd)} ${tr(fr, "à venir", "to come")}` : tr(fr, "Rien d’autre prévu", "Nothing else planned")}
+        </p>
       </div>
-      <div className="rounded-2xl border border-border bg-surface-1 p-4">
-        <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted">
+      <div className={card}>
+        <p className={caption}>
           <ArrowUpCircle className="size-4 text-critical" />
-          {tr(fr, "Sorties", "Money out")}
+          {tr(fr, "Dépensé", "Spent")}
         </p>
         <p className="mt-1 text-2xl font-semibold tabular-nums text-ink">{show(totals.outUsd)}</p>
         <p className="text-xs text-ink-secondary">
-          {tr(fr, "Dépenses", "Expenses")} {show(totals.expenseUsd)} · {tr(fr, "Dettes", "Debts")} {show(totals.debtPaidUsd)}
+          {totals.plannedOutUsd > 0 ? `+ ${show(totals.plannedOutUsd)} ${tr(fr, "encore à payer", "still to pay")}` : `${tr(fr, "Dettes", "Debts")} ${show(totals.debtPaidUsd)}`}
         </p>
       </div>
-      <div className={`rounded-2xl border p-4 ${remainingGood ? "border-good/30 bg-good/[.06]" : "border-critical/30 bg-critical/[.06]"}`}>
-        <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{tr(fr, "Il reste", "Left")}</p>
-        <p className={`mt-1 text-2xl font-semibold tabular-nums ${remainingGood ? "text-good" : "text-critical"}`}>{show(totals.remainingUsd)}</p>
+      <div className={card}>
+        <p className={caption}>
+          <Wallet className="size-4 text-brand" />
+          {isFuture ? tr(fr, "Reste (déjà saisi)", "Left (entered)") : tr(fr, "Reste aujourd’hui", "Left today")}
+        </p>
+        <p className={`mt-1 text-2xl font-semibold tabular-nums ${totals.remainingUsd >= 0 ? "text-ink" : "text-critical"}`}>{show(totals.remainingUsd)}</p>
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-3">
           <div className={`h-full rounded-full ${percent >= 90 ? "bg-critical" : percent >= 70 ? "bg-warning" : "bg-good"}`} style={{ width: `${percent}%` }} />
         </div>
         <p className="mt-1 text-xs text-ink-secondary">
-          {totals.spentPercent === null
-            ? tr(fr, "Ajoutez vos revenus du mois.", "Add this month's income.")
-            : tr(fr, `${totals.spentPercent} % de vos entrées déjà dépensés`, `${totals.spentPercent}% of your income already spent`)}
+          {totals.spentPercent === null ? tr(fr, "Aucun revenu reçu pour l’instant.", "No income received yet.") : tr(fr, `${totals.spentPercent} % des entrées dépensés`, `${totals.spentPercent}% of income spent`)}
         </p>
+      </div>
+      <div className={`rounded-2xl border p-4 ${projected >= 0 ? "border-good/30 bg-good/[.07]" : "border-critical/30 bg-critical/[.07]"}`}>
+        <p className={caption}>
+          <CalendarClock className="size-4" />
+          {tr(fr, "Fin du mois (prévu)", "End of month (forecast)")}
+        </p>
+        <p className={`mt-1 text-2xl font-semibold tabular-nums ${projected >= 0 ? "text-good" : "text-critical"}`}>{show(projected)}</p>
+        <p className="text-xs text-ink-secondary">{tr(fr, "Reçu + à venir − dépensé − à payer", "Received + to come − spent − to pay")}</p>
       </div>
     </section>
   );
 }
 
-function QuickAdd({
+/** Next paychecks, rent, subscriptions… of the month, like a calendar. */
+function UpcomingPanel({ fr, base, summary, month, show, onSaved }: { fr: boolean; base: string; summary: Summary; month: string; show: (usd: number) => string; onSaved: () => void }) {
+  const record = useMutation({
+    mutationFn: (id: string) => post(`${base}/recurring/${id}/record?month=${month}`, {}),
+    onSuccess: () => {
+      toast.success(tr(fr, "Enregistré.", "Recorded."));
+      onSaved();
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+  return (
+    <Panel title={tr(fr, "À venir ce mois", "Coming up this month")} icon={<CalendarDays className="size-4" />}>
+      {summary.upcoming.length === 0 ? (
+        <p className="text-sm text-ink-secondary">
+          {tr(fr, "Rien de prévu. Ajoutez votre paie (toutes les 2 semaines) et vos dépenses mensuelles avec « Ajouter ».", "Nothing planned. Add your paycheck (every 2 weeks) and monthly expenses with “Add”.")}
+        </p>
+      ) : (
+        <ul className="space-y-2">
+          {summary.upcoming.map((item) => (
+            <li key={`${item.recurringId}-${item.on}`} className="flex items-center gap-3 rounded-xl border border-border px-3 py-2">
+              <span className={`grid w-12 shrink-0 place-items-center rounded-lg py-1 text-center leading-none ${item.incoming ? "bg-good/10 text-good" : "bg-surface-2 text-ink"}`}>
+                <span className="text-lg font-bold tabular-nums">{Number(item.on.slice(8, 10))}</span>
+                <span className="text-[10px] font-semibold uppercase">{dateLabel(item.on, fr, { month: "short" })}</span>
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-ink">{item.label}</p>
+                <p className="truncate text-xs text-ink-muted">{[frequencyLabel(item.frequency, fr), item.debtName ?? item.categoryName].filter(Boolean).join(" · ")}</p>
+              </div>
+              <span className={`text-sm font-semibold tabular-nums ${item.incoming ? "text-good" : "text-ink"}`}>
+                {item.incoming ? "+" : "−"}
+                {show(item.amountUsd)}
+              </span>
+              {item.overdue ? (
+                <Button size="sm" variant="outline" loading={record.isPending && record.variables === item.recurringId} onClick={() => record.mutate(item.recurringId)}>
+                  {item.incoming ? tr(fr, "Reçu ?", "Received?") : tr(fr, "Payé ?", "Paid?")}
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+/** Dates of a series, for the preview in the add window. */
+function previewDates(frequency: Frequency, start: string, count: number) {
+  if (!start || frequency === "once") return [];
+  const out: string[] = [];
+  const date = new Date(`${start}T00:00:00Z`);
+  const day = Math.min(date.getUTCDate(), 28);
+  for (let index = 0; index < count; index++) {
+    if (frequency === "monthly") {
+      const next = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + index, index === 0 ? date.getUTCDate() : day));
+      out.push(next.toISOString().slice(0, 10));
+    } else {
+      out.push(new Date(date.getTime() + index * (frequency === "weekly" ? 7 : 14) * 86_400_000).toISOString().slice(0, 10));
+    }
+  }
+  return out;
+}
+
+function AddDialog({
   fr,
   base,
   summary,
-  prefill,
+  preset,
+  onClose,
   onDone,
 }: {
   fr: boolean;
   base: string;
   summary: Summary;
-  prefill: { kind: Kind; debtId?: string } | null;
+  preset: AddPreset;
+  onClose: () => void;
   onDone: () => void;
 }) {
-  const [kind, setKind] = useState<Kind>("expense");
+  const [kind, setKind] = useState<Kind>(preset.kind);
+  const [frequency, setFrequency] = useState<Frequency>(preset.frequency ?? "once");
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState<Currency>(summary.settings.displayCurrency);
   const [categoryId, setCategoryId] = useState("");
-  const [debtId, setDebtId] = useState("");
+  const [debtId, setDebtId] = useState(preset.debtId ?? "");
   const [date, setDate] = useState(todayIso);
-  const [note, setNote] = useState("");
-  const [seen, setSeen] = useState<typeof prefill>(null);
-  if (prefill && prefill !== seen) {
-    setSeen(prefill);
-    setKind(prefill.kind);
-    setDebtId(prefill.debtId ?? "");
-  }
+  const [endsOn, setEndsOn] = useState("");
+  const [label, setLabel] = useState("");
+  const [autoRecord, setAutoRecord] = useState(true);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const repeats = frequency !== "once";
+  const value = Number(amount.replace(",", "."));
   const categories = summary.categories.filter((category) => category.kind === (kind === "income" ? "income" : "expense"));
   const openDebts = summary.debts.filter((debt) => !debt.closed);
+  const preview = previewDates(frequency, date, 4);
+  const perMonth = value > 0 ? (frequency === "biweekly" ? (value * 26) / 12 : frequency === "weekly" ? (value * 52) / 12 : value) : 0;
   const save = useMutation({
     mutationFn: () =>
-      post(`${base}/transactions`, {
-        kind,
-        amount: Number(amount.replace(",", ".")),
-        currency,
-        categoryId: kind === "debt_payment" ? null : categoryId || null,
-        debtId: kind === "debt_payment" ? debtId || null : null,
-        occurredOn: date,
-        note: note.trim() || null,
-      }),
+      repeats
+        ? post(`${base}/recurring`, {
+            kind,
+            label: label.trim() || (kind === "income" ? tr(fr, "Paie", "Paycheck") : (categories.find((item) => item.id === categoryId)?.name ?? tr(fr, "Paiement", "Payment"))),
+            amount: value,
+            currency,
+            categoryId: kind === "debt_payment" ? null : categoryId || null,
+            debtId: kind === "debt_payment" ? debtId || null : null,
+            frequency,
+            startOn: date,
+            dayOfMonth: Number(date.slice(8, 10)) || 1,
+            endsOn: endsOn || null,
+            autoRecord,
+          })
+        : post(`${base}/transactions`, {
+            kind,
+            amount: value,
+            currency,
+            categoryId: kind === "debt_payment" ? null : categoryId || null,
+            debtId: kind === "debt_payment" ? debtId || null : null,
+            occurredOn: date,
+            note: label.trim() || null,
+          }),
     onSuccess: () => {
-      toast.success(tr(fr, "Enregistré.", "Saved."));
-      setAmount("");
-      setNote("");
+      toast.success(repeats ? tr(fr, "Ajouté : calculé automatiquement à chaque date.", "Added: calculated automatically on each date.") : tr(fr, "Enregistré.", "Saved."));
       onDone();
     },
     onError: (error) => toast.error(errorMessage(error)),
   });
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!(Number(amount.replace(",", ".")) > 0)) return toast.error(tr(fr, "Entrez un montant.", "Enter an amount."));
+    if (!(value > 0)) return toast.error(tr(fr, "Entrez un montant.", "Enter an amount."));
     if (kind === "debt_payment" && !debtId) return toast.error(tr(fr, "Choisissez la dette.", "Choose the debt."));
+    if (!date) return toast.error(tr(fr, "Choisissez la date.", "Choose the date."));
     save.mutate();
   };
-  const tabs: { value: Kind; label: string }[] = [
+  const kinds: { value: Kind; label: string }[] = [
     { value: "expense", label: tr(fr, "Dépense", "Expense") },
     { value: "income", label: tr(fr, "Revenu", "Income") },
     { value: "debt_payment", label: tr(fr, "Dette / crédit", "Debt / credit") },
   ];
+  const frequencies: Frequency[] = ["once", "monthly", "biweekly", "weekly"];
   return (
-    <Panel title={tr(fr, "Ajouter", "Add")} icon={<Plus className="size-4" />}>
-      <form className="space-y-3" onSubmit={submit}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-3 backdrop-blur-sm" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <form onSubmit={submit} className="max-h-[92dvh] w-full max-w-lg space-y-3 overflow-y-auto rounded-2xl border border-border bg-surface-1 p-5 shadow-2xl">
+        <div className="flex items-center gap-2">
+          <Plus className="size-4 text-brand" />
+          <h2 className="flex-1 text-base font-semibold text-ink">{tr(fr, "Ajouter", "Add")}</h2>
+          <button type="button" className="rounded-lg p-1 text-ink-muted hover:bg-surface-2 hover:text-ink" onClick={onClose} aria-label={tr(fr, "Fermer", "Close")}>
+            <X className="size-4" />
+          </button>
+        </div>
         <div className="grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1">
-          {tabs.map((tab) => (
+          {kinds.map((tab) => (
             <button
               key={tab.value}
               type="button"
@@ -325,7 +561,7 @@ function QuickAdd({
         </div>
         <div className="grid grid-cols-[1fr_auto] gap-2">
           <Field label={tr(fr, "Montant", "Amount")} required>
-            <Input inputMode="decimal" placeholder="0" value={amount} onChange={(event) => setAmount(event.target.value)} />
+            <Input autoFocus inputMode="decimal" placeholder="0" value={amount} onChange={(event) => setAmount(event.target.value)} />
           </Field>
           <Field label={tr(fr, "Devise", "Currency")}>
             <select className={selectClass} value={currency} onChange={(event) => setCurrency(event.target.value as Currency)}>
@@ -335,7 +571,7 @@ function QuickAdd({
           </Field>
         </div>
         {kind === "debt_payment" ? (
-          <Field label={tr(fr, "Dette ou crédit", "Debt or credit")} required hint={openDebts.length ? undefined : tr(fr, "Ajoutez d’abord une dette à droite.", "Add a debt first.")}>
+          <Field label={tr(fr, "Dette ou crédit", "Debt or credit")} required hint={openDebts.length ? undefined : tr(fr, "Ajoutez d’abord une dette (Dettes et crédits).", "Add a debt first.")}>
             <select className={selectClass} value={debtId} onChange={(event) => setDebtId(event.target.value)}>
               <option value="">{tr(fr, "Choisir…", "Choose…")}</option>
               {openDebts.map((debt) => (
@@ -358,20 +594,80 @@ function QuickAdd({
             </select>
           </Field>
         )}
-        <div className="grid grid-cols-2 gap-2">
-          <Field label={tr(fr, "Date", "Date")}>
-            <Input type="date" value={date} max={todayIso()} onChange={(event) => setDate(event.target.value)} />
-          </Field>
-          <Field label={tr(fr, "Note", "Note")}>
-            <Input placeholder={tr(fr, "Ex. plein d’essence", "e.g. fuel")} value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} />
-          </Field>
+        <div>
+          <p className="mb-1 text-xs font-semibold text-ink-secondary">{tr(fr, "Fréquence", "Frequency")}</p>
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1 sm:grid-cols-4">
+            {frequencies.map((item) => (
+              <button
+                key={item}
+                type="button"
+                onClick={() => setFrequency(item)}
+                className={`rounded-lg px-2 py-1.5 text-xs font-semibold transition ${frequency === item ? "bg-surface-1 text-ink shadow-sm" : "text-ink-secondary hover:text-ink"}`}
+              >
+                {frequencyLabel(item, fr)}
+              </button>
+            ))}
+          </div>
         </div>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label={repeats ? tr(fr, "Première date", "First date") : tr(fr, "Date", "Date")} required>
+            <Input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+          </Field>
+          {repeats ? (
+            <Field label={tr(fr, "Jusqu’au (facultatif)", "Until (optional)")}>
+              <Input type="date" value={endsOn} min={date} onChange={(event) => setEndsOn(event.target.value)} />
+            </Field>
+          ) : (
+            <Field label={tr(fr, "Note", "Note")}>
+              <Input placeholder={tr(fr, "Ex. plein d’essence", "e.g. fuel")} value={label} maxLength={500} onChange={(event) => setLabel(event.target.value)} />
+            </Field>
+          )}
+        </div>
+        {repeats ? (
+          <>
+            <Field label={tr(fr, "Nom", "Name")}>
+              <Input
+                placeholder={kind === "income" ? tr(fr, "Ex. Paie Transdev", "e.g. Paycheck") : tr(fr, "Ex. Loyer, carburant, abonnement", "e.g. Rent")}
+                value={label}
+                maxLength={120}
+                onChange={(event) => setLabel(event.target.value)}
+              />
+            </Field>
+            <label className="flex items-start gap-2 rounded-xl border border-border p-3 text-sm text-ink">
+              <input type="checkbox" className="mt-0.5" checked={autoRecord} onChange={(event) => setAutoRecord(event.target.checked)} />
+              <span>
+                <span className="font-semibold">{tr(fr, "Calcul automatique", "Automatic")}</span>
+                <span className="block text-xs text-ink-secondary">
+                  {tr(fr, "Enregistré tout seul à chaque date. Décochez pour confirmer vous-même (« Reçu ? »).", "Recorded by itself on each date. Untick to confirm yourself.")}
+                </span>
+              </span>
+            </label>
+            {preview.length ? (
+              <div className="rounded-xl bg-brand/[.06] p-3 text-xs text-ink">
+                <p className="font-semibold">{tr(fr, "Prochaines dates", "Next dates")}</p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {preview.map((item) => (
+                    <span key={item} className="rounded-full bg-surface-1 px-2 py-0.5 font-medium tabular-nums shadow-sm">
+                      {dateLabel(item, fr, { day: "numeric", month: "short", year: "numeric" })}
+                    </span>
+                  ))}
+                  <span className="px-1 text-ink-muted">…</span>
+                </div>
+                {perMonth > 0 && frequency !== "monthly" ? (
+                  <p className="mt-2 text-ink-secondary">
+                    ≈ {money(perMonth, currency)} {tr(fr, "par mois en moyenne", "per month on average")}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </>
+        ) : null}
         <Button type="submit" className="w-full" loading={save.isPending}>
           <Check className="size-4" />
           {tr(fr, "Enregistrer", "Save")}
         </Button>
       </form>
-    </Panel>
+    </div>
   );
 }
 
@@ -717,37 +1013,17 @@ function Debts({ fr, base, summary, onSaved, onPay }: { fr: boolean; base: strin
   );
 }
 
-function Recurrings({ fr, base, summary, month, onSaved }: { fr: boolean; base: string; summary: Summary; month: string; onSaved: () => void }) {
-  const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ kind: "expense" as Kind, label: "", amount: "", currency: summary.settings.displayCurrency as Currency, categoryId: "", debtId: "", dayOfMonth: "1" });
-  const create = useMutation({
-    mutationFn: () =>
-      post(`${base}/recurring`, {
-        kind: form.kind,
-        label: form.label.trim(),
-        amount: Number(form.amount.replace(",", ".")),
-        currency: form.currency,
-        categoryId: form.kind === "debt_payment" ? null : form.categoryId || null,
-        debtId: form.kind === "debt_payment" ? form.debtId || null : null,
-        dayOfMonth: Number(form.dayOfMonth) || 1,
-      }),
-    onSuccess: () => {
-      setOpen(false);
-      setForm((current) => ({ ...current, label: "", amount: "" }));
-      onSaved();
-    },
-    onError: (error) => toast.error(errorMessage(error)),
-  });
+function Recurrings({ fr, base, summary, month, onSaved, onAdd }: { fr: boolean; base: string; summary: Summary; month: string; onSaved: () => void; onAdd: () => void }) {
   const record = useMutation({
     mutationFn: (id: string) => post(`${base}/recurring/${id}/record?month=${month}`, {}),
     onSuccess: () => {
-      toast.success(tr(fr, "Enregistré pour ce mois.", "Recorded for this month."));
+      toast.success(tr(fr, "Enregistré.", "Recorded."));
       onSaved();
     },
     onError: (error) => toast.error(errorMessage(error)),
   });
-  const toggle = useMutation({
-    mutationFn: (row: Recurring) => patch(`${base}/recurring/${row.id}`, { active: !row.active }),
+  const update = useMutation({
+    mutationFn: ({ id, body }: { id: string; body: Record<string, unknown> }) => patch(`${base}/recurring/${id}`, body),
     onSuccess: onSaved,
     onError: (error) => toast.error(errorMessage(error)),
   });
@@ -756,104 +1032,52 @@ function Recurrings({ fr, base, summary, month, onSaved }: { fr: boolean; base: 
     onSuccess: onSaved,
     onError: (error) => toast.error(errorMessage(error)),
   });
-  const categories = summary.categories.filter((category) => category.kind === (form.kind === "income" ? "income" : "expense"));
-  const pending = summary.recurring.filter((row) => row.active && !row.doneThisMonth);
-  const pendingOutUsd = pending
-    .filter((row) => row.kind !== "income")
-    .reduce((sum, row) => sum + (row.currency === "USD" ? row.amount : row.amount / summary.settings.cdfPerUsd), 0);
-  const recurringLabel = useMemo(
-    () => ({ income: tr(fr, "Revenu", "Income"), expense: tr(fr, "Dépense", "Expense"), debt_payment: tr(fr, "Dette", "Debt") }),
-    [fr],
-  );
   return (
     <Panel
-      title={tr(fr, "Chaque mois", "Every month")}
+      title={tr(fr, "Paies et paiements réguliers", "Paychecks and regular payments")}
       icon={<Repeat className="size-4" />}
       action={
-        <button type="button" className="text-xs font-semibold text-brand" onClick={() => setOpen((value) => !value)}>
-          {open ? tr(fr, "Fermer", "Close") : tr(fr, "+ Récurrent", "+ Recurring")}
+        <button type="button" className="text-xs font-semibold text-brand" onClick={onAdd}>
+          {tr(fr, "+ Ajouter", "+ Add")}
         </button>
       }
     >
-      {pendingOutUsd > 0 ? (
-        <p className="mb-3 rounded-xl bg-brand/[.07] px-3 py-2 text-sm text-ink">
-          {tr(fr, "Encore à payer ce mois", "Still to pay this month")} : <b className="tabular-nums">{money(pendingOutUsd, "USD")}</b>
-        </p>
-      ) : null}
-      {open ? (
-        <form
-          className="mb-3 space-y-2 rounded-xl border border-border p-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!form.label.trim() || !(Number(form.amount.replace(",", ".")) > 0)) return toast.error(tr(fr, "Nom et montant requis.", "Name and amount required."));
-            if (form.kind === "debt_payment" && !form.debtId) return toast.error(tr(fr, "Choisissez la dette.", "Choose the debt."));
-            create.mutate();
-          }}
-        >
-          <select className={selectClass} value={form.kind} onChange={(event) => setForm({ ...form, kind: event.target.value as Kind, categoryId: "" })}>
-            <option value="expense">{tr(fr, "Dépense (loyer, abonnement…)", "Expense (rent, subscription…)")}</option>
-            <option value="income">{tr(fr, "Revenu (salaire…)", "Income (salary…)")}</option>
-            <option value="debt_payment">{tr(fr, "Remboursement de dette", "Debt repayment")}</option>
-          </select>
-          <Input placeholder={tr(fr, "Nom (ex. Loyer)", "Name (e.g. Rent)")} value={form.label} maxLength={120} onChange={(event) => setForm({ ...form, label: event.target.value })} />
-          <div className="grid grid-cols-[1fr_auto_5rem] gap-2">
-            <Input inputMode="decimal" placeholder={tr(fr, "Montant", "Amount")} value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} />
-            <select className={selectClass} value={form.currency} onChange={(event) => setForm({ ...form, currency: event.target.value as Currency })}>
-              <option value="USD">$</option>
-              <option value="CDF">FC</option>
-            </select>
-            <Input type="number" min={1} max={28} title={tr(fr, "Jour du mois", "Day of month")} value={form.dayOfMonth} onChange={(event) => setForm({ ...form, dayOfMonth: event.target.value })} />
-          </div>
-          {form.kind === "debt_payment" ? (
-            <select className={selectClass} value={form.debtId} onChange={(event) => setForm({ ...form, debtId: event.target.value })}>
-              <option value="">{tr(fr, "Dette…", "Debt…")}</option>
-              {summary.debts.filter((debt) => !debt.closed).map((debt) => (
-                <option key={debt.id} value={debt.id}>
-                  {debt.name}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <select className={selectClass} value={form.categoryId} onChange={(event) => setForm({ ...form, categoryId: event.target.value })}>
-              <option value="">{tr(fr, "Catégorie…", "Category…")}</option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
-          )}
-          <Button type="submit" size="sm" className="w-full" loading={create.isPending}>
-            {tr(fr, "Ajouter", "Add")}
-          </Button>
-        </form>
-      ) : null}
       {summary.recurring.length === 0 ? (
         <p className="text-sm text-ink-secondary">
-          {tr(fr, "Ajoutez votre salaire, loyer, abonnements… pour les retrouver chaque mois.", "Add your salary, rent, subscriptions… to find them every month.")}
+          {tr(fr, "Ajoutez votre paie (toutes les 2 semaines), loyer, carburant… : calculés automatiquement à chaque date.", "Add your paycheck (every 2 weeks), rent, fuel…: calculated automatically on each date.")}
         </p>
       ) : (
         <ul className="space-y-2">
           {summary.recurring.map((row) => (
             <li key={row.id} className={`flex items-center gap-2 rounded-xl border border-border px-3 py-2 ${row.active ? "" : "opacity-50"}`}>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-ink">{row.label}</p>
+                <p className="flex items-center gap-1.5 truncate text-sm font-medium text-ink">
+                  {row.label}
+                  {row.autoRecord && row.active ? <span className="rounded bg-brand/10 px-1.5 text-[10px] font-bold uppercase text-brand">Auto</span> : null}
+                </p>
                 <p className="truncate text-xs text-ink-muted">
-                  {[recurringLabel[row.kind], `${tr(fr, "le", "on the")} ${row.dayOfMonth}`, row.debtName ?? row.categoryName].filter(Boolean).join(" · ")}
+                  {[
+                    frequencyLabel(row.frequency, fr),
+                    row.nextOn ? `${tr(fr, "prochain", "next")} ${dateLabel(row.nextOn, fr)}` : null,
+                    row.endsOn ? `${tr(fr, "jusqu’au", "until")} ${dateLabel(row.endsOn, fr)}` : null,
+                    row.debtName ?? row.categoryName,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </p>
               </div>
               <span className={`text-sm font-semibold tabular-nums ${row.kind === "income" ? "text-good" : "text-ink"}`}>{money(row.amount, row.currency)}</span>
-              {row.doneThisMonth ? (
-                <span className="flex items-center gap-1 rounded-lg bg-good/10 px-2 py-1 text-xs font-semibold text-good">
-                  <Check className="size-3.5" />
-                  {row.kind === "income" ? tr(fr, "Reçu", "Received") : tr(fr, "Payé", "Paid")}
-                </span>
-              ) : row.active ? (
+              {!row.autoRecord && row.active && !row.doneThisMonth ? (
                 <Button size="sm" variant="outline" loading={record.isPending && record.variables === row.id} onClick={() => record.mutate(row.id)}>
                   {row.kind === "income" ? tr(fr, "Reçu ?", "Received?") : tr(fr, "Payé ?", "Paid?")}
                 </Button>
               ) : null}
-              <button type="button" className="rounded p-1 text-ink-muted hover:text-ink" title={row.active ? tr(fr, "Mettre en pause", "Pause") : tr(fr, "Réactiver", "Resume")} onClick={() => toggle.mutate(row)}>
+              <button
+                type="button"
+                className="rounded p-1 text-ink-muted hover:text-ink"
+                title={row.active ? tr(fr, "Mettre en pause", "Pause") : tr(fr, "Réactiver", "Resume")}
+                onClick={() => update.mutate({ id: row.id, body: { active: !row.active } })}
+              >
                 {row.active ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
               </button>
               <button
@@ -861,7 +1085,7 @@ function Recurrings({ fr, base, summary, month, onSaved }: { fr: boolean; base: 
                 className="rounded p-1 text-ink-muted hover:text-critical"
                 aria-label={tr(fr, "Supprimer", "Delete")}
                 onClick={async () => {
-                  if (await confirmDialog({ title: tr(fr, "Supprimer ce récurrent ?", "Delete this recurring entry?"), message: tr(fr, "Les mouvements déjà enregistrés restent.", "Entries already recorded stay."), tone: "danger", confirmLabel: tr(fr, "Supprimer", "Delete") }))
+                  if (await confirmDialog({ title: tr(fr, "Supprimer ce paiement régulier ?", "Delete this regular payment?"), message: tr(fr, "Les mouvements déjà enregistrés restent.", "Entries already recorded stay."), tone: "danger", confirmLabel: tr(fr, "Supprimer", "Delete") }))
                     remove.mutate(row.id);
                 }}
               >
@@ -875,28 +1099,165 @@ function Recurrings({ fr, base, summary, month, onSaved }: { fr: boolean; base: 
   );
 }
 
-function Trend({ fr, summary, show }: { fr: boolean; summary: Summary; show: (usd: number) => string }) {
-  if (summary.history.length < 2) return null;
-  const max = Math.max(1, ...summary.history.flatMap((row) => [row.inUsd, row.outUsd]));
+/** The whole year: money in and out per month, recorded and planned, pay days. */
+function YearView({ fr, data, show, onOpenMonth }: { fr: boolean; data: YearData; show: (usd: number) => string; onOpenMonth: (month: string) => void }) {
+  const { totals } = data;
+  const max = Math.max(1, ...data.months.flatMap((row) => [row.totalInUsd, row.totalOutUsd]));
+  const monthName = (month: string, format: "short" | "long" = "short") => new Date(`${month}-01T00:00:00Z`).toLocaleDateString(fr ? "fr-FR" : "en-US", { month: format, timeZone: "UTC" });
+  const current = thisMonth();
+  const card = "rounded-2xl border border-border bg-surface-1 p-4";
+  const caption = "text-xs font-semibold uppercase tracking-wide text-ink-muted";
+  const topCategories = data.categories.slice(0, 8);
+  const categoryMax = Math.max(1, ...topCategories.map((row) => row.usd));
   return (
-    <Panel title={tr(fr, "6 derniers mois", "Last 6 months")} icon={<CalendarClock className="size-4" />}>
-      <ul className="space-y-2">
-        {summary.history.map((row) => (
-          <li key={row.month} className="text-xs">
-            <div className="flex justify-between text-ink-secondary">
-              <span className="capitalize">{new Date(`${row.month}-01T00:00:00Z`).toLocaleDateString(fr ? "fr-FR" : "en-US", { month: "short", year: "2-digit", timeZone: "UTC" })}</span>
-              <span className={row.inUsd - row.outUsd >= 0 ? "text-good" : "text-critical"}>{show(row.inUsd - row.outUsd)}</span>
-            </div>
-            <div className="mt-0.5 h-1.5 rounded-full bg-good/70" style={{ width: `${(row.inUsd / max) * 100}%` }} />
-            <div className="mt-0.5 h-1.5 rounded-full bg-critical/60" style={{ width: `${(row.outUsd / max) * 100}%` }} />
-          </li>
-        ))}
-      </ul>
-      <p className="mt-2 flex gap-3 text-[11px] text-ink-muted">
-        <span className="flex items-center gap-1"><span className="size-2 rounded-full bg-good/70" />{tr(fr, "Entrées", "In")}</span>
-        <span className="flex items-center gap-1"><span className="size-2 rounded-full bg-critical/60" />{tr(fr, "Sorties", "Out")}</span>
-      </p>
-    </Panel>
+    <div className="space-y-4">
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className={card}>
+          <p className={caption}>{tr(fr, `Reçu en ${data.year}`, `Received in ${data.year}`)}</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums text-good">{show(totals.inUsd)}</p>
+          <p className="text-xs text-ink-secondary">
+            {show(totals.recordedInUsd)} {tr(fr, "reçu", "received")} · {show(totals.plannedInUsd)} {tr(fr, "prévu", "planned")}
+          </p>
+        </div>
+        <div className={card}>
+          <p className={caption}>{tr(fr, `Dépensé en ${data.year}`, `Spent in ${data.year}`)}</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums text-ink">{show(totals.outUsd)}</p>
+          <p className="text-xs text-ink-secondary">
+            {show(totals.recordedOutUsd)} {tr(fr, "payé", "paid")} · {show(totals.plannedOutUsd)} {tr(fr, "prévu", "planned")}
+          </p>
+        </div>
+        <div className={`rounded-2xl border p-4 ${totals.balanceUsd >= 0 ? "border-good/30 bg-good/[.07]" : "border-critical/30 bg-critical/[.07]"}`}>
+          <p className={caption}>{tr(fr, "Il reste sur l’année", "Left for the year")}</p>
+          <p className={`mt-1 text-2xl font-semibold tabular-nums ${totals.balanceUsd >= 0 ? "text-good" : "text-critical"}`}>{show(totals.balanceUsd)}</p>
+          <p className="text-xs text-ink-secondary">{tr(fr, "Reçu − dépensé (réel + prévu)", "Received − spent (actual + planned)")}</p>
+        </div>
+        <div className={card}>
+          <p className={caption}>{tr(fr, "Dépense moyenne / mois", "Average spend / month")}</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums text-ink">{show(totals.averageMonthlyOutUsd)}</p>
+          <p className="text-xs text-ink-secondary">{tr(fr, `${data.paydays.length} paie(s) dans l’année`, `${data.paydays.length} paycheck(s) this year`)}</p>
+        </div>
+      </section>
+
+      <Panel title={tr(fr, `Mois par mois — ${data.year}`, `Month by month — ${data.year}`)} icon={<CalendarDays className="size-4" />}>
+        <div className="flex h-56 items-end gap-1.5 sm:gap-3">
+          {data.months.map((row) => (
+            <button key={row.month} type="button" onClick={() => onOpenMonth(row.month)} className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" title={`${monthName(row.month, "long")} : +${show(row.totalInUsd)} / −${show(row.totalOutUsd)}`}>
+              <div className="flex w-full flex-1 items-end justify-center gap-0.5">
+                {[
+                  { recorded: row.inUsd, planned: row.plannedInUsd, color: "bg-good" },
+                  { recorded: row.outUsd, planned: row.plannedOutUsd, color: "bg-critical" },
+                ].map((bar, index) => (
+                  <div key={index} className="flex h-full w-1/2 max-w-5 flex-col justify-end">
+                    <div className={`${bar.color} rounded-t opacity-35`} style={{ height: `${(bar.planned / max) * 100}%` }} />
+                    <div className={`${bar.color} ${bar.planned ? "" : "rounded-t"}`} style={{ height: `${(bar.recorded / max) * 100}%` }} />
+                  </div>
+                ))}
+              </div>
+              <span className={`text-[11px] font-semibold capitalize ${row.month === current ? "text-brand" : "text-ink-muted"} group-hover:text-ink`}>{monthName(row.month)}</span>
+            </button>
+          ))}
+        </div>
+        <p className="mt-3 flex flex-wrap gap-4 text-[11px] text-ink-muted">
+          <span className="flex items-center gap-1"><span className="size-2.5 rounded-sm bg-good" />{tr(fr, "Reçu", "Received")}</span>
+          <span className="flex items-center gap-1"><span className="size-2.5 rounded-sm bg-critical" />{tr(fr, "Dépensé", "Spent")}</span>
+          <span className="flex items-center gap-1"><span className="size-2.5 rounded-sm bg-ink-muted/35" />{tr(fr, "Clair = prévu", "Light = planned")}</span>
+          <span>{tr(fr, "Cliquez un mois pour l’ouvrir.", "Click a month to open it.")}</span>
+        </p>
+      </Panel>
+
+      <div className="grid gap-4 lg:grid-cols-[1.25fr_.75fr]">
+        <Panel title={tr(fr, "Tableau de l’année", "Year table")} icon={<Wallet className="size-4" />}>
+          <div className="-mx-4 overflow-x-auto px-4">
+            <table className="w-full min-w-[34rem] text-sm">
+              <thead>
+                <tr className="text-left text-xs uppercase tracking-wide text-ink-muted">
+                  <th className="py-2 font-semibold">{tr(fr, "Mois", "Month")}</th>
+                  <th className="py-2 text-right font-semibold">{tr(fr, "Reçu", "Received")}</th>
+                  <th className="py-2 text-right font-semibold">{tr(fr, "Dépensé", "Spent")}</th>
+                  <th className="py-2 text-right font-semibold">{tr(fr, "Reste", "Left")}</th>
+                  <th className="py-2 text-right font-semibold">{tr(fr, "Cumul", "Running")}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {data.months.map((row) => (
+                  <tr key={row.month} className={`cursor-pointer hover:bg-surface-2 ${row.month === current ? "bg-brand/[.05]" : ""}`} onClick={() => onOpenMonth(row.month)}>
+                    <td className="py-2 font-medium capitalize text-ink">{monthName(row.month, "long")}</td>
+                    <td className="py-2 text-right tabular-nums text-good">
+                      {show(row.totalInUsd)}
+                      {row.plannedInUsd > 0 ? <span className="block text-[11px] text-ink-muted">{tr(fr, "dont prévu", "incl. planned")} {show(row.plannedInUsd)}</span> : null}
+                    </td>
+                    <td className="py-2 text-right tabular-nums text-ink">
+                      {show(row.totalOutUsd)}
+                      {row.plannedOutUsd > 0 ? <span className="block text-[11px] text-ink-muted">{tr(fr, "dont prévu", "incl. planned")} {show(row.plannedOutUsd)}</span> : null}
+                    </td>
+                    <td className={`py-2 text-right font-semibold tabular-nums ${row.balanceUsd >= 0 ? "text-good" : "text-critical"}`}>{show(row.balanceUsd)}</td>
+                    <td className={`py-2 text-right tabular-nums ${row.cumulativeUsd >= 0 ? "text-ink-secondary" : "text-critical"}`}>{show(row.cumulativeUsd)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-border-strong font-semibold">
+                  <td className="py-2 text-ink">{tr(fr, "Total", "Total")}</td>
+                  <td className="py-2 text-right tabular-nums text-good">{show(totals.inUsd)}</td>
+                  <td className="py-2 text-right tabular-nums text-ink">{show(totals.outUsd)}</td>
+                  <td className={`py-2 text-right tabular-nums ${totals.balanceUsd >= 0 ? "text-good" : "text-critical"}`}>{show(totals.balanceUsd)}</td>
+                  <td />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </Panel>
+
+        <div className="space-y-4">
+          <Panel title={tr(fr, "Calendrier des paies", "Pay calendar")} icon={<CalendarDays className="size-4" />}>
+            {data.paydays.length === 0 ? (
+              <p className="text-sm text-ink-secondary">{tr(fr, "Ajoutez votre paie avec « Ajouter » → Revenu → Toutes les 2 semaines.", "Add your paycheck with “Add” → Income → Every 2 weeks.")}</p>
+            ) : (
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
+                {data.months.map((row) => {
+                  const days = data.paydays.filter((item) => item.on.startsWith(row.month));
+                  return (
+                    <div key={row.month} className="rounded-xl border border-border p-2">
+                      <p className="text-[11px] font-semibold uppercase text-ink-muted">{monthName(row.month)}</p>
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {days.length ? (
+                          days.map((item) => (
+                            <span
+                              key={`${item.on}-${item.label}`}
+                              title={`${item.label} · ${show(item.amountUsd)}`}
+                              className={`grid size-7 place-items-center rounded-full text-xs font-bold tabular-nums ${item.recorded ? "bg-good text-white" : "bg-good/15 text-good"}`}
+                            >
+                              {Number(item.on.slice(8, 10))}
+                            </span>
+                          ))
+                        ) : (
+                          <span className="text-xs text-ink-muted">—</span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Panel>
+          {topCategories.length ? (
+            <Panel title={tr(fr, "Où va l’argent", "Where the money goes")} icon={<PiggyBank className="size-4" />}>
+              <ul className="space-y-2">
+                {topCategories.map((row) => (
+                  <li key={row.name} className="text-xs">
+                    <div className="flex justify-between text-ink">
+                      <span className="truncate">{row.name === "—" ? tr(fr, "Sans catégorie", "Uncategorised") : row.name}</span>
+                      <span className="tabular-nums text-ink-secondary">{show(row.usd)}</span>
+                    </div>
+                    <div className="mt-1 h-1.5 rounded-full" style={{ width: `${(row.usd / categoryMax) * 100}%`, background: row.color ?? "#94a3b8" }} />
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          ) : null}
+        </div>
+      </div>
+    </div>
   );
 }
 

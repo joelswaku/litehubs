@@ -17,6 +17,7 @@ import {
   summaryQuery,
   transactionBody,
   transactionUpdateBody,
+  yearQuery,
 } from "./personal-finance.validation";
 
 /** "Mes finances": the workspace owner's private money. Owner only. */
@@ -25,6 +26,7 @@ const base = "/organizations/:orgSlug/personal-finance";
 const owner = [authenticate, requireOrganization, requireOwner];
 
 personalFinanceRoutes.get(base, ...owner, validate({ params: organizationParams, query: summaryQuery }), controller.summary);
+personalFinanceRoutes.get(`${base}/year`, ...owner, validate({ params: organizationParams, query: yearQuery }), controller.year);
 personalFinanceRoutes.put(`${base}/settings`, ...owner, validate({ params: organizationParams, body: settingsBody }), controller.saveSettings);
 
 personalFinanceRoutes.post(`${base}/categories`, ...owner, validate({ params: organizationParams, body: categoryBody }), controller.createCategory);

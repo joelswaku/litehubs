@@ -60,6 +60,176 @@ function monthRange(month?: string) {
   return { key: `${year}-${String(index).padStart(2, "0")}`, start: isoDay(start), end: isoDay(end) };
 }
 
+/* ------------------------------------------------------------------ */
+/* Recurring series: monthly, every two weeks (paycheck), weekly        */
+/* ------------------------------------------------------------------ */
+
+const DAY_MS = 86_400_000;
+const addDays = (iso: string, days: number) => isoDay(new Date(Date.parse(`${iso}T00:00:00Z`) + days * DAY_MS));
+const todayIso = () => isoDay(new Date());
+const maxIso = (a: string, b: string) => (a > b ? a : b);
+const asIso = (value: unknown) => (value ? isoDay(new Date(value as string)) : null);
+
+type Occurrence = {
+  recurringId: string;
+  kind: "income" | "expense" | "debt_payment";
+  label: string;
+  amount: number;
+  currency: Currency;
+  categoryId: string | null;
+  debtId: string | null;
+  debtDirection: string | null;
+  /** Date of the payment. */
+  on: string;
+  /** Unique key per series (transactions.recurring_month): month start for monthly, the date otherwise. */
+  key: string;
+};
+
+/** First date of a series. */
+function seriesStart(row: Row): string {
+  return asIso(row.anchor_on) ?? asIso(row.starts_on) ?? todayIso();
+}
+
+/** Dates of one recurring entry between from (included) and to (excluded). */
+function occurrencesOf(row: Row, from: string, to: string): Occurrence[] {
+  const start = seriesStart(row);
+  const end = asIso(row.ends_on);
+  const lower = maxIso(from, start);
+  const out: Occurrence[] = [];
+  const push = (on: string, key: string) => {
+    if (on < lower || on >= to || (end && on > end)) return;
+    out.push({
+      recurringId: row.id,
+      kind: row.kind,
+      label: row.label,
+      amount: num(row.amount),
+      currency: row.currency,
+      categoryId: row.category_id ?? null,
+      debtId: row.debt_id ?? null,
+      debtDirection: row.debt_direction ?? null,
+      on,
+      key,
+    });
+  };
+  if (row.frequency === "biweekly" || row.frequency === "weekly") {
+    const step = row.frequency === "weekly" ? 7 : 14;
+    const gap = Math.max(0, Math.ceil((Date.parse(`${lower}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / DAY_MS / step));
+    for (let index = gap; ; index++) {
+      const on = addDays(start, index * step);
+      if (on >= to || out.length > 400) break;
+      push(on, on);
+    }
+    return out;
+  }
+  const day = Math.min(Math.max(1, num(row.day_of_month) || 1), 28);
+  const cursor = new Date(`${lower.slice(0, 7)}-01T00:00:00Z`);
+  while (out.length <= 400) {
+    const monthStart = isoDay(cursor);
+    if (monthStart >= to) break;
+    push(`${monthStart.slice(0, 8)}${String(day).padStart(2, "0")}`, monthStart);
+    cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+  }
+  return out;
+}
+
+const occurrenceUsd = (item: Occurrence, cdfPerUsd: number) => toUsd(item.amount, item.currency, cdfPerUsd);
+/** Money coming in (income, or a repayment someone makes to me). */
+const isIn = (kind: string, debtDirection: string | null) =>
+  kind === "income" || (kind === "debt_payment" && debtDirection === "owed_to_me");
+
+async function recurringRows(client: PoolClient, context: FinanceContext, activeOnly: boolean) {
+  return (
+    await client.query<Row>(
+      `SELECT r.*,c.name AS category_name,c.color AS category_color,d.name AS debt_name,d.direction AS debt_direction,d.closed_at AS debt_closed_at
+         FROM personal_finance_recurring r
+         LEFT JOIN personal_finance_categories c ON c.organization_id=r.organization_id AND c.id=r.category_id
+         LEFT JOIN personal_finance_debts d ON d.organization_id=r.organization_id AND d.id=r.debt_id
+        WHERE r.organization_id=$1 AND r.user_id=$2 ${activeOnly ? "AND r.active" : ""}
+        ORDER BY r.active DESC, r.day_of_month, r.label`,
+      [context.organizationId, context.userId],
+    )
+  ).rows;
+}
+
+/** Keys already recorded or skipped, per series: "recurringId|YYYY-MM-DD". */
+async function handledKeys(client: PoolClient, context: FinanceContext) {
+  const rows = await client.query<{ recurring_id: string; key: string }>(
+    `SELECT recurring_id,to_char(recurring_month,'YYYY-MM-DD') AS key FROM personal_finance_transactions
+      WHERE organization_id=$1 AND user_id=$2 AND recurring_id IS NOT NULL AND recurring_month IS NOT NULL
+     UNION
+     SELECT s.recurring_id,to_char(s.occurrence_on,'YYYY-MM-DD') FROM personal_finance_recurring_skips s
+       JOIN personal_finance_recurring r ON r.organization_id=s.organization_id AND r.id=s.recurring_id
+      WHERE s.organization_id=$1 AND r.user_id=$2`,
+    [context.organizationId, context.userId],
+  );
+  return new Set(rows.rows.map((row) => `${row.recurring_id}|${row.key}`));
+}
+
+/**
+ * Records by itself every automatic entry whose date has come (salary on pay
+ * day, rent on the 1st…). Never twice (unique key), never one the owner deleted.
+ */
+async function syncAutomatic(client: PoolClient, context: FinanceContext, cdfPerUsd: number) {
+  const rows = (await recurringRows(client, context, true)).filter(
+    (row) => row.auto_record !== false && !(row.kind === "debt_payment" && (!row.debt_id || row.debt_closed_at)),
+  );
+  if (!rows.length) return;
+  const handled = await handledKeys(client, context);
+  const tomorrow = addDays(todayIso(), 1);
+  const floor = addDays(todayIso(), -400);
+  const touchedDebts = new Set<string>();
+  for (const row of rows)
+    for (const item of occurrencesOf(row, floor, tomorrow)) {
+      if (handled.has(`${item.recurringId}|${item.key}`)) continue;
+      const inserted = await client.query(
+        `INSERT INTO personal_finance_transactions
+           (organization_id,user_id,kind,amount,currency,cdf_per_usd,amount_usd,category_id,debt_id,occurred_on,note,recurring_id,recurring_month)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+         ON CONFLICT (organization_id,recurring_id,recurring_month) WHERE recurring_id IS NOT NULL DO NOTHING`,
+        [
+          context.organizationId,
+          context.userId,
+          item.kind,
+          item.amount,
+          item.currency,
+          cdfPerUsd,
+          occurrenceUsd(item, cdfPerUsd),
+          item.kind === "debt_payment" ? null : item.categoryId,
+          item.kind === "debt_payment" ? item.debtId : null,
+          item.on,
+          item.label,
+          item.recurringId,
+          item.key,
+        ],
+      );
+      if (inserted.rowCount && item.debtId) touchedDebts.add(item.debtId);
+    }
+  for (const debtId of touchedDebts) await autoClose(client, context, debtId);
+}
+
+/** Entries still to come between from and to (not recorded, not skipped). */
+async function plannedBetween(client: PoolClient, context: FinanceContext, from: string, to: string) {
+  const rows = (await recurringRows(client, context, true)).filter(
+    (row) => !(row.kind === "debt_payment" && (!row.debt_id || row.debt_closed_at)),
+  );
+  const handled = await handledKeys(client, context);
+  const today = todayIso();
+  return rows
+    .flatMap((row) =>
+      // Automatic entries are already recorded up to today; manual ones stay "to confirm".
+      occurrencesOf(row, row.auto_record !== false ? maxIso(from, addDays(today, 1)) : from, to).map((item) => ({
+        ...item,
+        categoryName: (row.category_name as string | null) ?? null,
+        categoryColor: (row.category_color as string | null) ?? null,
+        debtName: (row.debt_name as string | null) ?? null,
+        frequency: row.frequency as string,
+        overdue: item.on <= today,
+      })),
+    )
+    .filter((item) => !handled.has(`${item.recurringId}|${item.key}`))
+    .sort((a, b) => a.on.localeCompare(b.on));
+}
+
 function run<T>(context: FinanceContext, handler: (client: PoolClient) => Promise<T>) {
   return withTenantContext({ organizationId: context.organizationId, userId: context.userId }, handler);
 }
@@ -102,6 +272,7 @@ async function owned(client: PoolClient, context: FinanceContext, table: string,
 export async function summary(context: FinanceContext, month?: string) {
   return run(context, async (client) => {
     const settings = await ensureSetup(client, context);
+    await syncAutomatic(client, context, settings.cdfPerUsd);
     const range = monthRange(month);
     const scope = [context.organizationId, context.userId];
 
@@ -165,14 +336,24 @@ export async function summary(context: FinanceContext, month?: string) {
     const recurring = await client.query<Row>(
       `SELECT r.*,c.name AS category_name,d.name AS debt_name,
               EXISTS (SELECT 1 FROM personal_finance_transactions t
-                       WHERE t.organization_id=r.organization_id AND t.recurring_id=r.id AND t.recurring_month=$3) AS done
+                       WHERE t.organization_id=r.organization_id AND t.recurring_id=r.id
+                         AND t.occurred_on >= $3 AND t.occurred_on < $4) AS done
          FROM personal_finance_recurring r
          LEFT JOIN personal_finance_categories c ON c.organization_id=r.organization_id AND c.id=r.category_id
          LEFT JOIN personal_finance_debts d ON d.organization_id=r.organization_id AND d.id=r.debt_id
         WHERE r.organization_id=$1 AND r.user_id=$2
         ORDER BY r.active DESC, r.day_of_month, r.label`,
-      [...scope, range.start],
+      [...scope, range.start, range.end],
     );
+    // Still to come this month: next paychecks, rent, subscriptions…
+    const planned = await plannedBetween(client, context, range.start, range.end);
+    let plannedIn = 0;
+    let plannedOut = 0;
+    for (const item of planned) {
+      if (isIn(item.kind, item.debtDirection)) plannedIn += occurrenceUsd(item, settings.cdfPerUsd);
+      else plannedOut += occurrenceUsd(item, settings.cdfPerUsd);
+    }
+    const today = todayIso();
 
     // Six months ending with the one shown, for the trend.
     const history = await client.query<Row>(
@@ -199,7 +380,26 @@ export async function summary(context: FinanceContext, month?: string) {
         outUsd: round2(totalOut),
         remainingUsd: round2(totalIn - totalOut),
         spentPercent: totalIn > 0 ? Math.round((totalOut / totalIn) * 100) : null,
+        plannedInUsd: round2(plannedIn),
+        plannedOutUsd: round2(plannedOut),
+        // What should be left at the end of the month once everything planned happened.
+        projectedRemainingUsd: round2(totalIn + plannedIn - totalOut - plannedOut),
       },
+      upcoming: planned.map((item) => ({
+        recurringId: item.recurringId,
+        kind: item.kind,
+        label: item.label,
+        on: item.on,
+        amount: item.amount,
+        currency: item.currency,
+        amountUsd: occurrenceUsd(item, settings.cdfPerUsd),
+        incoming: isIn(item.kind, item.debtDirection),
+        categoryName: item.categoryName,
+        categoryColor: item.categoryColor,
+        debtName: item.debtName,
+        frequency: item.frequency,
+        overdue: item.overdue,
+      })),
       budgets,
       debts,
       recurring: recurring.rows.map((row) => ({
@@ -215,6 +415,11 @@ export async function summary(context: FinanceContext, month?: string) {
         dayOfMonth: num(row.day_of_month),
         active: Boolean(row.active),
         doneThisMonth: Boolean(row.done),
+        frequency: (row.frequency as string) ?? "monthly",
+        startOn: seriesStart(row),
+        endsOn: asIso(row.ends_on),
+        autoRecord: row.auto_record !== false,
+        nextOn: row.active ? (occurrencesOf(row, today, addDays(today, 400))[0]?.on ?? null) : null,
       })),
       categories: categories.rows.map((row) => ({
         id: row.id as string,
@@ -240,6 +445,108 @@ export async function summary(context: FinanceContext, month?: string) {
         note: row.note as string | null,
       })),
       history: history.rows.map((row) => ({ month: row.month as string, inUsd: round2(num(row.money_in)), outUsd: round2(num(row.money_out)) })),
+    };
+  });
+}
+
+/** A whole year: money in / out per month, recorded and still planned, pay days. */
+export async function year(context: FinanceContext, requestedYear?: number) {
+  return run(context, async (client) => {
+    const settings = await ensureSetup(client, context);
+    await syncAutomatic(client, context, settings.cdfPerUsd);
+    const y = requestedYear ?? new Date().getUTCFullYear();
+    const from = `${y}-01-01`;
+    const to = `${y + 1}-01-01`;
+    const scope = [context.organizationId, context.userId];
+
+    const recorded = await client.query<Row>(
+      `SELECT t.kind,t.amount_usd,t.occurred_on,t.note,t.recurring_id,d.direction AS debt_direction,
+              c.name AS category_name,c.color AS category_color,r.label AS recurring_label
+         FROM personal_finance_transactions t
+         LEFT JOIN personal_finance_debts d ON d.organization_id=t.organization_id AND d.id=t.debt_id
+         LEFT JOIN personal_finance_categories c ON c.organization_id=t.organization_id AND c.id=t.category_id
+         LEFT JOIN personal_finance_recurring r ON r.organization_id=t.organization_id AND r.id=t.recurring_id
+        WHERE t.organization_id=$1 AND t.user_id=$2 AND t.occurred_on >= $3 AND t.occurred_on < $4`,
+      [...scope, from, to],
+    );
+    const planned = await plannedBetween(client, context, from, to);
+
+    const months = Array.from({ length: 12 }, (_, index) => ({
+      month: `${y}-${String(index + 1).padStart(2, "0")}`,
+      inUsd: 0,
+      outUsd: 0,
+      plannedInUsd: 0,
+      plannedOutUsd: 0,
+    }));
+    const byCategory = new Map<string, { name: string; color: string | null; usd: number }>();
+    const addCategory = (name: string | null, color: string | null, usd: number) => {
+      const key = name ?? "—";
+      const current = byCategory.get(key) ?? { name: key, color, usd: 0 };
+      current.usd += usd;
+      byCategory.set(key, current);
+    };
+    const paydays: { on: string; label: string; amountUsd: number; recorded: boolean }[] = [];
+
+    for (const row of recorded.rows) {
+      const on = isoDay(new Date(row.occurred_on));
+      const bucket = months[Number(on.slice(5, 7)) - 1]!;
+      const usd = num(row.amount_usd);
+      if (isIn(row.kind, row.debt_direction)) {
+        bucket.inUsd += usd;
+        if (row.kind === "income")
+          paydays.push({ on, label: (row.recurring_label ?? row.category_name ?? row.note ?? "Revenu") as string, amountUsd: usd, recorded: true });
+      } else {
+        bucket.outUsd += usd;
+        addCategory(row.kind === "debt_payment" ? "Dettes et crédits" : (row.category_name ?? null), row.kind === "debt_payment" ? "#f59e0b" : (row.category_color ?? null), usd);
+      }
+    }
+    for (const item of planned) {
+      const bucket = months[Number(item.on.slice(5, 7)) - 1]!;
+      const usd = occurrenceUsd(item, settings.cdfPerUsd);
+      if (isIn(item.kind, item.debtDirection)) {
+        bucket.plannedInUsd += usd;
+        if (item.kind === "income") paydays.push({ on: item.on, label: item.label, amountUsd: usd, recorded: false });
+      } else {
+        bucket.plannedOutUsd += usd;
+        addCategory(item.kind === "debt_payment" ? "Dettes et crédits" : item.categoryName, item.kind === "debt_payment" ? "#f59e0b" : item.categoryColor, usd);
+      }
+    }
+
+    let cumulative = 0;
+    const rows = months.map((row) => {
+      const totalIn = row.inUsd + row.plannedInUsd;
+      const totalOut = row.outUsd + row.plannedOutUsd;
+      cumulative += totalIn - totalOut;
+      return {
+        month: row.month,
+        inUsd: round2(row.inUsd),
+        outUsd: round2(row.outUsd),
+        plannedInUsd: round2(row.plannedInUsd),
+        plannedOutUsd: round2(row.plannedOutUsd),
+        totalInUsd: round2(totalIn),
+        totalOutUsd: round2(totalOut),
+        balanceUsd: round2(totalIn - totalOut),
+        cumulativeUsd: round2(cumulative),
+      };
+    });
+    const sum = (key: "totalInUsd" | "totalOutUsd" | "inUsd" | "outUsd" | "plannedInUsd" | "plannedOutUsd") =>
+      round2(rows.reduce((total, row) => total + row[key], 0));
+    return {
+      year: y,
+      settings,
+      months: rows,
+      totals: {
+        inUsd: sum("totalInUsd"),
+        outUsd: sum("totalOutUsd"),
+        recordedInUsd: sum("inUsd"),
+        recordedOutUsd: sum("outUsd"),
+        plannedInUsd: sum("plannedInUsd"),
+        plannedOutUsd: sum("plannedOutUsd"),
+        balanceUsd: round2(sum("totalInUsd") - sum("totalOutUsd")),
+        averageMonthlyOutUsd: round2(sum("totalOutUsd") / 12),
+      },
+      categories: [...byCategory.values()].map((row) => ({ ...row, usd: round2(row.usd) })).sort((a, b) => b.usd - a.usd),
+      paydays: paydays.sort((a, b) => a.on.localeCompare(b.on)),
     };
   });
 }
@@ -442,6 +749,13 @@ export async function deleteTransaction(context: FinanceContext, id: string) {
       context.userId,
       id,
     ]);
+    // A generated recurring entry deleted on purpose: never generate it again.
+    if (current!.recurring_id && current!.recurring_month)
+      await client.query(
+        `INSERT INTO personal_finance_recurring_skips(organization_id,recurring_id,occurrence_on) VALUES($1,$2,$3)
+         ON CONFLICT DO NOTHING`,
+        [context.organizationId, current!.recurring_id, current!.recurring_month],
+      );
     // A payment removed: the debt may be open again.
     if (current!.debt_id)
       await client.query(
@@ -532,9 +846,11 @@ export async function createRecurring(context: FinanceContext, input: RecurringI
   return run(context, async (client) => {
     await ensureSetup(client, context);
     await checkLinks(client, context, input.kind, input.categoryId, input.kind === "debt_payment" ? input.debtId : null);
+    const startDay = input.startOn ? Number(input.startOn.slice(8, 10)) : input.dayOfMonth;
     const created = await client.query<{ id: string }>(
-      `INSERT INTO personal_finance_recurring(organization_id,user_id,kind,label,amount,currency,category_id,debt_id,day_of_month,active)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+      `INSERT INTO personal_finance_recurring
+         (organization_id,user_id,kind,label,amount,currency,category_id,debt_id,day_of_month,active,frequency,anchor_on,ends_on,auto_record,starts_on)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,COALESCE($15::date,date_trunc('month', now())::date)) RETURNING id`,
       [
         context.organizationId,
         context.userId,
@@ -544,8 +860,13 @@ export async function createRecurring(context: FinanceContext, input: RecurringI
         input.currency,
         input.kind === "debt_payment" ? null : (input.categoryId ?? null),
         input.kind === "debt_payment" ? input.debtId : null,
-        input.dayOfMonth,
+        Math.min(Math.max(1, startDay), 28),
         input.active,
+        input.frequency,
+        input.frequency === "monthly" ? null : (input.startOn ?? null),
+        input.endsOn ?? null,
+        input.autoRecord,
+        input.startOn ?? null,
       ],
     );
     return { id: created.rows[0]!.id };
@@ -560,7 +881,9 @@ export async function updateRecurring(context: FinanceContext, id: string, input
       `UPDATE personal_finance_recurring
           SET label=COALESCE($4,label),amount=COALESCE($5,amount),currency=COALESCE($6,currency),
               category_id=CASE WHEN $7 THEN $8::uuid ELSE category_id END,
-              day_of_month=COALESCE($9,day_of_month),active=COALESCE($10,active)
+              day_of_month=COALESCE(LEAST($9::int,28),day_of_month),active=COALESCE($10,active),
+              auto_record=COALESCE($11,auto_record),
+              ends_on=CASE WHEN $12 THEN $13::date ELSE ends_on END
         WHERE organization_id=$1 AND user_id=$2 AND id=$3`,
       [
         context.organizationId,
@@ -573,6 +896,9 @@ export async function updateRecurring(context: FinanceContext, id: string, input
         input.categoryId ?? null,
         input.dayOfMonth ?? null,
         input.active ?? null,
+        input.autoRecord ?? null,
+        input.endsOn !== undefined,
+        input.endsOn ?? null,
       ],
     );
     return { saved: true };
@@ -595,6 +921,25 @@ export async function deleteRecurring(context: FinanceContext, id: string) {
 export async function recordRecurring(context: FinanceContext, id: string, month?: string) {
   const range = monthRange(month);
   const recurring = await run(context, (client) => owned(client, context, "personal_finance_recurring", id));
+  if (recurring!.frequency === "biweekly" || recurring!.frequency === "weekly") {
+    // First pay day of that month not recorded yet.
+    const next = await run(context, async (client) => {
+      const handled = await handledKeys(client, context);
+      return occurrencesOf(recurring!, range.start, range.end).find((item) => !handled.has(`${id}|${item.key}`));
+    });
+    if (!next) throw new BadRequestError("Déjà enregistré pour ce mois.");
+    return createTransaction(context, {
+      kind: recurring!.kind,
+      amount: num(recurring!.amount),
+      currency: recurring!.currency,
+      categoryId: recurring!.category_id,
+      debtId: recurring!.debt_id,
+      occurredOn: next.on,
+      note: recurring!.label,
+      recurringId: id,
+      recurringMonth: next.key,
+    });
+  }
   const today = new Date();
   const monthStart = new Date(`${range.start}T00:00:00Z`);
   const day = Math.min(num(recurring!.day_of_month), 28);

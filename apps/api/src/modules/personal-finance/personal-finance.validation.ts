@@ -24,6 +24,10 @@ export const summaryQuery = z.object({
     .optional(),
 });
 
+export const yearQuery = z.object({
+  year: z.coerce.number().int().min(2000).max(2100).optional(),
+});
+
 export const settingsBody = z.object({
   cdfPerUsd: z.coerce.number().positive().max(1_000_000).optional(),
   displayCurrency: currency.optional(),
@@ -80,20 +84,32 @@ export const recurringBody = z
     currency,
     categoryId: id.nullable().optional(),
     debtId: id.nullable().optional(),
-    dayOfMonth: z.coerce.number().int().min(1).max(28).default(1),
+    dayOfMonth: z.coerce.number().int().min(1).max(31).default(1),
     active: z.boolean().default(true),
+    // monthly: same day each month; biweekly: every 14 days (paycheck); weekly: every 7 days.
+    frequency: z.enum(["monthly", "biweekly", "weekly"]).default("monthly"),
+    // First date of the series (calendar). For monthly, its day becomes the day of the month.
+    startOn: day.optional(),
+    endsOn: day.nullable().optional(),
+    autoRecord: z.boolean().default(true),
   })
   .refine((value) => value.kind !== "debt_payment" || value.debtId, {
     message: "Choisissez la dette remboursée.",
     path: ["debtId"],
+  })
+  .refine((value) => value.frequency === "monthly" || value.startOn, {
+    message: "Choisissez la première date.",
+    path: ["startOn"],
   });
 export const recurringUpdateBody = z.object({
   label: z.string().trim().min(1).max(120).optional(),
   amount: money.optional(),
   currency: currency.optional(),
   categoryId: id.nullable().optional(),
-  dayOfMonth: z.coerce.number().int().min(1).max(28).optional(),
+  dayOfMonth: z.coerce.number().int().min(1).max(31).optional(),
   active: z.boolean().optional(),
+  autoRecord: z.boolean().optional(),
+  endsOn: day.nullable().optional(),
 });
 
 export type SettingsInput = z.infer<typeof settingsBody>;
