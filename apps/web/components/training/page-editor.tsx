@@ -12,7 +12,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, GripVertical, Palette, Penci
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { del, get, orgApiUrl, orgUrl, patch, post, put } from "@/lib/api";
-import { BLOCK_CATALOG, BLOCK_GROUPS, blockDefinition, blockName, defaultContent, isPassiveBlock } from "./block-catalog";
+import { BLOCK_CATALOG, BLOCK_GROUPS, COMPLETABLE_TYPES, blockDefinition, blockName, defaultContent, isPassiveBlock } from "./block-catalog";
 import { BlockContentEditor, type LibraryImage } from "./block-editor";
 import { BasicPreview, type BuilderBlock } from "./lesson-preview";
 import { SectionFrame, type SectionSettings } from "./lesson-sections";
@@ -29,6 +29,11 @@ const MEDIA: Record<string, (mime: string) => boolean> = {
   document: (mime) => mime === "application/pdf",
   file: () => true,
 };
+/** True when the learner must do this element before "Continue" unlocks. */
+export const blocksContinue = (block: Block) =>
+  block.content?.requireCompletion === true && COMPLETABLE_TYPES.has(block.block_type)
+    ? true
+    : !isPassiveBlock(block) && block.is_required !== false;
 /** Components typed directly on the page. */
 const INLINE = new Set(["text", "heading", "callout", "quote"]);
 
@@ -260,6 +265,15 @@ export function PageEditor({
           <button type="button" className="rounded p-1 hover:bg-surface-2" onClick={() => openBlock(raw)} aria-label={t(fr, "Edit", "Modifier")}><Pencil className="size-3.5" /></button>
           <button type="button" className="rounded p-1 text-critical hover:bg-critical/10" disabled={busy} onClick={() => { if (window.confirm(t(fr, "Delete this element?", "Supprimer cet élément ?"))) void remove(raw.id); }} aria-label={t(fr, "Delete", "Supprimer")}><Trash2 className="size-3.5" /></button>
         </div>
+        {blocksContinue(raw) ? (
+          <span className="absolute -left-1 -top-3 z-10 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-black uppercase tracking-[.08em] text-white shadow-sm">
+            {t(fr, "Required · locks Continue", "Obligatoire · bloque « Continuer »")}
+          </span>
+        ) : !isPassiveBlock(raw) ? (
+          <span className="absolute -left-1 -top-3 z-10 rounded-full bg-surface-2 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[.08em] text-ink-muted shadow-sm">
+            {t(fr, "Optional", "Facultatif")}
+          </span>
+        ) : null}
         {inline ? <InlineEditor fr={fr} block={raw} onSave={(body) => save(raw.id, body)} /> : RICH_BLOCK_TYPES.has(block.type) ? (
           <div className="pointer-events-none"><RichBlockView block={block} fr={fr} mediaUrl={(id) => media(id ?? block.documentId)} /></div>
         ) : (
@@ -327,6 +341,19 @@ export function PageEditor({
                 </div>
               ) : null}
             </SectionFrame>
+            {(() => {
+              const required = page.items.filter(blocksContinue);
+              const free = settings.gate === "none";
+              return (
+                <div className={`mx-auto mb-3 max-w-3xl rounded-xl border px-4 py-2.5 text-center text-xs ${required.length && !free ? "border-amber-400/60 bg-amber-50 text-amber-900" : "border-border bg-surface-2/60 text-ink-secondary"}`}>
+                  {free
+                    ? t(fr, "“Continue” is always active on this page (setting in Page look → More settings).", "« Continuer » est toujours actif sur cette page (réglage dans Apparence de la page → Plus de réglages).")
+                    : required.length
+                      ? `${t(fr, "“Continue” unlocks when the learner has done:", "« Continuer » se débloque quand l’employé a fait :")} ${required.map((block) => block.title || blockName(block.block_type, fr)).join(" · ")}`
+                      : t(fr, "Nothing required on this page: “Continue” is active right away.", "Rien d’obligatoire sur cette page : « Continuer » est actif tout de suite.")}
+                </div>
+              );
+            })()}
             <div className="mx-auto flex max-w-3xl justify-center px-6 pb-8">
               <span className="inline-flex h-12 min-w-[200px] items-center justify-center rounded-full bg-[var(--tb-primary)] px-8 text-sm font-bold uppercase tracking-[.14em] text-white opacity-60">
                 {String(settings.buttonLabel || "") || t(fr, "Continue", "Continuer")}
@@ -366,6 +393,15 @@ export function PageEditor({
                     <label className="block space-y-1.5">
                       <span className="text-xs font-semibold text-ink">URL</span>
                       <Input type="url" value={draft.externalUrl} onChange={(event) => setDraft({ ...draft, externalUrl: event.target.value })} placeholder="https://…" />
+                    </label>
+                  ) : null}
+                  {!isPassiveBlock({ type: draft.type, content: {} }) ? (
+                    <label className="flex items-start gap-2 rounded-lg border border-amber-400/60 bg-amber-50 p-3 text-sm text-ink">
+                      <input type="checkbox" className="mt-0.5" checked={draft.isRequired} onChange={(event) => setDraft({ ...draft, isRequired: event.target.checked })} />
+                      <span>
+                        <b>{t(fr, "Required", "Obligatoire")}</b>
+                        <span className="block text-xs text-ink-secondary">{t(fr, "The learner must complete it before “Continue” unlocks, and it counts for lesson completion.", "L’employé doit le faire avant que « Continuer » se débloque, et il compte pour terminer la leçon.")}</span>
+                      </span>
                     </label>
                   ) : null}
                   <BlockContentEditor type={draft.type} value={draft.content} onChange={(content) => setDraft({ ...draft, content })} fr={fr} images={images} imageUrl={(id) => media(id) ?? ""} />

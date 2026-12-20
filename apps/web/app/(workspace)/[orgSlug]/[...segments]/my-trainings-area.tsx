@@ -1184,6 +1184,8 @@ function ProfessionalTrainingReader({
   // Reading content never waits for a validation; activities do.
   const blockDone = (block: ProfessionalBlock) =>
     isPassiveBlock(block) ||
+    // An optional activity never blocks "Continue" (same rule as lesson completion on the server).
+    (!block.isRequired && (block.content as Record<string, unknown> | null)?.requireCompletion !== true) ||
     (block.type === "acknowledgment"
       ? Boolean(block.progress.acknowledgedAt)
       : Boolean(block.progress.completedAt) || (block.type === "quiz" && courseQuizPassed));
