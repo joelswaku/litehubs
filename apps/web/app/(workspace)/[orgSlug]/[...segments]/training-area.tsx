@@ -1784,6 +1784,7 @@ function ProfessionalCourseBuilder({
   /** "Add a component" window: the new component goes after `after` (null = end of the lesson). */
   const [adding, setAdding] = useState<{ after: string | null; screen: string } | null>(null);
   const [pageBuilder, setPageBuilder] = useState<number | null>(null);
+  const [pageFocus, setPageFocus] = useState<string | null>(null);
   const openAdd = (after: string | null, screen: string) => {
     setEditingBlockId(null);
     setBlockType("text");
@@ -2645,7 +2646,10 @@ function ProfessionalCourseBuilder({
                               createRevision.mutate();
                               return;
                             }
-                            setEditingBlockId(block.id);
+                            // Edit on the page itself, as the learner sees it.
+                            const page = screens.findIndex((screen) => screen.header?.id === block.id || screen.items.some((item) => item.block.id === block.id));
+                            setPageFocus(block.id);
+                            setPageBuilder(Math.max(0, page));
                           }}
                         >
                           {isDraftVersion
@@ -2705,7 +2709,7 @@ function ProfessionalCourseBuilder({
                               </span>
                             </p>
                             {isDraftVersion ? (
-                              <Button type="button" size="sm" onClick={() => setPageBuilder(screenIndex)}>
+                              <Button type="button" size="sm" onClick={() => { setPageFocus(null); setPageBuilder(screenIndex); }}>
                                 <Pencil className="size-3.5" />
                                 {label(fr, "Build this page", "Construire cette page")}
                               </Button>
@@ -2750,10 +2754,11 @@ function ProfessionalCourseBuilder({
                   lessonTitle={selectedLesson.title}
                   blocks={lessonBlocks}
                   pageIndex={pageBuilder}
+                  focusBlockId={pageFocus}
                   documents={courseDocuments.map((doc) => ({ id: doc.id, name: doc.title || doc.fileName, mimeType: doc.mimeType }))}
                   onPageChange={setPageBuilder}
                   onChanged={() => client.refetchQueries({ queryKey: ["professional-course-builder", orgSlug, courseRef.courseId] })}
-                  onClose={() => setPageBuilder(null)}
+                  onClose={() => { setPageBuilder(null); setPageFocus(null); }}
                 />
               ) : null}
               <div

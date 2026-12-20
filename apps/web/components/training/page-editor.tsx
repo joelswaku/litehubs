@@ -49,6 +49,7 @@ export function PageEditor({
   lessonTitle,
   blocks,
   pageIndex,
+  focusBlockId,
   documents,
   onPageChange,
   onChanged,
@@ -61,6 +62,8 @@ export function PageEditor({
   /** Every block of the lesson, in order. */
   blocks: Block[];
   pageIndex: number;
+  /** Element to open when the builder opens (the one the admin clicked "Edit" on). */
+  focusBlockId?: string | null;
   documents: LibraryDocument[];
   onPageChange: (index: number) => void;
   /** Reload the builder data after a change. */
@@ -75,6 +78,8 @@ export function PageEditor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
+  const [newType, setNewType] = useState<string | null>(null);
+  const [dropIndex, setDropIndex] = useState<number | null>(null);
   const branding = useQuery({
     queryKey: ["training-branding", orgSlug],
     queryFn: () => get<{ branding: { primaryColor: string; accentColor: string } }>(orgUrl(orgSlug, "training-branding")),
@@ -82,9 +87,17 @@ export function PageEditor({
   const media = (id?: string | null) => (id ? orgApiUrl(orgSlug, `documents/${id}/preview`) : null);
   const images: LibraryImage[] = documents.filter((doc) => doc.mimeType.startsWith("image/")).map((doc) => ({ id: doc.id, name: doc.name }));
   const selectedBlock = blocks.find((block) => block.id === selected) ?? null;
+  const focused = useRef(false);
   useEffect(() => {
+    if (!focused.current && focusBlockId) {
+      focused.current = true;
+      const block = blocks.find((item) => item.id === focusBlockId);
+      if (block && isBreak(block)) { if (block.block_type === "section") openPageFor(block); return; }
+      if (block) { if (INLINE.has(block.block_type)) setSelected(block.id); else openBlock(block); return; }
+    }
     setSelected(null);
     setPanel(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageIndex]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -127,16 +140,27 @@ export function PageEditor({
     items.splice(to, 0, items.splice(from, 1)[0]!);
     void reorderItems(items);
   };
-  const drop = (targetId: string) => {
-    if (!dragId || dragId === targetId) return;
+  /** Drop at a position among this page's elements: a new component from the bar, or an element of the page. */
+  const dropAt = (position: number) => {
+    const type = newType;
+    setNewType(null);
+    setDropIndex(null);
+    if (type) { void add(type, position); return; }
+    if (!dragId) return;
     const items = page.items.map((block) => block.id);
     const from = items.indexOf(dragId);
-    const to = items.indexOf(targetId);
-    if (from < 0 || to < 0) return;
-    items.splice(to, 0, items.splice(from, 1)[0]!);
-    void reorderItems(items);
+    if (from < 0) return;
+    items.splice(from, 1);
+    items.splice(from < position ? position - 1 : position, 0, dragId);
+    if (items.join() !== page.items.map((block) => block.id).join()) void reorderItems(items);
   };
-  const add = (type: string) =>
+  const dragging = Boolean(newType || dragId);
+  const positionFrom = (event: React.DragEvent, index: number) => {
+    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    return event.clientY < box.top + box.height / 2 ? index : index + 1;
+  };
+  /** Adds a component; `at` = position among this page's elements (default: after the selected one, else at the end). */
+  const add = (type: string, at?: number) =>
     run(async () => {
       const content = defaultContent(type, fr);
       const result = await post<{ block?: { id: string } }>(orgUrl(orgSlug, `training-lessons/${lessonId}/blocks`), {
@@ -152,8 +176,8 @@ export function PageEditor({
       if (!newId) return;
       // After the selected element of this page, else at the end of the page.
       const items = page.items.map((block) => block.id);
-      const at = selected && items.includes(selected) ? items.indexOf(selected) + 1 : items.length;
-      items.splice(at, 0, newId);
+      const position = at ?? (selected && items.includes(selected) ? items.indexOf(selected) + 1 : items.length);
+      items.splice(position, 0, newId);
       const ids = withPageItems(items).filter((id, index, list) => list.indexOf(id) === index);
       if (!ids.includes(newId)) ids.push(newId);
       await put(orgUrl(orgSlug, `training-lessons/${lessonId}/block-order`), { blockIds: ids });
@@ -166,7 +190,7 @@ export function PageEditor({
       if (selected === blockId) setSelected(null);
       setPanel(null);
     });
-  const openBlock = (block: Block) => {
+  function openBlock(block: Block) {
     setSelected(block.id);
     setDraft({
       type: block.block_type,
@@ -177,13 +201,13 @@ export function PageEditor({
       isRequired: block.is_required !== false,
     });
     setPanel("block");
-  };
-  const openPage = () => {
-    if (!page.header) return;
-    setSelected(page.header.id);
-    setDraft({ type: "section", title: page.header.title ?? "", content: { ...(page.header.content ?? {}) }, documentId: "", externalUrl: "", isRequired: false });
+  }
+  function openPageFor(header: Block) {
+    setSelected(header.id);
+    setDraft({ type: "section", title: header.title ?? "", content: { ...(header.content ?? {}) }, documentId: "", externalUrl: "", isRequired: false });
     setPanel("page");
-  };
+  }
+  const openPage = () => { if (page.header) openPageFor(page.header); };
   const saveDraft = () => {
     if (!draft || !selected) return;
     const content = draft.type === "section" ? draft.content : draft.content;
@@ -217,14 +241,16 @@ export function PageEditor({
         draggable={!inline}
         onDragStart={() => setDragId(raw.id)}
         onDragEnd={() => setDragId(null)}
-        onDragOver={(event) => event.preventDefault()}
-        onDrop={() => { drop(raw.id); setDragId(null); }}
+        onDragOver={(event) => { event.preventDefault(); setDropIndex(positionFrom(event, index)); }}
+        onDrop={(event) => { event.preventDefault(); dropAt(positionFrom(event, index)); setDragId(null); }}
         onClick={(event) => {
           event.stopPropagation();
           if (INLINE.has(raw.block_type)) { setSelected(raw.id); if (panel === "block") setPanel(null); }
           else openBlock(raw);
         }}
-        className={`group relative -mx-3 cursor-pointer rounded-xl px-3 py-2 transition ${active ? "ring-2 ring-[var(--tb-primary)]" : "hover:ring-1 hover:ring-[var(--tb-primary)]/40"} ${dragId === raw.id ? "opacity-50" : ""}`}
+        data-drop-before={dragging && dropIndex === index ? "" : undefined}
+        data-drop-after={dragging && dropIndex === index + 1 && index === page.items.length - 1 ? "" : undefined}
+        className={`group relative -mx-3 cursor-pointer before:pointer-events-none before:absolute before:inset-x-0 before:-top-1.5 before:h-1 before:rounded-full data-[drop-before]:before:bg-[var(--tb-primary)] after:pointer-events-none after:absolute after:inset-x-0 after:-bottom-1.5 after:h-1 after:rounded-full data-[drop-after]:after:bg-[var(--tb-primary)] rounded-xl px-3 py-2 transition ${active ? "ring-2 ring-[var(--tb-primary)]" : "hover:ring-1 hover:ring-[var(--tb-primary)]/40"} ${dragId === raw.id ? "opacity-50" : ""}`}
       >
         <div className={`absolute -top-3 right-2 z-10 items-center gap-0.5 rounded-full border border-border bg-surface-1 px-1.5 py-0.5 text-ink-secondary shadow-sm ${active ? "flex" : "hidden group-hover:flex"}`} onClick={(event) => event.stopPropagation()}>
           <span className="px-1 text-[11px] font-semibold">{blockName(raw.block_type, fr)}</span>
@@ -259,12 +285,12 @@ export function PageEditor({
       {/* Elements to add */}
       <div className="shrink-0 border-b border-border bg-surface-1 px-3 py-2">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-          <span className="text-[11px] font-black uppercase tracking-[.12em] text-ink-muted">{t(fr, "Add to this page", "Ajouter à cette page")}</span>
+          <span className="text-[11px] font-black uppercase tracking-[.12em] text-ink-muted">{t(fr, "Add to this page — click, or drag where you want it", "Ajouter à cette page — cliquez, ou glissez à l’endroit voulu")}</span>
           {BLOCK_GROUPS.filter((group) => group.id !== "pacing").map((group) => (
             <div key={group.id} className="flex flex-wrap items-center gap-1">
               <span className="text-[11px] font-semibold text-ink-muted">{fr ? group.fr : group.en} :</span>
               {BLOCK_CATALOG.filter((item) => item.group === group.id).map((item) => (
-                <button key={item.type} type="button" disabled={busy} title={fr ? item.hintFr : item.hintEn} onClick={() => void add(item.type)} className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-2/60 px-2.5 py-1 text-xs text-ink transition hover:border-[var(--tb-primary)] hover:text-[var(--tb-primary)] disabled:opacity-50">
+                <button key={item.type} type="button" disabled={busy} draggable title={fr ? item.hintFr : item.hintEn} onDragStart={(event) => { event.dataTransfer.setData("text/plain", item.type); event.dataTransfer.effectAllowed = "copy"; setNewType(item.type); }} onDragEnd={() => { setNewType(null); setDropIndex(null); }} onClick={() => void add(item.type)} className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-2/60 px-2.5 py-1 text-xs text-ink transition hover:border-[var(--tb-primary)] hover:text-[var(--tb-primary)] disabled:opacity-50">
                   <Plus className="size-3" />{fr ? item.fr : item.en}
                 </button>
               ))}
@@ -291,8 +317,14 @@ export function PageEditor({
               renderBlock={(block: any) => renderElement(blocks.find((item) => item.id === block.id)!)}
               headerEdit={page.header?.block_type === "section" ? { fr, onTitle: (value) => setHeader({ title: value }), onSubtitle: (value) => setHeader({ subtitle: value }) } : undefined}
             >
-              {!page.items.length ? (
-                <p className="mx-auto max-w-3xl px-6 py-10 text-center text-sm text-ink-muted">{t(fr, "This page is empty: add elements with the buttons above.", "Cette page est vide : ajoutez des éléments avec les boutons du haut.")}</p>
+              {!page.items.length || dragging ? (
+                <div
+                  onDragOver={(event) => { event.preventDefault(); setDropIndex(page.items.length); }}
+                  onDrop={(event) => { event.preventDefault(); dropAt(page.items.length); setDragId(null); }}
+                  className={`mx-auto my-4 max-w-3xl rounded-xl border-2 border-dashed px-6 py-6 text-center text-sm ${dragging && dropIndex === page.items.length ? "border-[var(--tb-primary)] text-[var(--tb-primary)]" : "border-border text-ink-muted"}`}
+                >
+                  {page.items.length ? t(fr, "Drop here to put it at the end of the page", "Déposez ici pour le mettre à la fin de la page") : t(fr, "This page is empty: click or drag an element from the bar above.", "Cette page est vide : cliquez ou glissez un élément de la barre du haut.")}
+                </div>
               ) : null}
             </SectionFrame>
             <div className="mx-auto flex max-w-3xl justify-center px-6 pb-8">
