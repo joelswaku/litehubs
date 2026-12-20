@@ -121,6 +121,7 @@ export function SectionFrame<B extends SectionBlock>({
   mediaUrl,
   renderBlock,
   children,
+  headerEdit,
 }: {
   section: LessonSection<B>;
   index: number;
@@ -128,6 +129,8 @@ export function SectionFrame<B extends SectionBlock>({
   renderBlock: (block: B) => React.ReactNode;
   /** Navigation drawn at the end of the section. */
   children?: React.ReactNode;
+  /** Page builder: title and subtitle are typed directly on the page. */
+  headerEdit?: { onTitle: (value: string) => void; onSubtitle: (value: string) => void; fr: boolean };
 }) {
   const s = section.settings;
   const layout = s.layout ?? "standard";
@@ -168,8 +171,26 @@ export function SectionFrame<B extends SectionBlock>({
       {children}
     </>
   );
+  const editField = "w-full rounded-md bg-transparent outline-none ring-[var(--tb-primary,#24488f)]/40 placeholder:opacity-50 hover:ring-1 focus:ring-2";
   const heading = (big: boolean) =>
-    title || subtitle ? (
+    headerEdit ? (
+      <div className={center ? "text-center" : ""}>
+        <input
+          key={`t-${title}`}
+          defaultValue={title}
+          placeholder={headerEdit.fr ? "Titre de la page" : "Page title"}
+          onBlur={(event) => { if (event.target.value !== title) headerEdit.onTitle(event.target.value); }}
+          className={`${editField} ${big ? "text-[2.25rem] font-bold leading-[1.1] tracking-[-.025em] sm:text-[3rem]" : layout === "statement" ? "text-[1.9rem] font-bold leading-tight sm:text-[2.4rem]" : "text-[1.65rem] font-bold leading-tight tracking-[-.02em] text-ink sm:text-[1.85rem]"} ${center ? "text-center" : ""}`}
+        />
+        <input
+          key={`s-${subtitle}`}
+          defaultValue={subtitle}
+          placeholder={headerEdit.fr ? "Sous-titre (facultatif)" : "Subtitle (optional)"}
+          onBlur={(event) => { if (event.target.value !== subtitle) headerEdit.onSubtitle(event.target.value); }}
+          className={`${editField} mt-3 text-[1.2rem] leading-relaxed sm:text-[1.35rem] ${light || big ? "opacity-90" : "text-ink-secondary"} ${center ? "text-center" : ""}`}
+        />
+      </div>
+    ) : title || subtitle ? (
       <div className={center ? "text-center" : ""}>
         {title ? (
           <h2 className={big ? "text-[2.25rem] font-bold leading-[1.1] tracking-[-.025em] sm:text-[3rem]" : layout === "statement" ? "text-[1.9rem] font-bold leading-tight tracking-[-.02em] sm:text-[2.4rem]" : "text-[1.65rem] font-bold leading-tight tracking-[-.02em] text-ink sm:text-[1.85rem]"}>
@@ -233,8 +254,8 @@ export function SectionFrame<B extends SectionBlock>({
           <div className="absolute inset-0 -z-10 bg-black/55" />
         </>
       ) : null}
-      {title || subtitle ? <div className={`mx-auto ${width} px-6 sm:px-10`}>{heading(false)}</div> : null}
-      <div className={title || subtitle ? "-mb-10 mt-0" : "-my-10"}>{body}</div>
+      {title || subtitle || headerEdit ? <div className={`mx-auto ${width} px-6 sm:px-10`}>{heading(false)}</div> : null}
+      <div className={title || subtitle || headerEdit ? "-mb-10 mt-0" : "-my-10"}>{body}</div>
     </section>
   );
 }

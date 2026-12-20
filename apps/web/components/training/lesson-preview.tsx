@@ -123,7 +123,7 @@ export function LessonPreview({
   );
 }
 
-function BasicPreview({ block, raw, fr, media }: { block: RichBlock; raw: BuilderBlock; fr: boolean; media: (id?: string | null) => string | null }) {
+export function BasicPreview({ block, raw, fr, media }: { block: RichBlock; raw: BuilderBlock; fr: boolean; media: (id?: string | null) => string | null }) {
   const content = block.content;
   const body = str(content.body ?? content.message);
   const [checked, setChecked] = useState<Set<string>>(new Set());

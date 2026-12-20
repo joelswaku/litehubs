@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Pencil,
   Award,
   BookOpenCheck,
   MessageCircleQuestion,
@@ -52,6 +53,7 @@ import {
 } from "@/components/training/block-catalog";
 import { BlockContentEditor } from "@/components/training/block-editor";
 import { TrainingBrandingPanel } from "@/components/training/branding-panel";
+import { PageEditor } from "@/components/training/page-editor";
 import { isPassiveBlock } from "@/components/training/block-catalog";
 
 type Employee = {
@@ -1781,6 +1783,7 @@ function ProfessionalCourseBuilder({
   const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile" | null>(null);
   /** "Add a component" window: the new component goes after `after` (null = end of the lesson). */
   const [adding, setAdding] = useState<{ after: string | null; screen: string } | null>(null);
+  const [pageBuilder, setPageBuilder] = useState<number | null>(null);
   const openAdd = (after: string | null, screen: string) => {
     setEditingBlockId(null);
     setBlockType("text");
@@ -2694,12 +2697,20 @@ function ProfessionalCourseBuilder({
                       const last = screen.items.at(-1)?.block.id ?? screen.header?.id ?? null;
                       return (
                         <div key={screen.header?.id ?? `start-${screenIndex}`} className="rounded-2xl border border-brand/20 bg-surface-1 p-2.5">
-                          <p className="mb-1.5 px-1 text-[11px] font-black uppercase tracking-[.14em] text-brand">
-                            {label(fr, `Screen ${screenIndex + 1}`, `Écran ${screenIndex + 1}`)}
-                            <span className="ml-2 font-semibold normal-case tracking-normal text-ink-muted">
-                              {label(fr, "what the learner sees on one page", "ce que l’employé voit sur une même page")}
-                            </span>
-                          </p>
+                          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 px-1">
+                            <p className="text-[11px] font-black uppercase tracking-[.14em] text-brand">
+                              {label(fr, `Page ${screenIndex + 1}`, `Page ${screenIndex + 1}`)}
+                              <span className="ml-2 font-semibold normal-case tracking-normal text-ink-muted">
+                                {label(fr, "what the learner sees before Continue", "ce que l’employé voit avant « Continuer »")}
+                              </span>
+                            </p>
+                            {isDraftVersion ? (
+                              <Button type="button" size="sm" onClick={() => setPageBuilder(screenIndex)}>
+                                <Pencil className="size-3.5" />
+                                {label(fr, "Build this page", "Construire cette page")}
+                              </Button>
+                            ) : null}
+                          </div>
                           <div className="space-y-1.5">
                             {screen.header ? renderRow(screen.header, orderedBlocks.indexOf(screen.header)) : null}
                             {screen.items.map(({ block, index }) => (
@@ -2731,6 +2742,20 @@ function ProfessionalCourseBuilder({
                   ) : null}
                 </div>
               </div>
+              {pageBuilder !== null && selectedLesson && isDraftVersion ? (
+                <PageEditor
+                  orgSlug={orgSlug}
+                  fr={fr}
+                  lessonId={selectedLesson.id}
+                  lessonTitle={selectedLesson.title}
+                  blocks={lessonBlocks}
+                  pageIndex={pageBuilder}
+                  documents={courseDocuments.map((doc) => ({ id: doc.id, name: doc.title || doc.fileName, mimeType: doc.mimeType }))}
+                  onPageChange={setPageBuilder}
+                  onChanged={() => client.refetchQueries({ queryKey: ["professional-course-builder", orgSlug, courseRef.courseId] })}
+                  onClose={() => setPageBuilder(null)}
+                />
+              ) : null}
               <div
                 className={editingBlock || adding ? "fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-ink/60 p-3 sm:p-8" : "hidden"}
                 onMouseDown={(event) => { if (event.target === event.currentTarget) { setEditingBlockId(null); setAdding(null); } }}
