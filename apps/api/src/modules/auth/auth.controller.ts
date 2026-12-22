@@ -41,6 +41,15 @@ function clearAuthCookies(res: Response): void {
   });
 }
 
+/**
+ * The LiteHubs phone app keeps its tokens in secure storage and sends them
+ * itself. Its built-in browser has a separate session, so the app must never
+ * read or overwrite browser cookies: on phones both share one cookie jar.
+ */
+function isPhoneApp(req: Request) {
+  return req.get("x-litehubs-client") === "app";
+}
+
 function contextOf(req: Request) {
   return {
     ipAddress: req.ip ?? null,
@@ -139,7 +148,7 @@ export const login: RequestHandler = async (req, res) => {
   const { email, password } = req.body as { email: string; password: string };
   const result = await authService.login(email, password, contextOf(req));
 
-  setAuthCookies(res, result);
+  if (!isPhoneApp(req)) setAuthCookies(res, result);
   res.json({
     user: publicUser(result.user),
     accessToken: result.accessToken,
@@ -179,7 +188,7 @@ export const refresh: RequestHandler = async (req, res) => {
   const fromCookie = req.cookies?.[REFRESH_COOKIE] as string | undefined;
   const fromBody = (req.body as { refreshToken?: string } | undefined)
     ?.refreshToken;
-  const rawToken = fromCookie ?? fromBody;
+  const rawToken = isPhoneApp(req) ? fromBody : fromCookie ?? fromBody;
 
   if (!rawToken) {
     throw new UnauthorizedError("No refresh token was provided");
@@ -198,7 +207,7 @@ export const refresh: RequestHandler = async (req, res) => {
     organizationSlug,
   );
 
-  setAuthCookies(res, result);
+  if (!isPhoneApp(req)) setAuthCookies(res, result);
   res.json({
     user: publicUser(result.user),
     accessToken: result.accessToken,
@@ -236,6 +245,11 @@ export const logout: RequestHandler = async (req, res) => {
   const fromBody = (req.body as { refreshToken?: string } | undefined)
     ?.refreshToken;
 
+  if (isPhoneApp(req)) {
+    await authService.logout(fromBody, contextOf(req));
+    res.status(204).send();
+    return;
+  }
   await authService.logout(fromCookie ?? fromBody, contextOf(req));
   clearAuthCookies(res);
   res.status(204).send();
