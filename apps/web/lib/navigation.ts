@@ -487,6 +487,7 @@ export const WORKSPACE_NAV: NavGroup[] = [
       },
       {
         label: "Security patrols",
+        parentPath: "/security",
         path: "/patrols",
         icon: Nfc,
         permission: "patrols.read",
