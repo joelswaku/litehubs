@@ -45,6 +45,7 @@ export function PatrolsArea({ orgSlug }: { orgSlug: string }) {
   const manage = can(user, "patrols.manage");
   const scan = can(user, "patrols.scan");
   const [tab, setTab] = useState<Tab>("dashboard");
+  const [editPoint, setEditPoint] = useState<string | null>(null);
   const tabs: Array<[Tab, string]> = [
     ["dashboard", t(fr, "Dashboard", "Tableau de bord")],
     ["checkpoints", t(fr, "Checkpoints & tags", "Points et étiquettes")],
@@ -69,8 +70,8 @@ export function PatrolsArea({ orgSlug }: { orgSlug: string }) {
           <button key={id} type="button" onClick={() => setTab(id)} className={`shrink-0 border-b-2 px-3 py-2 text-sm font-semibold ${tab === id ? "border-brand text-brand" : "border-transparent text-ink-secondary hover:text-ink"}`}>{label}</button>
         ))}
       </div>
-      {tab === "dashboard" ? <DashboardTab orgSlug={orgSlug} fr={fr} manage={manage} onSetup={() => setTab("checkpoints")} /> : null}
-      {tab === "checkpoints" && manage ? <CheckpointsTab orgSlug={orgSlug} fr={fr} /> : null}
+      {tab === "dashboard" ? <DashboardTab orgSlug={orgSlug} fr={fr} manage={manage} onSetup={() => setTab("checkpoints")} onEdit={(id) => { setEditPoint(id); setTab("checkpoints"); }} /> : null}
+      {tab === "checkpoints" && manage ? <CheckpointsTab orgSlug={orgSlug} fr={fr} openId={editPoint} onOpened={() => setEditPoint(null)} /> : null}
       {tab === "routes" && manage ? <RoutesTab orgSlug={orgSlug} fr={fr} /> : null}
       {tab === "history" ? <HistoryTab orgSlug={orgSlug} fr={fr} /> : null}
       {tab === "reports" ? <ReportsTab orgSlug={orgSlug} fr={fr} manage={manage} /> : null}
@@ -88,7 +89,7 @@ function Kpi({ label, value, tone }: { label: string; value: string | number; to
   );
 }
 
-function DashboardTab({ orgSlug, fr, manage, onSetup }: { orgSlug: string; fr: boolean; manage: boolean; onSetup: () => void }) {
+function DashboardTab({ orgSlug, fr, manage, onSetup, onEdit }: { orgSlug: string; fr: boolean; manage: boolean; onSetup: () => void; onEdit: (id: string) => void }) {
   const data = useQuery({ queryKey: ["patrol-dashboard", orgSlug], queryFn: () => get<Dashboard>(orgUrl(orgSlug, "patrols/dashboard")), refetchInterval: 30000 });
   if (data.isPending) return <SkeletonCard rows={6} />;
   if (data.isError) return <ErrorState description={message(data.error)} onRetry={() => void data.refetch()} />;
@@ -142,7 +143,8 @@ function DashboardTab({ orgSlug, fr, manage, onSetup }: { orgSlug: string; fr: b
         <h2 className="text-sm font-bold uppercase tracking-wider text-ink-muted">{t(fr, "Checkpoints", "Points de contrôle")}</h2>
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {d.checkpoints.map((point) => (
-            <div key={point.id} className={`flex items-start gap-3 rounded-xl border p-3 ${point.late ? "border-critical/40 bg-critical/5" : "border-border bg-surface-1"}`}>
+            <div key={point.id} role={manage ? "button" : undefined} tabIndex={manage ? 0 : undefined} onClick={manage ? () => onEdit(point.id) : undefined}
+              className={`flex items-start gap-3 rounded-xl border p-3 ${manage ? "cursor-pointer hover:border-brand/40" : ""} ${point.late ? "border-critical/40 bg-critical/5" : "border-border bg-surface-1"}`}>
               {point.late ? <AlertTriangle className="mt-0.5 size-5 shrink-0 text-critical" /> : point.lastScan ? <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-good" /> : <Clock className="mt-0.5 size-5 shrink-0 text-ink-muted" />}
               <div className="min-w-0">
                 <p className="truncate font-semibold text-ink">{point.name}</p>
@@ -240,7 +242,7 @@ function ScansTable({ scans, fr }: { scans: Scan[]; fr: boolean }) {
 }
 
 // ----------------------------------------------------------- checkpoints ----
-function CheckpointsTab({ orgSlug, fr }: { orgSlug: string; fr: boolean }) {
+function CheckpointsTab({ orgSlug, fr, openId, onOpened }: { orgSlug: string; fr: boolean; openId?: string | null; onOpened?: () => void }) {
   const client = useQueryClient();
   const key = ["patrol-checkpoints", orgSlug];
   const list = useQuery({ queryKey: key, queryFn: () => get<{ checkpoints: Checkpoint[] }>(orgUrl(orgSlug, "patrols/checkpoints")) });
@@ -273,6 +275,9 @@ function CheckpointsTab({ orgSlug, fr }: { orgSlug: string; fr: boolean }) {
     }
   };
 
+  // Opened from the dashboard: show that point's edit form.
+  const toOpen = openId ? list.data?.checkpoints.find((point) => point.id === openId) : null;
+  if (toOpen && !editing) { setEditing(toOpen); onOpened?.(); }
   if (list.isPending) return <SkeletonCard rows={5} />;
   if (list.isError) return <ErrorState description={message(list.error)} onRetry={() => void list.refetch()} />;
   const points = list.data.checkpoints;
