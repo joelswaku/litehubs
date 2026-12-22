@@ -12,6 +12,7 @@ import { authRoutes } from "./modules/auth";
 import { attendanceRoutes } from "./modules/attendance";
 import { agricultureRoutes } from "./modules/agriculture";
 import { alertRoutes } from "./modules/alerts";
+import { patrolRoutes } from "./modules/patrols";
 import { companySetupRoutes } from "./modules/company-setup";
 import { dailyWorkRoutes } from "./modules/daily-work";
 import { disciplineRoutes } from "./modules/discipline";
@@ -111,6 +112,7 @@ export function createApp(): Application {
   app.use(API_PREFIX, fileUploadRoutes);
   app.use(API_PREFIX, agricultureRoutes);
   app.use(API_PREFIX, alertRoutes);
+  app.use(API_PREFIX, patrolRoutes);
   app.use(API_PREFIX, attendanceRoutes);
   app.use(API_PREFIX, leaveRoutes);
   app.use(API_PREFIX, trainingRoutes);

@@ -34,6 +34,7 @@ import {
   ScrollText,
   Settings,
   ShieldCheck,
+  Nfc,
   ShoppingCart,
   Share2,
   ShoppingBag,
@@ -245,6 +246,12 @@ export const WORKSPACE_NAV: NavGroup[] = [
         path: "/my-trainings",
         icon: BookOpenCheck,
         employeeProfileOnly: true,
+      },
+      {
+        label: "My patrol",
+        path: "/my-patrol",
+        icon: Nfc,
+        permission: "patrols.scan",
       },
       {
         label: "My performance",
@@ -477,6 +484,12 @@ export const WORKSPACE_NAV: NavGroup[] = [
         path: "/security",
         icon: ShieldCheck,
         permission: "security.read",
+      },
+      {
+        label: "Security patrols",
+        path: "/patrols",
+        icon: Nfc,
+        permission: "patrols.read",
       },
       {
         label: "Documents",

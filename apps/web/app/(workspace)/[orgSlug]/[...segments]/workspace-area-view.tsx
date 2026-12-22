@@ -15,6 +15,8 @@ import { useSessionUser } from "@/stores/session-store";
 import { PoultryArea } from "./poultry-area";
 import { PigsArea } from "./pigs-area";
 import { AlertsArea } from "./alerts-area";
+import { PatrolsArea } from "@/components/patrols/supervisor-area";
+import { MyPatrolArea, PatrolScanArea } from "@/components/patrols/guard-screens";
 import { ApprovalsControlArea } from "./approvals-control-area";
 import { DailyWorkArea } from "./daily-work-area";
 import { DisciplineArea } from "./discipline-area";
@@ -72,6 +74,8 @@ export function WorkspaceAreaView({
   // to the generic "ready" screen merely because its route was renamed.
   const canonicalPath = path.startsWith("/training-preview/")
     ? "/training"
+    : path.startsWith("/patrol-scan/")
+    ? "/my-patrol"
     : [
     "/appointment",
     "/appointement",
@@ -155,6 +159,10 @@ export function WorkspaceAreaView({
       />
     );
   if (path === "/alerts") return <AlertsArea orgSlug={orgSlug} />;
+  if (path === "/patrols") return <PatrolsArea orgSlug={orgSlug} />;
+  if (path === "/my-patrol") return <MyPatrolArea orgSlug={orgSlug} />;
+  if (path.startsWith("/patrol-scan/"))
+    return <PatrolScanArea orgSlug={orgSlug} code={path.slice("/patrol-scan/".length).split("/")[0] ?? ""} />;
   if (path === "/notifications") return <NotificationsArea orgSlug={orgSlug} />;
   if (canonicalPath === "/appointments")
     return <AppointmentsArea orgSlug={orgSlug} />;
