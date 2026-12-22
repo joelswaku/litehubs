@@ -64,6 +64,10 @@ export const PUBLIC_PATHS = [
   "/reset-password",
   "/accept-invitation",
   "/register",
+  // Installable app: the browser fetches these without a session; a redirect
+  // to /login would stop it from offering "Install" / "Open in app".
+  "/sw.js",
+  "/offline",
 ] as const;
 
 /**
