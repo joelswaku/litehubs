@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { PoolClient } from "pg";
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../utils/errors";
 import { withTenantContext } from "../../utils/tenant-query";
@@ -140,6 +141,13 @@ function reportOut(row: Row) {
     resolutionNote: row.resolution_note,
   };
 }
+
+/**
+ * One-way fingerprint of a tag serial or link code. The phone app keeps these
+ * to recognise a point without network, without holding the secret itself.
+ */
+export const tagFingerprint = (organizationId: string, value: string) =>
+  createHash("sha256").update(`${organizationId}:${value}`).digest("hex").slice(0, 32);
 
 async function routeCheckpoints(client: PoolClient, organizationId: string, routeIds: string[]) {
   if (!routeIds.length) return new Map<string, Array<{ id: string; name: string; position: number; zone: string | null }>>();
@@ -423,6 +431,17 @@ export function myPatrol(context: PatrolContext) {
     );
     return {
       routes: routes.rows.map((row) => ({ ...routeOut(row, points.get(row.id) ?? []), onDuty: routeWindow(row).onDuty })),
+      // For the phone app: recognise a tag or a link without network.
+      fingerprints: (await client.query(
+        `SELECT id, name, zone, tag_uid, link_code FROM patrol_checkpoints WHERE organization_id=$1 AND is_active`,
+        [context.organizationId],
+      )).rows.map((row) => ({
+        checkpointId: row.id,
+        name: row.name,
+        zone: row.zone,
+        tag: row.tag_uid ? tagFingerprint(context.organizationId, row.tag_uid) : null,
+        link: tagFingerprint(context.organizationId, row.link_code),
+      })),
       round: open ? await roundProgress(client, context.organizationId, open) : null,
       recentRounds: await Promise.all(recent.rows.map((row) => roundProgress(client, context.organizationId, row))),
     };
@@ -449,12 +468,23 @@ export function recordScan(context: PatrolContext, input: ScanInput) {
     if (!checkpoint) throw new NotFoundError("Unknown tag: it is not registered as a checkpoint of this company", { reason: "unknown_tag" });
     if (!checkpoint.is_active) throw new BadRequestError("This checkpoint is no longer in use", { reason: "inactive_checkpoint" });
 
-    // The same tag read twice in a row (phone held too long) counts once.
+    // A scan made offline keeps the phone's time, within reason.
+    const now = Date.now();
+    let scannedAt = new Date(now);
+    if (input.scannedAt) {
+      const sent = new Date(input.scannedAt).getTime();
+      if (sent > now + 5 * 60000) throw new BadRequestError("The phone's clock is ahead: check its date and time", { field: "scannedAt" });
+      if (sent < now - 7 * 86400000) throw new BadRequestError("This scan is more than 7 days old", { field: "scannedAt" });
+      scannedAt = new Date(Math.min(sent, now));
+    }
+    // The same tag read twice in a row (phone held too long, or a scan resent) counts once.
     const duplicate = await client.query(
       `SELECT s.*, c.name AS checkpoint_name FROM patrol_scans s JOIN patrol_checkpoints c ON c.organization_id=s.organization_id AND c.id=s.checkpoint_id
-        WHERE s.organization_id=$1 AND s.checkpoint_id=$2 AND s.guard_user_id=$3 AND s.scanned_at > now() - interval '60 seconds'
+        WHERE s.organization_id=$1 AND s.guard_user_id=$3
+          AND ((s.checkpoint_id=$2 AND s.scanned_at BETWEEN $4::timestamptz - interval '60 seconds' AND $4::timestamptz + interval '60 seconds')
+               OR ($5::text IS NOT NULL AND s.client_id=$5))
         ORDER BY s.scanned_at DESC LIMIT 1`,
-      [context.organizationId, checkpoint.id, context.userId],
+      [context.organizationId, checkpoint.id, context.userId, scannedAt, input.clientId ?? null],
     );
 
     // Attach to the guard's round; the first tag of a route starts one by itself.
@@ -505,11 +535,11 @@ export function recordScan(context: PatrolContext, input: ScanInput) {
     const inserted = await client.query(
       `INSERT INTO patrol_scans
          (organization_id, checkpoint_id, round_id, guard_user_id, method, verified, tag_uid,
-          latitude, longitude, accuracy_meters, distance_meters, out_of_range, out_of_order, note)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
+          latitude, longitude, accuracy_meters, distance_meters, out_of_range, out_of_order, note, scanned_at, client_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING *`,
       [context.organizationId, checkpoint.id, inRound?.id ?? null, context.userId, input.method, verified,
        input.tagUid ?? null, input.latitude ?? null, input.longitude ?? null, input.accuracyMeters ?? null,
-       distance, outOfRange, outOfOrder, input.note ?? null],
+       distance, outOfRange, outOfOrder, input.note ?? null, scannedAt, input.clientId ?? null],
     );
     let progress = inRound ? await roundProgress(client, context.organizationId, inRound) : null;
     // Every point scanned: the round closes by itself.

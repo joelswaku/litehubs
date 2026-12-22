@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
-import { db, transaction } from "../../config/database";
+import { db, query, transaction } from "../../config/database";
 import { withTenantContext } from "../../utils/tenant-query";
 import {
   provisionOrganizationIn,
@@ -1106,3 +1106,51 @@ export async function invitationStatus(
     existingAccount: known && row.link_status === "valid" ? row.existing_account : false,
   };
 }
+
+// ---------------------------------------------------- app → web handoff ----
+const HANDOFF_TTL_SECONDS = 60;
+
+/** One-time code letting the phone app open the website already signed in. */
+export async function createHandoffCode(
+  userId: string,
+  organizationId: string | null,
+): Promise<{ code: string; expiresAt: string }> {
+  const code = generateOpaqueToken();
+  const expiresAt = new Date(Date.now() + HANDOFF_TTL_SECONDS * 1000);
+  await query(
+    `DELETE FROM auth_handoff_codes WHERE expires_at < now() - interval '1 day'`,
+  );
+  await query(
+    `INSERT INTO auth_handoff_codes (code_hash, user_id, organization_id, expires_at)
+     VALUES ($1, $2, $3, $4)`,
+    [fingerprint(code), userId, organizationId, expiresAt],
+  );
+  return { code, expiresAt: expiresAt.toISOString() };
+}
+
+/** Spends the code (once) and opens a new, separate session for the browser. */
+export async function redeemHandoffCode(
+  code: string,
+  context: RequestContext,
+): Promise<LoginResult> {
+  const spent = await query<{ user_id: string; organization_id: string | null }>(
+    `UPDATE auth_handoff_codes SET used_at = now()
+      WHERE code_hash = $1 AND used_at IS NULL AND expires_at > now()
+      RETURNING user_id, organization_id`,
+    [fingerprint(code)],
+  );
+  const row = spent.rows[0];
+  if (!row) throw new UnauthorizedError("This sign-in link has expired");
+  const user = await repository.findAuthenticatedUserById(row.user_id);
+  if (!user) throw new UnauthorizedError("Account no longer exists");
+  assertUsable(user);
+  if (row.organization_id) await activateOrganization(user, row.organization_id);
+  else await activateDefaultOrganization(user);
+  const tokens = await mintTokens(user, context);
+  await auditAuthenticationEvent(user, "login", context, {
+    outcome: "success",
+    method: "app_handoff",
+  });
+  return { user, ...tokens };
+}
+

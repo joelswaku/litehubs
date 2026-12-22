@@ -328,3 +328,28 @@ export const invitationStatus: RequestHandler = async (req, res) => {
   const { token } = req.body as { token: string };
   res.json(await authService.invitationStatus(token));
 };
+
+/** Phone app: one-time code to open the website already signed in. */
+export const createHandoff: RequestHandler = async (req, res) => {
+  const result = await authService.createHandoffCode(
+    req.user!.id,
+    req.organization?.id ?? req.tokenOrganizationId ?? null,
+  );
+  res.status(201).json(result);
+};
+
+/** Opened by the app's built-in browser: signs it in, then shows the page. */
+export const redeemHandoff: RequestHandler = async (req, res) => {
+  const raw = typeof req.query.next === "string" ? req.query.next : "/";
+  // Only a path on this site: never an outside address.
+  const next = /^\/(?!\/)[^\s\\]*$/.test(raw) ? raw : "/";
+  try {
+    const code = String(req.params.code ?? "");
+    const result = await authService.redeemHandoffCode(code, contextOf(req));
+    setAuthCookies(res, result);
+    res.redirect(303, next);
+  } catch {
+    res.redirect(303, `/login?next=${encodeURIComponent(next)}`);
+  }
+};
+

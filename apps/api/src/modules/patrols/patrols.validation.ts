@@ -66,6 +66,10 @@ export const scanBody = z
     longitude,
     accuracyMeters: z.coerce.number().min(0).max(100000).nullable().optional(),
     note: optionalText(500),
+    /** When the tag was read, for scans kept on a phone without network and sent later. */
+    scannedAt: z.string().datetime({ offset: true }).optional(),
+    /** Unique id made by the phone, so a scan sent twice is recorded once. */
+    clientId: z.string().trim().regex(/^[A-Za-z0-9_-]{8,64}$/).optional(),
   })
   .refine((body) => body.tagUid || body.linkCode || body.checkpointId, {
     message: "Scan a tag or a code",

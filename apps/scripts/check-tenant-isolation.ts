@@ -33,6 +33,7 @@ const PLATFORM_TABLES = new Set([
   "schema_migrations",
   "users",
   "refresh_tokens",
+  "auth_handoff_codes",
   "password_reset_tokens",
   "platform_roles",
   "platform_permissions",

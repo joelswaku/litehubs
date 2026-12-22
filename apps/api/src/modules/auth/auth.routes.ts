@@ -97,6 +97,10 @@ authRoutes.get("/me", authenticate, resolveOrganization, controller.me);
 
 authRoutes.post("/logout-all", authenticate, controller.logoutEverywhere);
 
+// Phone app → built-in browser sign-in (one-time code, 60 s).
+authRoutes.post("/handoff", authenticate, resolveOrganization, controller.createHandoff);
+authRoutes.get("/handoff/:code", controller.redeemHandoff);
+
 // Changes which workspace the session is acting on.
 authRoutes.post(
   "/switch-organization",
