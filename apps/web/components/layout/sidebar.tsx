@@ -253,8 +253,11 @@ export function Sidebar({
                       const childIsActive = children.some(
                         (child) => child.path === active,
                       );
+                      // On the parent's own page its sub-pages are shown too.
                       const expanded =
-                        expandedItems.includes(item.path) || childIsActive;
+                        expandedItems.includes(item.path) ||
+                        childIsActive ||
+                        active === item.path;
                       const toggleChildren = () =>
                         setExpandedItems((current) =>
                           current.includes(item.path)
