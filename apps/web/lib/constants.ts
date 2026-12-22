@@ -67,6 +67,8 @@ export const PUBLIC_PATHS = [
   // Installable app: the browser fetches these without a session; a redirect
   // to /login would stop it from offering "Install" / "Open in app".
   "/sw.js",
+  // Phone app links (tags and QR codes open in the LiteHubs app).
+  "/.well-known",
   "/offline",
 ] as const;
 

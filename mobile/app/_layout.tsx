@@ -1,0 +1,43 @@
+import { useEffect } from "react";
+import { Stack, useRouter, useSegments } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { ActivityIndicator, View } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { AuthProvider, useAuth } from "@/lib/auth";
+import { OutboxProvider } from "@/lib/outbox";
+import { COLORS } from "@/lib/config";
+
+function Gate() {
+  const { status } = useAuth();
+  const segments = useSegments();
+  const router = useRouter();
+  useEffect(() => {
+    if (status === "loading") return;
+    const onLogin = segments[0] === "login";
+    if (status === "signedOut" && !onLogin) router.replace("/login");
+    if (status === "signedIn" && onLogin) router.replace("/");
+  }, [status, segments, router]);
+  if (status === "loading")
+    return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: COLORS.page }}><ActivityIndicator color={COLORS.brand} size="large" /></View>;
+  return (
+    <Stack screenOptions={{ headerTintColor: COLORS.brand, contentStyle: { backgroundColor: COLORS.page } }}>
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="login" options={{ headerShown: false }} />
+      <Stack.Screen name="web" options={{ title: "" }} />
+      <Stack.Screen name="[org]/patrol-scan/[code]" options={{ title: "Ronde" }} />
+    </Stack>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <AuthProvider>
+        <OutboxProvider>
+          <StatusBar style="dark" />
+          <Gate />
+        </OutboxProvider>
+      </AuthProvider>
+    </SafeAreaProvider>
+  );
+}

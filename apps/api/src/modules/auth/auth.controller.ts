@@ -227,11 +227,12 @@ export const switchOrganization: RequestHandler = async (req, res) => {
     organizationSlug,
   );
 
-  res.cookie(ACCESS_COOKIE, result.accessToken, {
-    ...cookieBase(),
-    path: "/",
-    maxAge: authService.authTokenTtl.accessSeconds * 1000,
-  });
+  if (!isPhoneApp(req))
+    res.cookie(ACCESS_COOKIE, result.accessToken, {
+      ...cookieBase(),
+      path: "/",
+      maxAge: authService.authTokenTtl.accessSeconds * 1000,
+    });
 
   res.json({
     user: publicUser(result.user),
