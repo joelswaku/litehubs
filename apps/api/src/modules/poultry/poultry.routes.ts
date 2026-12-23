@@ -1,3 +1,4 @@
+import * as farmTools from "./poultry-farm-tools";
 import { Router, type RequestHandler } from "express";
 import { authenticate } from "../../middleware/auth.middleware";
 import { requireOrganization } from "../../middleware/organization.middleware";
@@ -104,6 +105,32 @@ poultryRoutes.get(
   requireOrganization,
   requirePermission("poultry.flocks.read"),
   controller.downloadFlockProfilePdf,
+);
+
+/* Registre d'élevage of a flock (PDF / Excel) and feed autonomy. */
+poultryRoutes.get(
+  "/organizations/:orgSlug/poultry/flocks/:flockId/register.pdf",
+  authenticate,
+  validate({ params: flockProfileParams }),
+  requireOrganization,
+  requirePermission("poultry.flocks.read"),
+  farmTools.downloadFlockRegisterPdf,
+);
+poultryRoutes.get(
+  "/organizations/:orgSlug/poultry/flocks/:flockId/register.xlsx",
+  authenticate,
+  validate({ params: flockProfileParams }),
+  requireOrganization,
+  requirePermission("poultry.flocks.read"),
+  farmTools.downloadFlockRegisterExcel,
+);
+poultryRoutes.get(
+  "/organizations/:orgSlug/poultry/feed-autonomy",
+  authenticate,
+  validate({ params: organizationParams }),
+  requireOrganization,
+  requirePermission("poultry.feed.read"),
+  farmTools.getFeedAutonomy,
 );
 
 /* Veterinary documents — same access as reading the underlying records. */

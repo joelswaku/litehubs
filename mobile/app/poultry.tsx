@@ -56,6 +56,7 @@ export default function PoultryScreen() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [copying, setCopying] = useState(false);
+  const [lowFeed, setLowFeed] = useState<Array<{ itemName: string; warehouseName: string; days: number | null; status: string }>>([]);
   /** Yesterday's feed and water for this flock, to adjust instead of typing again. */
   const copyYesterday = async () => {
     if (!flockId) return;
@@ -84,6 +85,9 @@ export default function PoultryScreen() {
       const result = await cached(`poultry-flocks.${orgSlug}`, () => api<{ records: Flock[] }>("GET", org("poultry/flocks?status=active")));
       setFlocks(result.data.records);
       setSavedAt(result.offline ? result.savedAt : null);
+      cached(`poultry-feed-autonomy.${orgSlug}`, () => api<{ autonomy: Array<{ itemName: string; warehouseName: string; days: number | null; status: string }> }>("GET", org("poultry/feed-autonomy")))
+        .then((feed) => setLowFeed(feed.data.autonomy.filter((row) => row.status === "critical" || row.status === "low")))
+        .catch(() => setLowFeed([]));
       setError(null);
     } catch (cause) {
       setError(cause instanceof OfflineError ? "Pas de réseau et aucun lot enregistré sur ce téléphone. Ouvrez cet écran une fois avec le réseau."
@@ -142,6 +146,12 @@ export default function PoultryScreen() {
 
         {!flock ? (
           <>
+            {lowFeed.map((row) => (
+              <Banner key={`${row.itemName}-${row.warehouseName}`} tone={row.status === "critical" ? "bad" : "warn"}>
+                <Text style={{ color: COLORS.ink, fontWeight: "700" }}>Plus que {row.days ?? "?"} jour(s) de {row.itemName}</Text>
+                <Text style={{ color: COLORS.inkSoft }}>{row.warehouseName} · prévenez le responsable du stock.</Text>
+              </Banner>
+            ))}
             <Text style={styles.h2}>Choisissez le lot</Text>
             {flocks && !flocks.length ? <Text style={styles.soft}>Aucun lot actif.</Text> : null}
             {(flocks ?? []).map((item) => (

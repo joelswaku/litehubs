@@ -1059,6 +1059,7 @@ export function PoultryArea({ orgSlug }: { orgSlug: string }) {
           go={(kind) => { setSetupStart({ kind, key: Date.now() }); setTab("setup"); }}
         />
       ) : null}
+      {tab === "overview" && create("feed") ? <FeedAutonomyCard orgSlug={orgSlug} fr={fr} /> : null}
       {tab === "overview" ? (
         <Overview
           copy={copy}
@@ -1198,7 +1199,7 @@ export function PoultryArea({ orgSlug }: { orgSlug: string }) {
               </div>
               <Activity className="size-5 text-brand" aria-hidden />
             </div>
-            <DailyEntryGrid orgSlug={orgSlug} fr={fr} date={reportDate} flocks={flocks} />
+            <DailyEntryGrid orgSlug={orgSlug} fr={fr} date={reportDate} flocks={flocks} feedItems={feedStockItems.data ?? []} warehouses={feedWarehouses.data ?? []} />
             <QuickRecordGrid fr={fr} eggs={flocks.some((flock) => ["layer", "breeder"].includes(String(flock.productionType ?? flock.birdType ?? "")))} onPick={openRecord} />
           </aside>
         </section>
@@ -1999,6 +2000,21 @@ function FlockDetailsModal({
             >
               <Download className="size-4" aria-hidden />
               PDF
+            </a>
+            <a
+              href={orgApiUrl(orgSlug, `poultry/flocks/${flock.id}/register.pdf`)}
+              className="inline-flex h-9 items-center gap-2 rounded-md border border-border-strong bg-surface-1 px-3 text-sm font-medium text-ink transition hover:bg-surface-2"
+              title={fr ? "Registre d’élevage officiel : mortalité, traitements, vaccins, aliment…" : "Official flock register"}
+            >
+              <Download className="size-4" aria-hidden />
+              {fr ? "Registre PDF" : "Register PDF"}
+            </a>
+            <a
+              href={orgApiUrl(orgSlug, `poultry/flocks/${flock.id}/register.xlsx`)}
+              className="inline-flex h-9 items-center gap-2 rounded-md border border-border-strong bg-surface-1 px-3 text-sm font-medium text-ink transition hover:bg-surface-2"
+            >
+              <Download className="size-4" aria-hidden />
+              Excel
             </a>
             {canEdit ? (
               <Button
@@ -4156,13 +4172,13 @@ function QuickRecordGrid({ fr, eggs, onPick }: { fr: boolean; eggs: boolean; onP
  * screen, saved with one click; "Reprendre hier" fills feed and water from
  * yesterday so only small changes are typed.
  */
-function DailyEntryGrid({ orgSlug, fr, date, flocks }: { orgSlug: string; fr: boolean; date: string; flocks: Flock[] }) {
+function DailyEntryGrid({ orgSlug, fr, date, flocks, feedItems, warehouses }: { orgSlug: string; fr: boolean; date: string; flocks: Flock[]; feedItems: Row[]; warehouses: Row[] }) {
   const queryClient = useQueryClient();
   const active = flocks.filter((flock) => ["active", "ready_for_sale", "quarantined"].includes(String(flock.status)));
   const [flockId, setFlockId] = useState("");
   const flock = active.find((item) => item.id === flockId) ?? active[0];
   const lays = ["layer", "breeder"].includes(String(flock?.productionType ?? flock?.birdType ?? ""));
-  const empty = { deaths: "", cause: "unknown", feedKg: "", feedName: "", feedStage: "other", water: "", eggs: "", cracked: "", weight: "", sample: "" };
+  const empty = { deaths: "", cause: "unknown", feedKg: "", feedName: "", feedStage: "other", water: "", eggs: "", cracked: "", weight: "", sample: "", itemId: "", warehouseId: "" };
   const [values, setValues] = useState(empty);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const set = (key: keyof typeof empty, value: string) => setValues((current) => ({ ...current, [key]: value }));
@@ -4189,6 +4205,8 @@ function DailyEntryGrid({ orgSlug, fr, date, flocks }: { orgSlug: string; fr: bo
         feedName: last?.feedName ? String(last.feedName) : current.feedName,
         feedStage: last?.feedStage ? String(last.feedStage) : current.feedStage,
         water: waterL ? String(waterL) : current.water,
+        itemId: last?.inventoryItemId ? String(last.inventoryItemId) : current.itemId,
+        warehouseId: last?.warehouseId ? String(last.warehouseId) : current.warehouseId,
       }));
       setMessage(feedKg || waterL
         ? { ok: true, text: fr ? "Valeurs d’hier reprises : ajustez si besoin." : "Yesterday’s values copied: adjust if needed." }
@@ -4200,7 +4218,7 @@ function DailyEntryGrid({ orgSlug, fr, date, flocks }: { orgSlug: string; fr: bo
       if (!flock) throw new Error(fr ? "Choisissez un lot." : "Choose a flock.");
       const jobs: Array<[string, Promise<unknown>]> = [];
       if (filled(values.deaths)) jobs.push([fr ? "Mortalité" : "Mortality", poultryApi.create(orgSlug, "mortality", { flockId: flock.id, mortalityDate: date, deathCount: Math.round(num(values.deaths)), causeCategory: values.cause })]);
-      if (filled(values.feedKg)) jobs.push([fr ? "Aliment" : "Feed", poultryApi.create(orgSlug, "feed", { flockId: flock.id, feedDate: date, feedName: values.feedName.trim() || (fr ? "Aliment" : "Feed"), feedStage: values.feedStage, quantityKg: num(values.feedKg) })]);
+      if (filled(values.feedKg)) jobs.push([fr ? "Aliment" : "Feed", poultryApi.create(orgSlug, "feed", { flockId: flock.id, feedDate: date, feedName: values.feedName.trim() || (fr ? "Aliment" : "Feed"), feedStage: values.feedStage, quantityKg: num(values.feedKg), ...(values.itemId && values.warehouseId ? { inventoryItemId: values.itemId, warehouseId: values.warehouseId } : {}) })]);
       if (filled(values.water)) jobs.push([fr ? "Eau" : "Water", poultryApi.create(orgSlug, "water", { flockId: flock.id, waterDate: date, volumeLiters: num(values.water) })]);
       if (lays && values.eggs.trim() !== "") jobs.push([fr ? "Œufs" : "Eggs", poultryApi.create(orgSlug, "eggs", { flockId: flock.id, recordDate: date, totalEggs: Math.round(num(values.eggs)), crackedEggs: Math.round(num(values.cracked || "0")) })]);
       if (filled(values.weight) && filled(values.sample)) jobs.push([fr ? "Poids" : "Weight", poultryApi.create(orgSlug, "weights", { flockId: flock.id, recordDate: date, averageWeightG: num(values.weight), sampleSize: Math.round(num(values.sample)) })]);
@@ -4256,6 +4274,26 @@ function DailyEntryGrid({ orgSlug, fr, date, flocks }: { orgSlug: string; fr: bo
           <input value={values.feedName} onChange={(event) => set("feedName", event.target.value)} placeholder={fr ? "ex. Démarrage" : "e.g. Starter"}
             className="mt-1 h-9 w-full rounded-md border border-border-strong bg-surface-1 px-2 text-sm" />
         </label>
+        {feedItems.length && warehouses.length ? (
+          <>
+            <label className="block text-xs font-medium text-ink-secondary">
+              {fr ? "Sorti du stock" : "From stock"}
+              <select value={values.itemId} onChange={(event) => { const item = feedItems.find((row) => String(row.id) === event.target.value); set("itemId", event.target.value); if (item && !values.feedName) set("feedName", String(item.name ?? "")); }}
+                className="mt-1 h-9 w-full rounded-md border border-border-strong bg-surface-1 px-2 text-sm">
+                <option value="">{fr ? "Hors stock" : "Not from stock"}</option>
+                {feedItems.map((item) => <option key={String(item.id)} value={String(item.id)}>{String(item.name ?? item.code)}</option>)}
+              </select>
+            </label>
+            <label className="block text-xs font-medium text-ink-secondary">
+              {fr ? "Entrepôt" : "Warehouse"}
+              <select value={values.warehouseId} onChange={(event) => set("warehouseId", event.target.value)} disabled={!values.itemId}
+                className="mt-1 h-9 w-full rounded-md border border-border-strong bg-surface-1 px-2 text-sm disabled:opacity-50">
+                <option value="">—</option>
+                {warehouses.map((row) => <option key={String(row.id)} value={String(row.id)}>{String(row.name ?? row.code)}</option>)}
+              </select>
+            </label>
+          </>
+        ) : null}
         {field("water", fr ? "Eau" : "Water", "L")}
         {lays ? field("eggs", fr ? "Œufs ramassés" : "Eggs collected") : null}
         {lays ? field("cracked", fr ? "Œufs cassés" : "Cracked eggs") : null}
@@ -4301,6 +4339,45 @@ function GuidedStart({ fr, houses, models, flocks, go }: { fr: boolean; houses: 
           </li>
         ))}
       </ol>
+    </section>
+  );
+}
+
+type FeedAutonomyRow = { itemId: string; itemName: string; warehouseId: string; warehouseName: string; siteName: string; availableKg: number; dailyKg: number; days: number | null; flocks: string[]; status: "ok" | "low" | "critical" | "unknown" };
+/** "Il reste 4 jours d'aliment démarrage": stock ÷ real consumption of the last 7 days. */
+function FeedAutonomyCard({ orgSlug, fr }: { orgSlug: string; fr: boolean }) {
+  const autonomy = useQuery({
+    queryKey: ["poultry-feed-autonomy", orgSlug],
+    queryFn: () => get<{ autonomy: FeedAutonomyRow[] }>(orgUrl(orgSlug, "poultry/feed-autonomy")),
+    select: (data) => data.autonomy,
+  });
+  const rows = autonomy.data ?? [];
+  if (!rows.length) return null;
+  const tone = (status: FeedAutonomyRow["status"]) =>
+    status === "critical" ? "border-critical/40 bg-critical/10 text-critical" : status === "low" ? "border-warning/40 bg-warning/10 text-warning-ink" : status === "ok" ? "border-good/30 bg-good/5 text-good" : "border-border bg-surface-2 text-ink-secondary";
+  return (
+    <section className="rounded-2xl border border-border bg-surface-1 p-5 shadow-sm">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[.12em] text-brand">{fr ? "Autonomie en aliment" : "Feed autonomy"}</p>
+          <h2 className="mt-1 text-lg font-semibold text-ink">{fr ? "Jours d’aliment restants" : "Days of feed left"}</h2>
+          <p className="mt-1 text-xs text-ink-secondary">{fr ? "Stock disponible ÷ consommation réelle des 7 derniers jours (aliment sorti du stock)." : "Available stock ÷ real consumption over the last 7 days (feed issued from stock)."}</p>
+        </div>
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {rows.map((row) => (
+          <div key={`${row.warehouseId}:${row.itemId}`} className={`rounded-xl border p-4 ${tone(row.status)}`}>
+            <p className="text-3xl font-semibold tracking-tight">{row.days === null ? "—" : `${row.days.toLocaleString(fr ? "fr-FR" : "en-GB", { maximumFractionDigits: 1 })} ${fr ? "j" : "d"}`}</p>
+            <p className="mt-1 font-semibold text-ink">{row.itemName}</p>
+            <p className="text-xs text-ink-secondary">{row.warehouseName} · {row.siteName}</p>
+            <p className="mt-2 text-xs text-ink-secondary">
+              {fr ? "Stock" : "Stock"} {row.availableKg.toLocaleString()} kg · {fr ? "conso." : "use"} {row.dailyKg.toLocaleString()} kg/{fr ? "jour" : "day"}
+            </p>
+            {row.flocks.length ? <p className="mt-1 text-xs text-ink-muted">{row.flocks.join(", ")}</p> : null}
+            {row.status === "critical" ? <p className="mt-2 text-xs font-semibold">{fr ? "Commander maintenant." : "Order now."}</p> : row.status === "low" ? <p className="mt-2 text-xs font-semibold">{fr ? "Prévoir la commande cette semaine." : "Plan the order this week."}</p> : null}
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
