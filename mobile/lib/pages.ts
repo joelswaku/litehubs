@@ -29,5 +29,5 @@ export const EMPLOYEE_PAGES: EmployeePage[] = [
   { path: "my-performance", native: "/me/performance", title: "Ma performance", icon: "trending-up-outline", employee: true, area: "personal" },
   { path: "chat", native: "/chat", title: "Chat équipe", icon: "chatbubbles-outline", area: "both" },
   { path: "notifications", native: "/notifications", title: "Notifications", icon: "notifications-outline", area: "both" },
-  { path: "my-account", title: "Mon compte", icon: "person-circle-outline", employee: true, area: "personal" },
+  { path: "my-account", native: "/me/account", title: "Mon compte", icon: "person-circle-outline", employee: true, area: "personal" },
 ];

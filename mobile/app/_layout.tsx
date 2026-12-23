@@ -42,6 +42,7 @@ function Gate() {
       <Stack.Screen name="me/contracts" options={{ title: "Mes contrats" }} />
       <Stack.Screen name="me/performance" options={{ title: "Ma performance" }} />
       <Stack.Screen name="me/trainings" options={{ title: "Mes formations" }} />
+      <Stack.Screen name="me/account" options={{ title: "Mon compte" }} />
       <Stack.Screen name="[org]/patrol-scan/[code]" options={{ title: "Ronde" }} />
     </Stack>
   );
