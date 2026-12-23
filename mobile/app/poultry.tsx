@@ -55,6 +55,28 @@ export default function PoultryScreen() {
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  const [copying, setCopying] = useState(false);
+  /** Yesterday's feed and water for this flock, to adjust instead of typing again. */
+  const copyYesterday = async () => {
+    if (!flockId) return;
+    setCopying(true);
+    try {
+      const day = today(-1);
+      const [feed, drink] = await Promise.all([
+        api<{ records: Array<{ quantityKg?: number | string; feedName?: string; feedStage?: string }> }>("GET", org(`poultry/feed?flockId=${flockId}&date=${day}`)),
+        api<{ records: Array<{ volumeLiters?: number | string }> }>("GET", org(`poultry/water?flockId=${flockId}&date=${day}`)),
+      ]);
+      const kg = feed.records.reduce((sum, row) => sum + Number(row.quantityKg ?? 0), 0);
+      const liters = drink.records.reduce((sum, row) => sum + Number(row.volumeLiters ?? 0), 0);
+      if (kg) { setFeedKg(String(kg)); if (feed.records[0]?.feedName) setFeedName(String(feed.records[0].feedName)); if (feed.records[0]?.feedStage) setStage(String(feed.records[0].feedStage)); }
+      if (liters) setWater(String(liters));
+      setDone(kg || liters ? "Valeurs d’hier reprises : ajustez si besoin." : "Rien d’enregistré hier pour ce lot.");
+    } catch (cause) {
+      setError(cause instanceof OfflineError ? "Le réseau est nécessaire pour reprendre hier." : cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setCopying(false);
+    }
+  };
   const layout = useLayout();
 
   const load = useCallback(async () => {
@@ -140,6 +162,7 @@ export default function PoultryScreen() {
         ) : (
           <>
             <Text style={styles.soft}>Saisie du {new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })} · {flock.currentBirdCount ?? "—"} oiseaux</Text>
+            <Button title={copying ? "…" : "↺ Reprendre l’aliment et l’eau d’hier"} variant="secondary" onPress={() => void copyYesterday()} />
             <Section icon="skull-outline" title="Mortalité">
               <NumberField label="Oiseaux morts" value={deaths} onChange={setDeaths} big />
               {num(deaths) ? <Chips options={CAUSES} value={cause} onChange={setCause} /> : null}

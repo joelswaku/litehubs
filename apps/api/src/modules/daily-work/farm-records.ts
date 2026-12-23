@@ -35,7 +35,7 @@ export const PRESETS: Record<PresetKey, { name: string; domain: string; items: P
     domain: "poultry",
     items: [
       { prompt: "Comptage des oiseaux et climat du bâtiment", responseType: "record", module: "poultry", resource: "daily-records", required: true },
-      { prompt: "Mortalité du jour", responseType: "record", module: "poultry", resource: "mortality", required: true, guidance: "Saisissez 0 s’il n’y a aucun mort." },
+      { prompt: "Mortalité du jour", responseType: "record", module: "poultry", resource: "mortality", required: true, guidance: "Aucun mort ? Touchez « Rien à signaler »." },
       { prompt: "Aliment distribué", responseType: "record", module: "poultry", resource: "feed", required: true },
       { prompt: "Eau consommée", responseType: "record", module: "poultry", resource: "water", required: true },
       { prompt: "Collecte des œufs (pondeuses)", responseType: "record", module: "poultry", resource: "eggs", required: false },
@@ -49,7 +49,7 @@ export const PRESETS: Record<PresetKey, { name: string; domain: string; items: P
     domain: "pigs",
     items: [
       { prompt: "Comptage des animaux par enclos", responseType: "record", module: "pigs", resource: "daily-records", required: true },
-      { prompt: "Mortalité du jour", responseType: "record", module: "pigs", resource: "mortality", required: true, guidance: "Saisissez 0 s’il n’y a aucun mort." },
+      { prompt: "Mortalité du jour", responseType: "record", module: "pigs", resource: "mortality", required: true, guidance: "Aucun mort ? Touchez « Rien à signaler »." },
       { prompt: "Aliment distribué", responseType: "record", module: "pigs", resource: "feed", required: true },
       { prompt: "Eau consommée", responseType: "record", module: "pigs", resource: "water", required: true },
       { prompt: "Animal malade ou blessé", responseType: "record", module: "pigs", resource: "health", required: false },

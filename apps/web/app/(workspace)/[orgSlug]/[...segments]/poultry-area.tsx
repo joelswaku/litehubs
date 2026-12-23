@@ -1188,6 +1188,7 @@ export function PoultryArea({ orgSlug }: { orgSlug: string }) {
               </div>
               <Activity className="size-5 text-brand" aria-hidden />
             </div>
+            <DailyEntryGrid orgSlug={orgSlug} fr={fr} date={reportDate} flocks={flocks} />
             <QuickRecordGrid fr={fr} eggs={flocks.some((flock) => ["layer", "breeder"].includes(String(flock.productionType ?? flock.birdType ?? "")))} onPick={openRecord} />
           </aside>
         </section>
@@ -4136,6 +4137,127 @@ function QuickRecordGrid({ fr, eggs, onPick }: { fr: boolean; eggs: boolean; onP
         </div>
       ))}
       <p className="text-xs leading-5 text-ink-muted">{fr ? "Même formulaire que le Registre : chaque donnée est saisie une seule fois." : "Same form as the Records tab: every value is entered once."}</p>
+    </div>
+  );
+}
+
+/**
+ * Saisie du jour: mortality, feed, water, eggs and weight for one flock on one
+ * screen, saved with one click; "Reprendre hier" fills feed and water from
+ * yesterday so only small changes are typed.
+ */
+function DailyEntryGrid({ orgSlug, fr, date, flocks }: { orgSlug: string; fr: boolean; date: string; flocks: Flock[] }) {
+  const queryClient = useQueryClient();
+  const active = flocks.filter((flock) => ["active", "ready_for_sale", "quarantined"].includes(String(flock.status)));
+  const [flockId, setFlockId] = useState("");
+  const flock = active.find((item) => item.id === flockId) ?? active[0];
+  const lays = ["layer", "breeder"].includes(String(flock?.productionType ?? flock?.birdType ?? ""));
+  const empty = { deaths: "", cause: "unknown", feedKg: "", feedName: "", feedStage: "other", water: "", eggs: "", cracked: "", weight: "", sample: "" };
+  const [values, setValues] = useState(empty);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const set = (key: keyof typeof empty, value: string) => setValues((current) => ({ ...current, [key]: value }));
+  const num = (value: string) => Number(value.replace(",", "."));
+  const filled = (value: string) => value.trim() !== "" && num(value) > 0;
+  const yesterday = (() => { const day = new Date(`${date}T12:00:00Z`); day.setUTCDate(day.getUTCDate() - 1); return day.toISOString().slice(0, 10); })();
+  const copyYesterday = useMutation({
+    mutationFn: async () => {
+      if (!flock) return null;
+      const [feed, water] = await Promise.all([
+        poultryApi.list<{ records: Array<Record<string, unknown>> }>(orgSlug, "feed", { flockId: flock.id, date: yesterday }),
+        poultryApi.list<{ records: Array<Record<string, unknown>> }>(orgSlug, "water", { flockId: flock.id, date: yesterday }),
+      ]);
+      return { feed: feed.records, water: water.records };
+    },
+    onSuccess: (data) => {
+      if (!data) return;
+      const feedKg = data.feed.reduce((sum, row) => sum + Number(row.quantityKg ?? 0), 0);
+      const waterL = data.water.reduce((sum, row) => sum + Number(row.volumeLiters ?? 0), 0);
+      const last = data.feed[0];
+      setValues((current) => ({
+        ...current,
+        feedKg: feedKg ? String(feedKg) : current.feedKg,
+        feedName: last?.feedName ? String(last.feedName) : current.feedName,
+        feedStage: last?.feedStage ? String(last.feedStage) : current.feedStage,
+        water: waterL ? String(waterL) : current.water,
+      }));
+      setMessage(feedKg || waterL
+        ? { ok: true, text: fr ? "Valeurs d’hier reprises : ajustez si besoin." : "Yesterday’s values copied: adjust if needed." }
+        : { ok: false, text: fr ? "Rien d’enregistré hier pour ce lot." : "Nothing recorded yesterday for this flock." });
+    },
+  });
+  const save = useMutation({
+    mutationFn: async () => {
+      if (!flock) throw new Error(fr ? "Choisissez un lot." : "Choose a flock.");
+      const jobs: Array<[string, Promise<unknown>]> = [];
+      if (filled(values.deaths)) jobs.push([fr ? "Mortalité" : "Mortality", poultryApi.create(orgSlug, "mortality", { flockId: flock.id, mortalityDate: date, deathCount: Math.round(num(values.deaths)), causeCategory: values.cause })]);
+      if (filled(values.feedKg)) jobs.push([fr ? "Aliment" : "Feed", poultryApi.create(orgSlug, "feed", { flockId: flock.id, feedDate: date, feedName: values.feedName.trim() || (fr ? "Aliment" : "Feed"), feedStage: values.feedStage, quantityKg: num(values.feedKg) })]);
+      if (filled(values.water)) jobs.push([fr ? "Eau" : "Water", poultryApi.create(orgSlug, "water", { flockId: flock.id, waterDate: date, volumeLiters: num(values.water) })]);
+      if (lays && values.eggs.trim() !== "") jobs.push([fr ? "Œufs" : "Eggs", poultryApi.create(orgSlug, "eggs", { flockId: flock.id, recordDate: date, totalEggs: Math.round(num(values.eggs)), crackedEggs: Math.round(num(values.cracked || "0")) })]);
+      if (filled(values.weight) && filled(values.sample)) jobs.push([fr ? "Poids" : "Weight", poultryApi.create(orgSlug, "weights", { flockId: flock.id, recordDate: date, averageWeightG: num(values.weight), sampleSize: Math.round(num(values.sample)) })]);
+      if (!jobs.length) throw new Error(fr ? "Remplissez au moins une valeur." : "Fill in at least one value.");
+      const results = await Promise.allSettled(jobs.map(([, job]) => job));
+      const failed = results.map((result, index) => (result.status === "rejected" ? `${jobs[index]![0]} : ${result.reason instanceof Error ? result.reason.message : String(result.reason)}` : null)).filter(Boolean);
+      return { saved: jobs.length - failed.length, failed };
+    },
+    onSuccess: ({ saved, failed }) => {
+      void queryClient.invalidateQueries({ predicate: (query) => String(query.queryKey[0] ?? "").startsWith("poultry") });
+      if (!failed.length) setValues(empty);
+      setMessage(failed.length
+        ? { ok: false, text: `${saved} ${fr ? "enregistré(s)" : "saved"} · ${failed.join(" · ")}` }
+        : { ok: true, text: fr ? `${saved} donnée(s) enregistrée(s) pour ${flock?.name}.` : `${saved} record(s) saved for ${flock?.name}.` });
+    },
+    onError: (error) => setMessage({ ok: false, text: error instanceof Error ? error.message : String(error) }),
+  });
+  if (!active.length) return null;
+  const field = (key: keyof typeof empty, label: string, unit?: string) => (
+    <label className="block text-xs font-medium text-ink-secondary">
+      {label}
+      <div className="mt-1 flex items-center rounded-md border border-border-strong bg-surface-1 px-2">
+        <input inputMode="decimal" value={values[key]} onChange={(event) => set(key, event.target.value.replace(/[^0-9.,]/g, ""))} placeholder="0"
+          className="h-9 w-full bg-transparent text-sm font-semibold text-ink outline-none" />
+        {unit ? <span className="text-xs text-ink-muted">{unit}</span> : null}
+      </div>
+    </label>
+  );
+  return (
+    <div className="mt-5 rounded-2xl border border-brand/25 bg-brand/5 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-ink">{fr ? "Saisie du jour" : "Today’s entry"}</p>
+        <button type="button" onClick={() => copyYesterday.mutate()} disabled={copyYesterday.isPending}
+          className="rounded-full border border-brand/30 bg-surface-1 px-3 py-1 text-xs font-semibold text-brand hover:bg-brand/10 disabled:opacity-50">
+          {copyYesterday.isPending ? "…" : fr ? "↺ Reprendre hier" : "↺ Copy yesterday"}
+        </button>
+      </div>
+      <select value={flock?.id ?? ""} onChange={(event) => { setFlockId(event.target.value); setValues(empty); setMessage(null); }}
+        className="mt-3 h-9 w-full rounded-md border border-border-strong bg-surface-1 px-3 text-sm text-ink">
+        {active.map((item) => <option key={item.id} value={item.id}>{item.name}{item.currentBirdCount != null ? ` · ${item.currentBirdCount} ${fr ? "oiseaux" : "birds"}` : ""}</option>)}
+      </select>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        {field("deaths", fr ? "Morts" : "Deaths")}
+        <label className="block text-xs font-medium text-ink-secondary">
+          {fr ? "Cause" : "Cause"}
+          <select value={values.cause} onChange={(event) => set("cause", event.target.value)} className="mt-1 h-9 w-full rounded-md border border-border-strong bg-surface-1 px-2 text-sm">
+            {[["unknown", "Inconnue", "Unknown"], ["disease", "Maladie", "Disease"], ["heat_stress", "Chaleur", "Heat"], ["cold_stress", "Froid", "Cold"], ["injury", "Blessure", "Injury"], ["predation", "Prédateur", "Predator"], ["other", "Autre", "Other"]].map(([value, french, english]) => <option key={value} value={value}>{fr ? french : english}</option>)}
+          </select>
+        </label>
+        {field("feedKg", fr ? "Aliment" : "Feed", "kg")}
+        <label className="block text-xs font-medium text-ink-secondary">
+          {fr ? "Nom de l’aliment" : "Feed name"}
+          <input value={values.feedName} onChange={(event) => set("feedName", event.target.value)} placeholder={fr ? "ex. Démarrage" : "e.g. Starter"}
+            className="mt-1 h-9 w-full rounded-md border border-border-strong bg-surface-1 px-2 text-sm" />
+        </label>
+        {field("water", fr ? "Eau" : "Water", "L")}
+        {lays ? field("eggs", fr ? "Œufs ramassés" : "Eggs collected") : null}
+        {lays ? field("cracked", fr ? "Œufs cassés" : "Cracked eggs") : null}
+        {field("weight", fr ? "Poids moyen" : "Average weight", "g")}
+        {field("sample", fr ? "Oiseaux pesés" : "Birds weighed")}
+      </div>
+      {message ? <p className={`mt-3 text-xs font-medium ${message.ok ? "text-good" : "text-critical"}`}>{message.text}</p> : null}
+      <Button className="mt-3 w-full" onClick={() => save.mutate()} loading={save.isPending}>
+        <Check aria-hidden />
+        {fr ? "Enregistrer la journée" : "Save the day"}
+      </Button>
+      <p className="mt-2 text-[11px] leading-4 text-ink-muted">{fr ? "Seules les cases remplies sont enregistrées. Pour le stock d’aliment ou plus de détails, utilisez les boutons ci-dessous." : "Only filled boxes are saved. For feed stock or more detail, use the buttons below."}</p>
     </div>
   );
 }
