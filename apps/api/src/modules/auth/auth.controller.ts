@@ -164,13 +164,14 @@ export const login: RequestHandler = async (req, res) => {
  * are exactly those of the e-mail sign-in, so an unknown ID reveals nothing.
  */
 export const employeeLogin: RequestHandler = async (req, res) => {
-  const { organization, employeeId, password } = req.body as { organization: string; employeeId: string; password: string };
-  const found = await query<{ email: string | null }>("SELECT employee_login_email($1, $2) AS email", [organization, employeeId]);
+  const { employeeId, password } = req.body as { employeeId: string; password: string };
+  const found = await query<{ email: string; organization_slug: string }>("SELECT email, organization_slug FROM employee_login_by_code($1)", [employeeId]);
   const email = found.rows[0]?.email ?? "unknown-employee@invalid.litehubs";
   const result = await authService.login(email, password, contextOf(req));
 
   if (!isPhoneApp(req)) setAuthCookies(res, result);
   res.json({
+    organizationSlug: found.rows[0]?.organization_slug ?? null,
     user: publicUser(result.user),
     accessToken: result.accessToken,
     refreshToken: result.refreshToken,

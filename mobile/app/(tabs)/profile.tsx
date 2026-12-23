@@ -1,7 +1,8 @@
+import { useEffect, useState } from "react";
 import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import Constants from "expo-constants";
 import { useAuth } from "@/lib/auth";
-import { useOutbox } from "@/lib/outbox";
+import { cached, useOutbox } from "@/lib/outbox";
 import { COLORS } from "@/lib/config";
 import { Banner, Button, Card, styles } from "@/components/ui";
 import { useLayout } from "@/lib/layout";
@@ -11,6 +12,12 @@ export default function Profile() {
   const { user, orgSlug, signOut, switchOrganization } = useAuth();
   const { online, pending, failed, flush, dismiss, lastSync } = useOutbox();
   const layout = useLayout();
+  const { api, org } = useAuth();
+  const [loginId, setLoginId] = useState<string | null>(null);
+  useEffect(() => {
+    cached(`my-account.${orgSlug}`, () => api<{ account: { employee: { loginId?: string | null } } }>("GET", org("my-account")))
+      .then((result) => setLoginId(result.data.account.employee.loginId ?? null)).catch(() => setLoginId(null));
+  }, [api, org, orgSlug]);
   const { mode, setMode } = useDeviceMode();
   const choose = (next: DeviceMode) => {
     if (next === mode) return;
@@ -23,6 +30,7 @@ export default function Profile() {
       <Card>
         <Text style={{ fontSize: 20, fontWeight: "800", color: COLORS.ink }}>{user?.fullName}</Text>
         <Text style={styles.soft}>{user?.email}</Text>
+        {loginId ? <Text style={{ marginTop: 6, color: COLORS.ink }}>ID employé : <Text style={{ fontWeight: "800", letterSpacing: 2 }}>{loginId}</Text></Text> : null}
       </Card>
       {user && user.organizations.length > 1 ? (
         <View style={{ gap: 8 }}>

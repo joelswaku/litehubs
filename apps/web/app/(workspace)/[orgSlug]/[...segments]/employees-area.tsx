@@ -69,6 +69,8 @@ type Department = {
 type Employee = {
   id: string;
   employeeNumber: string;
+  /** Personal 6-digit ID for the phone app sign-in. */
+  loginId?: string | null;
   fullName: string;
   identity?: {
     lastName?: string | null;
@@ -784,6 +786,11 @@ export function EmployeesArea({ orgSlug }: { orgSlug: string }) {
                       <span className="font-medium text-brand">
                         #{employee.employeeNumber}
                       </span>
+                      {employee.loginId ? (
+                        <span title={label(fr, "LiteHubs app sign-in ID", "ID de connexion à l’app LiteHubs")}>
+                          · {label(fr, "App ID", "ID app")} {employee.loginId}
+                        </span>
+                      ) : null}
                       <span>{employee.jobTitle}</span>
                       {employee.site?.name ? (
                         <span>· {employee.site.name}</span>

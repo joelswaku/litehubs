@@ -24,6 +24,7 @@ interface EmployeeRow {
   id: string;
   member_id: string | null;
   employee_number: string;
+  login_code: string | null;
   position_category: string;
   full_name: string;
   last_name: string | null;
@@ -140,6 +141,7 @@ const employeeFields = [
   "e.id",
   "e.member_id",
   "e.employee_number",
+  "e.login_code",
   "e.position_category",
   "e.full_name",
   "e.last_name",
@@ -213,6 +215,7 @@ function mapEmployee(
   return {
     id: row.id,
     employeeNumber: row.employee_number,
+    loginId: row.login_code,
     fullName: row.full_name,
     identity: {
       lastName: row.last_name,

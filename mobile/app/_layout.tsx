@@ -15,9 +15,9 @@ function Gate() {
   const router = useRouter();
   useEffect(() => {
     if (status === "loading") return;
-    const onLogin = segments[0] === "login";
+    const onLogin = segments[0] === "login" || segments[0] === "forgot-password" || segments[0] === "reset-password";
     if (status === "signedOut" && !onLogin) router.replace("/login");
-    if (status === "signedIn" && onLogin) router.replace("/");
+    if (status === "signedIn" && segments[0] === "login") router.replace("/");
   }, [status, segments, router]);
   if (status === "loading")
     return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: COLORS.page }}><ActivityIndicator color={COLORS.brand} size="large" /></View>;
@@ -25,6 +25,7 @@ function Gate() {
     <Stack screenOptions={{ headerTintColor: COLORS.brand, contentStyle: { backgroundColor: COLORS.page } }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="login" options={{ headerShown: false }} />
+      <Stack.Screen name="forgot-password" options={{ title: "Mot de passe oublié" }} />
       <Stack.Screen name="web" options={{ title: "" }} />
       <Stack.Screen name="poultry" options={{ title: "Aviculture" }} />
       <Stack.Screen name="notifications" options={{ title: "Notifications" }} />

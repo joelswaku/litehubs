@@ -42,8 +42,8 @@ type AuthState = {
   status: "loading" | "signedOut" | "signedIn";
   user: User | null;
   orgSlug: string | null;
-  /** E-mail + password, or company code + employee ID + password. */
-  signIn: (credentials: { email: string; password: string } | { organization: string; employeeId: string; password: string }) => Promise<void>;
+  /** E-mail + password, or the 6-digit employee ID + password. */
+  signIn: (credentials: { email: string; password: string } | { employeeId: string; password: string }) => Promise<void>;
   signOut: () => Promise<void>;
   switchOrganization: (slug: string) => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -166,12 +166,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })();
   }, [loadUser]);
 
-  const signIn = useCallback(async (credentials: { email: string; password: string } | { organization: string; employeeId: string; password: string }) => {
+  const signIn = useCallback(async (credentials: { email: string; password: string } | { employeeId: string; password: string }) => {
     const byId = "employeeId" in credentials;
     const result = await raw("POST", byId ? "auth/login/employee" : "auth/login", credentials, false);
     if (!result.response.ok) throw errorOf(result.response.status, result.body);
     await saveTokens({ accessToken: result.body.accessToken, refreshToken: result.body.refreshToken });
-    slugRef.current = byId ? credentials.organization : result.body.user?.activeOrganization?.slug ?? null;
+    slugRef.current = (byId ? result.body.organizationSlug : null) ?? result.body.user?.activeOrganization?.slug ?? null;
     await loadUser();
   }, [raw, loadUser]);
 

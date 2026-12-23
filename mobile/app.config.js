@@ -50,7 +50,7 @@ module.exports = ({ config }) => ({
       {
         action: "VIEW",
         autoVerify: true,
-        data: [{ scheme: "https", host: "litehubs.com", pathPattern: "/.*/patrol-scan/.*" }],
+        data: [{ scheme: "https", host: "litehubs.com", pathPattern: "/.*/patrol-scan/.*" }, { scheme: "https", host: "litehubs.com", pathPrefix: "/reset-password" }],
         category: ["BROWSABLE", "DEFAULT"],
       },
     ],
