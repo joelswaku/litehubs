@@ -4,6 +4,7 @@
  * never mixes them with the built-in browser's cookies.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { offlineDataFor, wipeOfflineData } from "./offline-files";
 import * as SecureStore from "expo-secure-store";
 import { API_URL } from "./config";
 
@@ -75,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const clear = useCallback(async () => {
     tokens.current = null;
     await Promise.all(Object.values(KEY).map((key) => SecureStore.deleteItemAsync(key).catch(() => null)));
+    await wipeOfflineData();
     setUser(null);
     setOrgSlug(null);
     setStatus("signedOut");
@@ -139,6 +141,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await saveTokens({ accessToken: switched.accessToken, refreshToken: tokens.current!.refreshToken });
       current = switched.user;
     }
+    await offlineDataFor(current.id);
     slugRef.current = slug;
     setOrgSlug(slug);
     setUser(current);

@@ -58,6 +58,26 @@ export async function openDocument(url: string, key: string, headers: Record<str
   if (!(await openOnPhone(key))) throw new Error("Pas de réseau, et ce document n’a pas encore été téléchargé sur ce téléphone.");
 }
 
+/**
+ * Removes everything kept for offline use (saved pages and downloaded files).
+ * Called at sign-out and when another person signs in on the same phone, so a
+ * shared company phone never shows one employee's pay or messages to the next.
+ * Pending entries of the outbox are kept: they belong to their author.
+ */
+export async function wipeOfflineData() {
+  const keys = await AsyncStorage.getAllKeys().catch(() => [] as readonly string[]);
+  await AsyncStorage.multiRemove(keys.filter((key) => key.startsWith("lh.cache.") || key.startsWith("lh.warm.") || key === INDEX)).catch(() => {});
+  index = {};
+  await FileSystem.deleteAsync(DIR, { idempotent: true }).catch(() => {});
+}
+const LAST_USER = "lh.offline.user";
+/** Offline data is for one person: a different person signing in starts clean. */
+export async function offlineDataFor(userId: string) {
+  const previous = await AsyncStorage.getItem(LAST_USER).catch(() => null);
+  if (previous && previous !== userId) await wipeOfflineData();
+  if (previous !== userId) await AsyncStorage.setItem(LAST_USER, userId).catch(() => {});
+}
+
 /** Space used by downloaded files, for the profile screen. */
 export async function offlineFilesSize() {
   await loadFileIndex();
