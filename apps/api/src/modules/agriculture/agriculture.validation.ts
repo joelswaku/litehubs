@@ -5,6 +5,8 @@ const id = z.string().uuid("Enter a valid identifier");
 const date = z.string().date("Use YYYY-MM-DD");
 const text = (maximum: number) => z.string().trim().min(1).max(maximum);
 const nullableText = (maximum: number) => text(maximum).nullable().optional();
+/** Key chosen by the phone for an entry made without network (sent once). */
+const offlineSyncKey = z.string().uuid().optional();
 const code = z
   .string()
   .trim()
@@ -281,6 +283,7 @@ const operationCreate = z.object({
   labourHours: nonNegativeDecimal.nullable().optional(),
   equipmentName: nullableText(150),
   notes: nullableText(2_000),
+  offlineSyncKey,
 });
 const operationUpdate = nonEmptyUpdate({
   ...eventReferences,
@@ -327,6 +330,7 @@ const irrigationCreate = z.object({
   durationMinutes: positiveInteger.nullable().optional(),
   waterSource: nullableText(150),
   notes: nullableText(2_000),
+  offlineSyncKey,
 });
 const irrigationUpdate = nonEmptyUpdate({
   ...eventReferences,
@@ -357,6 +361,7 @@ const fertilizerCreate = z.object({
   applicationMethod: nullableText(100),
   batchNumber: nullableText(100),
   notes: nullableText(2_000),
+  offlineSyncKey,
 });
 const fertilizerUpdate = nonEmptyUpdate({
   ...eventReferences,
@@ -380,6 +385,7 @@ const pesticideCreate = z.object({
   preHarvestIntervalDays: nonNegativeInteger.nullable().optional(),
   batchNumber: nullableText(100),
   notes: nullableText(2_000),
+  offlineSyncKey,
 });
 const pesticideUpdate = nonEmptyUpdate({
   ...eventReferences,
@@ -415,6 +421,7 @@ const scoutingCreate = z.object({
   recommendation: nullableText(2_000),
   status: z.enum(["open", "monitoring", "resolved"]).default("open"),
   notes: nullableText(2_000),
+  offlineSyncKey,
 });
 const scoutingUpdate = nonEmptyUpdate({
   ...eventReferences,
@@ -451,6 +458,7 @@ const weatherCreate = z.object({
   windSpeedKph: nonNegativeDecimal.nullable().optional(),
   conditions: nullableText(150),
   notes: nullableText(2_000),
+  offlineSyncKey,
 });
 const weatherUpdate = nonEmptyUpdate({
   farmId: id.optional(),
@@ -474,6 +482,7 @@ const harvestCreate = z.object({
   moisturePercent: z.number().min(0).max(100).nullable().optional(),
   storageLocation: nullableText(150),
   notes: nullableText(2_000),
+  offlineSyncKey,
 });
 const harvestUpdate = nonEmptyUpdate({
   plantingId: id.optional(),
@@ -525,6 +534,7 @@ const lossCreate = z.object({
   causeDescription: nullableText(2_000),
   actionTaken: nullableText(2_000),
   notes: nullableText(2_000),
+  offlineSyncKey,
 });
 const lossUpdate = nonEmptyUpdate({
   ...eventReferences,

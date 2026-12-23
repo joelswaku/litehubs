@@ -301,6 +301,7 @@ const waterCreate = z.object({
   volumeLiters: positiveDecimal,
   sourceName: nullableText(150),
   notes: nullableText(2_000),
+  offlineSyncKey,
 });
 const waterUpdate = nonEmptyUpdate({
   penId: id.optional(),
@@ -320,6 +321,7 @@ const weightCreate = z.object({
   maximumWeightKg: positiveDecimal.nullable().optional(),
   bodyConditionScore: z.number().min(1).max(5).nullable().optional(),
   notes: nullableText(2_000),
+  offlineSyncKey,
 });
 const weightUpdate = nonEmptyUpdate({
   penId: id.optional(),
@@ -462,6 +464,7 @@ const lossCreate = z.object({
   unit: text(32).default("count"),
   description: text(2_000),
   notes: nullableText(2_000),
+  offlineSyncKey,
 });
 const lossUpdate = nonEmptyUpdate({
   penId: id.optional(),
@@ -635,6 +638,7 @@ const healthCreate = z.object({
   veterinarianName: nullableText(150),
   status: z.enum(["open", "monitoring", "resolved"]).default("open"),
   notes: nullableText(4_000),
+  offlineSyncKey,
 });
 const healthUpdate = nonEmptyUpdate({
   penId: id.optional(),
@@ -674,6 +678,7 @@ const vaccinationCreate = z.object({
   nextDueDate: date.nullable().optional(),
   administeredBy: nullableText(150),
   notes: nullableText(2_000),
+  offlineSyncKey,
 });
 const vaccinationUpdate = nonEmptyUpdate({
   penId: id.optional(),
@@ -701,6 +706,7 @@ const treatmentCreate = z.object({
   withdrawalEndDate: date.nullable().optional(),
   prescribedBy: nullableText(150),
   notes: nullableText(2_000),
+  offlineSyncKey,
 });
 const treatmentUpdate = nonEmptyUpdate({
   penId: id.optional(),

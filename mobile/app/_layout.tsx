@@ -29,6 +29,8 @@ function Gate() {
       <Stack.Screen name="forgot-password" options={{ title: "Mot de passe oublié" }} />
       <Stack.Screen name="web" options={{ title: "" }} />
       <Stack.Screen name="poultry" options={{ title: "Aviculture" }} />
+      <Stack.Screen name="pigs" options={{ title: "Porcs" }} />
+      <Stack.Screen name="agriculture" options={{ title: "Agriculture" }} />
       <Stack.Screen name="notifications" options={{ title: "Notifications" }} />
       <Stack.Screen name="chat/index" options={{ title: "Chat équipe" }} />
       <Stack.Screen name="chat/[id]" options={{ title: "" }} />

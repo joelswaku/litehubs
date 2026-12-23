@@ -176,9 +176,13 @@ function RecordItem({ item, index, locked, onAnswer }: { item: Item; index: numb
   const module = item.recordModule ?? "poultry";
   const resource = item.recordResource ?? "";
   const nativePoultry = module === "poultry" && ["mortality", "feed", "water", "eggs"].includes(resource);
+  const nativeField = (module === "pigs" && ["daily-records", "mortality", "feed", "water", "weights", "health", "vaccinations", "treatments", "losses"].includes(resource))
+    || (module === "agriculture" && ["operations", "irrigation", "fertilizer", "pesticides", "scouting", "weather", "harvest", "losses"].includes(resource));
   const open = () => nativePoultry
     ? router.push("/poultry")
-    : router.push({ pathname: "/web", params: { path: `${module}?record=${resource}`, title: MODULE_NAMES[module] } });
+    : nativeField
+      ? router.push({ pathname: module === "pigs" ? "/pigs" : "/agriculture", params: { record: resource } })
+      : router.push({ pathname: "/web", params: { path: `${module}?record=${resource}`, title: MODULE_NAMES[module] } });
   return (
     <Card style={{ gap: 10, borderColor: done ? COLORS.good : COLORS.line }}>
       <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>

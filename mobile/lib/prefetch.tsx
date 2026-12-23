@@ -100,6 +100,10 @@ export function WarmupProvider({ children }: { children: ReactNode }) {
         for (const id of ids) await step(() => cached(keys.chatThread(o, id), () => get(`chat/conversations/${id}/messages`)));
       });
 
+      if (can("pigs.pens.read")) await step(() => cached(`pigs-places.${o}`, () => get("pigs/pens")));
+      if (can("agriculture.fields.read")) await step(() => cached(`agriculture-places.${o}`, () => get("agriculture/fields?limit=200")));
+      if (can("agriculture.plantings.read")) await step(() => cached(`agriculture-plantings.${o}`, () => get("agriculture/plantings?limit=200")));
+
       if (can("poultry.flocks.read"))
         await step(async () => {
           const result = await cached(keys.flocks(o), () => get<{ records: Array<{ id: string }> }>("poultry/flocks?status=active"));

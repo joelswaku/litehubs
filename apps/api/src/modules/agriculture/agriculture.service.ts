@@ -647,7 +647,7 @@ async function assertRelations(
 
 function inputColumns(input: Input): { columns: string[]; values: unknown[] } {
   const entries = Object.entries(input).filter(
-    ([, item]) => item !== undefined,
+    ([key, item]) => key !== "offlineSyncKey" && item !== undefined,
   );
   return {
     columns: entries.map(([key]) => snake(key)),
@@ -786,6 +786,10 @@ async function applyEffects(
   }
 }
 
+const OFFLINE_SYNC = new Set<AgricultureResource>([
+  "operations", "irrigation", "fertilizer", "pesticides", "scouting", "weather", "harvest", "losses",
+]);
+
 export async function createAgricultureRecord(
   context: AgricultureContext,
   resource: AgricultureResource,
@@ -800,6 +804,24 @@ export async function createAgricultureRecord(
             code: await nextFarmCode(client, context.organizationId, input.name),
           }
         : input;
+    // An entry made offline and sent again returns the first record.
+    const syncKey = typeof input.offlineSyncKey === "string" ? input.offlineSyncKey : null;
+    if (syncKey && OFFLINE_SYNC.has(resource)) {
+      const reserved = await client.query(
+        `INSERT INTO agriculture_offline_sync_operations (organization_id,resource,client_sync_key)
+         VALUES ($1,$2,$3::uuid) ON CONFLICT (organization_id,resource,client_sync_key) DO NOTHING RETURNING id`,
+        [context.organizationId, resource, syncKey],
+      );
+      if (!reserved.rowCount) {
+        const known = await client.query<{ record_id: string | null }>(
+          "SELECT record_id FROM agriculture_offline_sync_operations WHERE organization_id=$1 AND resource=$2 AND client_sync_key=$3::uuid",
+          [context.organizationId, resource, syncKey],
+        );
+        const knownId = known.rows[0]?.record_id;
+        if (!knownId) throw new ConflictError("This offline record is still being synchronized. Try again in a moment.");
+        return mapRow(await rawRecord(client, context, resource, knownId));
+      }
+    }
     await assertRelations(client, context, resource, preparedInput);
     const prepared = inputColumns(preparedInput);
     const columns = ["organization_id", ...prepared.columns];
@@ -831,6 +853,11 @@ export async function createAgricultureRecord(
     if (!recordId)
       throw new BadRequestError("Could not create Agriculture record");
     await applyEffects(client, context, resource, preparedInput);
+    if (syncKey && OFFLINE_SYNC.has(resource))
+      await client.query(
+        "UPDATE agriculture_offline_sync_operations SET record_id=$4 WHERE organization_id=$1 AND resource=$2 AND client_sync_key=$3::uuid",
+        [context.organizationId, resource, syncKey, recordId],
+      );
     return mapRow(await rawRecord(client, context, resource, recordId));
   });
 }

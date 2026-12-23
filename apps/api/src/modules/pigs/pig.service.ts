@@ -434,6 +434,12 @@ const offlineSyncResources = new Set<PigResource>([
   "daily-records",
   "mortality",
   "feed",
+  "water",
+  "weights",
+  "health",
+  "vaccinations",
+  "treatments",
+  "losses",
 ]);
 
 /**
