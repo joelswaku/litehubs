@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronsLeft, ChevronsRight } from "lucide-react";
+import { ChevronDown, ChevronsLeft, ChevronsRight, UserRound } from "lucide-react";
 import { Fragment, useState } from "react";
 import { BrandMark } from "@/components/brand/brand-mark";
 import { cn, initialsOf } from "@/lib/utils";
@@ -102,6 +102,12 @@ export function Sidebar({
           : visibleTo(user, group.items),
     }))
     .filter((group) => group.items.length > 0);
+  // Someone who also manages (long sidebar) gets "My space" folded into one card,
+  // so management stays open and personal pages are one click away.
+  const manages =
+    visibleGroups
+      .filter((group) => group.id !== "me" && group.id !== "overview")
+      .reduce((sum, group) => sum + group.items.length, 0) >= 6;
 
   return (
     <nav
@@ -198,12 +204,37 @@ export function Sidebar({
         )}
       >
         {visibleGroups.map((group, groupIndex) => {
-          const isFolded = collapsedGroups.includes(group.id);
+          const personalCard = group.id === "me" && manages;
+          // For the card the stored toggle means "opened" (folded by default).
+          const isFolded = personalCard
+            ? !collapsedGroups.includes(group.id)
+            : collapsedGroups.includes(group.id);
           const holdsActive = group.items.some((item) => item.path === active);
 
           return (
             <div key={group.id} className={groupIndex === 0 ? "" : "mt-6"}>
-              {!collapsed ? (
+              {!collapsed && personalCard ? (
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.id)}
+                  aria-expanded={!isFolded}
+                  className={cn(
+                    "mb-2 flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors",
+                    holdsActive ? "border-brand/40 bg-brand/5" : "border-border bg-surface-1 hover:border-brand/30",
+                  )}
+                >
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
+                    <UserRound className="size-4" aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-ink">{t(navTranslationKey(group.label))}</span>
+                    <span className="block truncate text-[11px] text-ink-muted">
+                      {group.items.filter((item) => !item.parentPath).length} · {t("nav.my_space_hint")}
+                    </span>
+                  </span>
+                  <ChevronDown className={cn("size-4 shrink-0 text-ink-muted transition-transform", isFolded && "-rotate-90")} aria-hidden />
+                </button>
+              ) : !collapsed ? (
                 <button
                   type="button"
                   onClick={() => toggleGroup(group.id)}

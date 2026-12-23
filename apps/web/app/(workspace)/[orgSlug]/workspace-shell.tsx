@@ -100,7 +100,8 @@ function WorkspaceChrome({ orgSlug, children }: { orgSlug: string; children: Rea
           (item) =>
             (!item.employeeProfileOnly || personalItemVisible(item.path)) &&
             (item.path !== "/my-fleet" || fleetVisible) &&
-            (!item.hideForEmployeeProfile || !selfService) &&
+            // The owner manages attendance and leave even with his own employee card.
+            (!item.hideForEmployeeProfile || !selfService || isOwner(user)) &&
             isSelectedOperationalNavigation(
               item.path,
               profile.data?.operationalServices,

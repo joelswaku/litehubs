@@ -141,8 +141,11 @@ export const WORKSPACE_NAV: NavGroup[] = [
   },
 
   {
-    id: "people",
-    label: "People",
+    // Everything about ME (my schedule, my training, my patrol…), kept apart
+    // from the screens that manage other people. Folded by default for people
+    // who also manage, so the long management list stays readable.
+    id: "me",
+    label: "My space",
     items: [
       {
         label: "My account",
@@ -178,15 +181,15 @@ export const WORKSPACE_NAV: NavGroup[] = [
         employeeProfileOnly: true,
       },
       {
-        label: "My leave",
-        path: "/my-leave",
-        icon: FileText,
-        employeeProfileOnly: true,
-      },
-      {
         label: "My attendance",
         path: "/my-attendance",
         icon: CalendarClock,
+        employeeProfileOnly: true,
+      },
+      {
+        label: "My leave",
+        path: "/my-leave",
+        icon: FileText,
         employeeProfileOnly: true,
       },
       {
@@ -208,6 +211,31 @@ export const WORKSPACE_NAV: NavGroup[] = [
         icon: FileText,
         employeeProfileOnly: true,
       },
+      {
+        label: "My trainings",
+        path: "/my-trainings",
+        icon: BookOpenCheck,
+        employeeProfileOnly: true,
+      },
+      {
+        label: "My performance",
+        path: "/my-performance",
+        icon: BarChart3,
+        employeeProfileOnly: true,
+      },
+      {
+        label: "My patrol",
+        path: "/my-patrol",
+        icon: Nfc,
+        permission: "patrols.scan",
+      },
+    ],
+  },
+
+  {
+    id: "people",
+    label: "People management",
+    items: [
       {
         label: "Careers",
         path: "/careers",
@@ -240,24 +268,6 @@ export const WORKSPACE_NAV: NavGroup[] = [
         icon: FileText,
         permission: "leave.read",
         hideForEmployeeProfile: true,
-      },
-      {
-        label: "My trainings",
-        path: "/my-trainings",
-        icon: BookOpenCheck,
-        employeeProfileOnly: true,
-      },
-      {
-        label: "My patrol",
-        path: "/my-patrol",
-        icon: Nfc,
-        permission: "patrols.scan",
-      },
-      {
-        label: "My performance",
-        path: "/my-performance",
-        icon: BarChart3,
-        employeeProfileOnly: true,
       },
       {
         label: "Training",
