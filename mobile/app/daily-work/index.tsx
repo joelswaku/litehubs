@@ -8,7 +8,7 @@ import { COLORS } from "@/lib/config";
 import { useLayout } from "@/lib/layout";
 import { KeyboardSafe } from "@/lib/keyboard";
 import { buzz, newId } from "@/lib/device";
-import { errorText, today } from "@/lib/format";
+import { errorText, longDay, today } from "@/lib/format";
 import { Banner, Button, Card, styles } from "@/components/ui";
 import { DateField, Empty, ListRow, Loading, Pill, Section, TextField, type Tone } from "@/components/form";
 
@@ -102,12 +102,14 @@ export default function DailyWorkScreen() {
 
   const runs = data?.runs ?? [];
   const canStart = can("daily_operations.create");
+  const canReview = can("daily_operations.approve");
   return (
     <>
       <Stack.Screen options={{ title: "Travail du jour" }} />
       <KeyboardSafe>
         <ScrollView contentContainerStyle={[{ padding: 16, gap: 14, paddingBottom: 40 }, layout.content]} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
-          <DateField label="Jour" value={day} onChange={(value) => { setDay(value); setData(null); }} max={today()} />
+          {canReview ? <DateField label="Jour" value={day} onChange={(value) => { setDay(value); setData(null); }} max={today()} />
+            : <Text style={{ fontSize: 18, fontWeight: "800", color: COLORS.ink, textTransform: "capitalize" }}>{longDay(day)}</Text>}
           {offline ? <Banner tone="warn"><Text style={{ color: COLORS.ink }}>Hors connexion : dernières données enregistrées.</Text></Banner> : null}
           {error ? <Banner tone="bad"><Text style={{ color: COLORS.bad }}>{error}</Text></Banner> : null}
           {message ? <Banner tone={message.startsWith("Pas") ? "warn" : "good"}><Text style={{ color: COLORS.ink, fontWeight: "700" }}>{message}</Text></Banner> : null}

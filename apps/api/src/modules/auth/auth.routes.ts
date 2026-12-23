@@ -15,6 +15,7 @@ import {
   changePasswordSchema,
   forgotPasswordSchema,
   loginSchema,
+  employeeLoginSchema,
   refreshSchema,
   registerSchema,
   resetPasswordSchema,
@@ -58,6 +59,13 @@ authRoutes.post(
   authRateLimiter,
   validate({ body: loginSchema }),
   controller.login,
+);
+
+authRoutes.post(
+  "/login/employee",
+  authRateLimiter,
+  validate({ body: employeeLoginSchema }),
+  controller.employeeLogin,
 );
 
 authRoutes.post(

@@ -5,11 +5,19 @@ import { useOutbox } from "@/lib/outbox";
 import { COLORS } from "@/lib/config";
 import { Banner, Button, Card, styles } from "@/components/ui";
 import { useLayout } from "@/lib/layout";
+import { useDeviceMode, type DeviceMode } from "@/lib/device-mode";
 
 export default function Profile() {
   const { user, orgSlug, signOut, switchOrganization } = useAuth();
   const { online, pending, failed, flush, dismiss, lastSync } = useOutbox();
   const layout = useLayout();
+  const { mode, setMode } = useDeviceMode();
+  const choose = (next: DeviceMode) => {
+    if (next === mode) return;
+    Alert.alert(next === "service" ? "Appareil de l’entreprise" : "Mon téléphone",
+      next === "service" ? "Cet appareil n’affichera que les outils de travail (tâches, travail du jour, rondes, véhicule, pointage)." : "Cet appareil n’affichera que vos informations personnelles (planning, congés, paie, contrats…).",
+      [{ text: "Annuler", style: "cancel" }, { text: "Confirmer", onPress: () => void setMode(next) }]);
+  };
   return (
     <ScrollView contentContainerStyle={[{ padding: 16, gap: 14, paddingBottom: 40 }, layout.content]}>
       <Card>
@@ -27,6 +35,15 @@ export default function Profile() {
           ))}
         </View>
       ) : null}
+      <Text style={styles.h2}>Cet appareil</Text>
+      <View style={{ flexDirection: "row", gap: 10 }}>
+        {([["personal", "Mon téléphone", "Mes infos"], ["service", "De l’entreprise", "Outils de travail"]] as const).map(([value, title, hint]) => (
+          <Pressable key={value} onPress={() => choose(value)} style={{ flex: 1, padding: 14, borderRadius: 14, borderWidth: 2, borderColor: mode === value ? COLORS.brand : COLORS.line, backgroundColor: mode === value ? COLORS.goodBg : COLORS.card }}>
+            <Text style={{ fontWeight: "800", color: COLORS.ink }}>{title}</Text>
+            <Text style={styles.soft}>{hint}</Text>
+          </Pressable>
+        ))}
+      </View>
       <Text style={styles.h2}>Synchronisation</Text>
       <Card style={{ gap: 6 }}>
         <Text style={styles.body}>{online ? "Connecté" : "Hors connexion"}</Text>

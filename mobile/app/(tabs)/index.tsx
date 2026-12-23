@@ -6,6 +6,7 @@ import { ApiError, useAuth } from "@/lib/auth";
 import { cached, useOutbox } from "@/lib/outbox";
 import { COLORS } from "@/lib/config";
 import { EMPLOYEE_PAGES } from "@/lib/pages";
+import { useDeviceMode } from "@/lib/device-mode";
 import { Banner, styles } from "@/components/ui";
 import { useLayout } from "@/lib/layout";
 
@@ -13,6 +14,7 @@ export default function Home() {
   const { user, api, org, can, orgSlug } = useAuth();
   const { online, pending, failed, flush } = useOutbox();
   const router = useRouter();
+  const { mode } = useDeviceMode();
   const [employee, setEmployee] = useState<boolean | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const layout = useLayout();
@@ -30,9 +32,10 @@ export default function Home() {
   useEffect(() => { void load(); }, [load]);
 
   const pages = EMPLOYEE_PAGES.filter((page) =>
+    (page.area === "both" || (mode === "service" ? page.area === "work" : page.area === "personal")) &&
     (!page.employee || employee !== false) && (!page.permission || page.permission.some((code) => can(code))),
   );
-  const patrol = can("patrols.scan") || can("patrols.manage");
+  const patrol = mode === "service" && (can("patrols.scan") || can("patrols.manage"));
   const firstName = (user?.fullName ?? "").split(" ")[0];
 
   return (
@@ -69,7 +72,7 @@ export default function Home() {
           <Ionicons name="chevron-forward" size={22} color="#fff" />
         </Pressable>
       ) : null}
-      <Text style={styles.h2}>Mon travail</Text>
+      <Text style={styles.h2}>{mode === "service" ? "Travail" : "Mon espace"}</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: "2%", rowGap: gap }}>
         {pages.map((page) => (
           <Pressable
@@ -82,7 +85,7 @@ export default function Home() {
           </Pressable>
         ))}
       </View>
-      <Text style={[styles.soft, { fontSize: 12 }]}>La gestion (création, réglages, rapports) se fait sur litehubs.com.</Text>
+      <Text style={[styles.soft, { fontSize: 12 }]}>{mode === "service" ? "Appareil de l’entreprise : outils de travail." : "Mon téléphone : mes informations personnelles."} Changer dans Profil.</Text>
     </ScrollView>
   );
 }

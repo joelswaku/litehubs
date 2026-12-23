@@ -9,6 +9,7 @@ import { useOutbox } from "@/lib/outbox";
 import { COLORS } from "@/lib/config";
 import { useLayout } from "@/lib/layout";
 import { useMyAccount } from "@/lib/account";
+import { useDeviceMode } from "@/lib/device-mode";
 import { buzz, newId } from "@/lib/device";
 import { errorText, hour, shortDay, today } from "@/lib/format";
 import { Banner, Button, Card, styles } from "@/components/ui";
@@ -30,7 +31,8 @@ export default function AttendanceScreen() {
   const todayRow = account?.attendance.find((row) => row.workDate.slice(0, 10) === today());
   const clockedIn = local.in ?? todayRow?.clockInAt ?? null;
   const clockedOut = local.out ?? todayRow?.clockOutAt ?? null;
-  const canClock = can("attendance.clock_self") && Boolean(account);
+  const { mode } = useDeviceMode();
+  const canClock = mode === "service" && can("attendance.clock_self") && Boolean(account);
 
   const clock = async (direction: "in" | "out") => {
     if (!account) return;

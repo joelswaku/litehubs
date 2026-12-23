@@ -1,5 +1,6 @@
 import type { CookieOptions, Request, RequestHandler, Response } from "express";
 import { env } from "../../config/env";
+import { query } from "../../config/database";
 import { ForbiddenError, UnauthorizedError } from "../../utils/errors";
 import * as authService from "./auth.service";
 import type { AuthenticatedUser, IssuedTokens } from "./auth.types";
@@ -146,6 +147,26 @@ export const acceptExistingInvitation: RequestHandler = async (req, res) => {
 
 export const login: RequestHandler = async (req, res) => {
   const { email, password } = req.body as { email: string; password: string };
+  const result = await authService.login(email, password, contextOf(req));
+
+  if (!isPhoneApp(req)) setAuthCookies(res, result);
+  res.json({
+    user: publicUser(result.user),
+    accessToken: result.accessToken,
+    refreshToken: result.refreshToken,
+    expiresAt: result.accessTokenExpiresAt.toISOString(),
+  });
+};
+
+/**
+ * Company code + employee ID (phone app, service tablets). The ID only finds
+ * the account's e-mail; the password check, lockout, audit and error message
+ * are exactly those of the e-mail sign-in, so an unknown ID reveals nothing.
+ */
+export const employeeLogin: RequestHandler = async (req, res) => {
+  const { organization, employeeId, password } = req.body as { organization: string; employeeId: string; password: string };
+  const found = await query<{ email: string | null }>("SELECT employee_login_email($1, $2) AS email", [organization, employeeId]);
+  const email = found.rows[0]?.email ?? "unknown-employee@invalid.litehubs";
   const result = await authService.login(email, password, contextOf(req));
 
   if (!isPhoneApp(req)) setAuthCookies(res, result);

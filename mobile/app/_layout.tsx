@@ -3,6 +3,8 @@ import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { ActivityIndicator, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { KeyboardProvider } from "react-native-keyboard-controller";
+import { DeviceModeProvider } from "@/lib/device-mode";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { OutboxProvider } from "@/lib/outbox";
 import { COLORS } from "@/lib/config";
@@ -47,12 +49,16 @@ function Gate() {
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
+      <KeyboardProvider>
+      <DeviceModeProvider>
       <AuthProvider>
         <OutboxProvider>
           <StatusBar style="dark" />
           <Gate />
         </OutboxProvider>
       </AuthProvider>
+      </DeviceModeProvider>
+      </KeyboardProvider>
     </SafeAreaProvider>
   );
 }

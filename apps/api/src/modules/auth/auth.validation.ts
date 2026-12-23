@@ -35,6 +35,13 @@ export const loginSchema = z.object({
  * Signup takes the person and their company together, because one without the
  * other is not a usable state — see `register()` on why they commit as one.
  */
+/** Phone app / service tablets: company code + employee ID instead of an e-mail. */
+export const employeeLoginSchema = z.object({
+  organization: z.string().trim().toLowerCase().min(2).max(80).regex(/^[a-z0-9-]+$/, "Enter the company code"),
+  employeeId: z.string().trim().min(1, "Enter your employee ID").max(50),
+  password: z.string().min(1, "Password is required").max(128),
+});
+
 export const registerSchema = z.object({
   fullName: z.string().trim().min(2, "Enter your full name").max(150),
   email: emailSchema,

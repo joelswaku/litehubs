@@ -1,20 +1,16 @@
 /**
  * Keyboard + safe area, one rule for the whole app.
  * Android draws edge-to-edge, so the window no longer shrinks when the keyboard opens:
- * we measure the keyboard ourselves and lift the content above it.
+ * react-native-keyboard-controller reads the real keyboard size (IME insets)
+ * and we lift the content above it.
  */
-import { useEffect, useState, type ReactNode } from "react";
-import { Keyboard, Platform, View, type StyleProp, type ViewStyle } from "react-native";
+import type { ReactNode } from "react";
+import { View, type StyleProp, type ViewStyle } from "react-native";
+import { useKeyboardState } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export function useKeyboardHeight() {
-  const [height, setHeight] = useState(0);
-  useEffect(() => {
-    const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", (event) => setHeight(event.endCoordinates.height));
-    const hide = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide", () => setHeight(0));
-    return () => { show.remove(); hide.remove(); };
-  }, []);
-  return height;
+  return useKeyboardState((state) => (state.isVisible ? state.height : 0));
 }
 
 /** Bottom space to keep free: the keyboard when it is open, otherwise the phone's gesture bar. */
