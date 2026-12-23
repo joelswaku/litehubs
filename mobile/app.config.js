@@ -9,7 +9,7 @@
  */
 // @ts-check
 /** EAS project @okapiapp/litehubs (id from `npx eas project:info`). */
-const PROJECT_ID = process.env.EAS_PROJECT_ID || "";
+const PROJECT_ID = process.env.EAS_PROJECT_ID || "9425b3f5-c529-4b0d-8576-151665c86bcf";
 
 /** @param {import("expo/config").ConfigContext} ctx @returns {import("expo/config").ExpoConfig} */
 module.exports = ({ config }) => ({
