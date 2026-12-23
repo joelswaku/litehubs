@@ -7,9 +7,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
 import { AppState } from "react-native";
-import { useAuth } from "./auth";
+import { OfflineError, useAuth } from "./auth";
 import { cached } from "./outbox";
 import { today } from "./format";
+import { API_URL } from "./config";
+import { keepOnPhone, localFile } from "./offline-files";
 
 type Warmup = { warming: boolean; lastWarm: string | null; warmNow: () => Promise<void> };
 const Context = createContext<Warmup>({ warming: false, lastWarm: null, warmNow: async () => {} });
@@ -37,8 +39,24 @@ export const keys = {
   poultryDay: (o: string, flockId: string, day: string) => `poultry-day.${o}.${flockId}.${day}`,
 };
 
+/** Local name of a training file (video, image, document) on the phone. */
+export const trainingMediaKey = (o: string, assignmentId: string, blockId: string, documentId: string | null) =>
+  `${o}.training.${assignmentId}.${blockId}.${documentId ?? "main"}`;
+
+type TrainingBlock = { id: string; type: string; documentId?: string | null; content?: unknown };
+/** Every "...DocumentId" found in a block's settings (gallery, hotspot, background…). */
+function documentIds(value: unknown, found: string[] = []): string[] {
+  if (Array.isArray(value)) value.forEach((entry) => documentIds(entry, found));
+  else if (value && typeof value === "object")
+    for (const [key, entry] of Object.entries(value)) {
+      if (/documentid$/i.test(key) && typeof entry === "string" && entry) found.push(entry);
+      else documentIds(entry, found);
+    }
+  return found;
+}
+
 export function WarmupProvider({ children }: { children: ReactNode }) {
-  const { api, org, orgSlug, status, can, user } = useAuth();
+  const { api, org, orgSlug, status, can, user, authHeaders } = useAuth();
   const [warming, setWarming] = useState(false);
   const [lastWarm, setLastWarm] = useState<string | null>(null);
   const running = useRef(false);
@@ -56,12 +74,15 @@ export function WarmupProvider({ children }: { children: ReactNode }) {
     const o = orgSlug;
     const get = <T,>(path: string) => api<T>("GET", org(path));
     // Each part on its own: a page the member may not open (403) must not stop the others.
-    const step = async (work: () => Promise<unknown>) => { try { await work(); } catch { /* not allowed or no network */ } };
+    let lostNetwork = false;
+    const step = async (work: () => Promise<unknown>) => {
+      try { await work(); } catch (cause) { if (cause instanceof OfflineError) lostNetwork = true; /* else: not allowed for this member */ }
+    };
     try {
       const day = today();
-      let reached = false;
+      let employee = false;
       await Promise.all([
-        step(async () => { reached = !(await cached(keys.account(o), () => get("my-account"))).offline; }),
+        step(async () => { employee = !(await cached(keys.account(o), () => get("my-account"))).offline; }),
         step(() => cached(keys.patrol(o), () => get("patrols/me"))),
         step(() => cached(keys.tasks(o), () => get("my-tasks"))),
         step(() => cached(keys.fleet(o), () => get("my-fleet"))),
@@ -76,6 +97,11 @@ export function WarmupProvider({ children }: { children: ReactNode }) {
           return { leaveTypes: types.leaveTypes, employee: me.employee };
         })),
       ]);
+
+      // Personal PDFs, refreshed at each download.
+      if (employee)
+        for (const path of ["my-account/employee-file.pdf", "my-account/work-certificate.pdf"])
+          if (!localFile(`${o}.${path}`)) await step(() => keepOnPhone(`${API_URL}/${org(path)}`, `${o}.${path}`, authHeaders(), "application/pdf"));
 
       if (can("daily_operations.read"))
         await step(async () => {
@@ -92,8 +118,24 @@ export function WarmupProvider({ children }: { children: ReactNode }) {
 
       await step(async () => {
         const result = await cached(keys.trainings(o), () => get<{ assignments: Array<{ id: string; status: string }> }>("my-trainings"));
+        const wifi = (await NetInfo.fetch()).type === "wifi";
         for (const item of result.data.assignments.filter((entry) => !["completed", "waived"].includes(entry.status)).slice(0, 10))
-          await step(() => cached(keys.training(o, item.id), () => get(`my-trainings/${item.id}/course`)));
+          await step(async () => {
+            const course = await cached(keys.training(o, item.id), () => get<{ modules: Array<{ lessons: Array<{ blocks: TrainingBlock[] }> }> }>(`my-trainings/${item.id}/course`));
+            // Videos, images and documents of the course, kept on the phone.
+            // Videos only on Wi-Fi (they are heavy); the rest on any network.
+            for (const block of course.data.modules.flatMap((module) => module.lessons.flatMap((lesson) => lesson.blocks))) {
+              const heavy = block.type === "video" || block.type === "audio";
+              if (heavy && !wifi) continue;
+              const base = `${API_URL}/${org(`my-trainings/${item.id}/blocks/${block.id}/content`)}`;
+              const wanted: Array<string | null> = [...(block.documentId ? [null] : []), ...documentIds(block.content)];
+              for (const documentId of wanted) {
+                const key = trainingMediaKey(o, item.id, block.id, documentId);
+                if (localFile(key)) continue;
+                await step(() => keepOnPhone(documentId ? `${base}?documentId=${encodeURIComponent(documentId)}` : base, key, authHeaders()));
+              }
+            }
+          });
       });
 
       await step(async () => {
@@ -123,7 +165,7 @@ export function WarmupProvider({ children }: { children: ReactNode }) {
         });
 
       last.current = Date.now();
-      if (!reached) return;
+      if (lostNetwork) return;
       const now = new Date().toISOString();
       setLastWarm(now);
       if (storeKey) await AsyncStorage.setItem(storeKey, now);
@@ -131,7 +173,7 @@ export function WarmupProvider({ children }: { children: ReactNode }) {
       running.current = false;
       setWarming(false);
     }
-  }, [api, org, orgSlug, status, can, storeKey]);
+  }, [api, org, orgSlug, status, can, storeKey, authHeaders]);
 
   // At sign-in, when the network comes back, when the app comes to the front, and every 15 minutes.
   useEffect(() => {

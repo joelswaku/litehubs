@@ -4,6 +4,7 @@ import Constants from "expo-constants";
 import { useAuth } from "@/lib/auth";
 import { cached, useOutbox } from "@/lib/outbox";
 import { useWarmup } from "@/lib/prefetch";
+import { offlineFilesSize } from "@/lib/offline-files";
 import { COLORS } from "@/lib/config";
 import { Banner, Button, Card, styles } from "@/components/ui";
 import { useLayout } from "@/lib/layout";
@@ -13,6 +14,8 @@ export default function Profile() {
   const { user, orgSlug, signOut, switchOrganization } = useAuth();
   const { online, pending, failed, flush, dismiss, lastSync } = useOutbox();
   const { warming, lastWarm, warmNow } = useWarmup();
+  const [files, setFiles] = useState<{ count: number; bytes: number } | null>(null);
+  useEffect(() => { void offlineFilesSize().then(setFiles); }, [lastWarm]);
   const hour = (value: string) => new Date(value).toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" });
   const layout = useLayout();
   const { api, org } = useAuth();
@@ -67,6 +70,7 @@ export default function Profile() {
       <Card style={{ gap: 6 }}>
         <Text style={styles.body}>{warming ? "Préparation hors connexion…" : lastWarm ? "✅ Prêt hors connexion" : "Pas encore prêt hors connexion"}</Text>
         <Text style={styles.soft}>{lastWarm ? `Données téléchargées : ${hour(lastWarm)}` : "Les données se téléchargent seules dès qu’il y a du réseau."}</Text>
+        {files?.count ? <Text style={styles.soft}>{files.count} document(s) et vidéo(s) sur le téléphone · {(files.bytes / 1048576).toFixed(0)} Mo (vidéos par Wi-Fi seulement)</Text> : null}
         <Button title={warming ? "…" : "Mettre à jour maintenant"} variant="secondary" onPress={() => void warmNow()} disabled={warming || !online} />
       </Card>
       {failed.map((item) => (

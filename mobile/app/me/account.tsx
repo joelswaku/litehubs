@@ -1,16 +1,17 @@
 /** Mon compte — who I am, company rules to read and sign, my documents, change my password. */
 import { useCallback, useState } from "react";
-import { Alert, Linking, Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
+import { Alert, Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
 import { Stack, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { OfflineError, useAuth } from "@/lib/auth";
 import { cached, useOutbox } from "@/lib/outbox";
-import { COLORS, SITE_URL } from "@/lib/config";
+import { API_URL, COLORS } from "@/lib/config";
 import { useLayout } from "@/lib/layout";
 import { KeyboardSafe } from "@/lib/keyboard";
 import { useMyAccount } from "@/lib/account";
 import { buzz, newId } from "@/lib/device";
+import { openDocument } from "@/lib/offline-files";
 import { errorText, shortDay } from "@/lib/format";
 import { Banner, Button, Card, styles } from "@/components/ui";
 import { Loading, Pill, Section } from "@/components/form";
@@ -24,9 +25,9 @@ type Rules = {
 const strong = (value: string) => value.length >= 10 && /[a-z]/.test(value) && /[A-Z]/.test(value) && /[0-9]/.test(value);
 
 export default function AccountScreen() {
-  const { api, org, orgSlug, user, signOut } = useAuth();
+  const { api, org, orgSlug, user, signOut, authHeaders } = useAuth();
   const { account, offline, error, reload } = useMyAccount();
-  const { add } = useOutbox();
+  const { add, online } = useOutbox();
   const layout = useLayout();
   const insets = useSafeAreaInsets();
   const [rules, setRules] = useState<Rules | null>(null);
@@ -78,10 +79,10 @@ export default function AccountScreen() {
   const openPdf = async (path: string, key: string) => {
     setBusy(key); setProblem(null);
     try {
-      const { code } = await api<{ code: string }>("POST", "auth/handoff");
-      await Linking.openURL(`${SITE_URL}/api/v1/auth/handoff/${code}?next=${encodeURIComponent(`/api/v1/${org(path)}`)}`);
+      if (online) await api("GET", "auth/me").catch(() => null);
+      await openDocument(`${API_URL}/${org(path)}`, `${orgSlug}.${path}`, authHeaders(), online);
     } catch (cause) {
-      setProblem(cause instanceof OfflineError ? "Le réseau est nécessaire pour ouvrir le document." : errorText(cause));
+      setProblem(errorText(cause));
     } finally { setBusy(null); }
   };
 

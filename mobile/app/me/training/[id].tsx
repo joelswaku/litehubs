@@ -3,19 +3,21 @@
  * then each lesson section by section with "Continuer", like the website.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Image, Linking, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { Image, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { OfflineError, useAuth } from "@/lib/auth";
 import { cached, useOutbox } from "@/lib/outbox";
-import { API_URL, COLORS, SITE_URL } from "@/lib/config";
+import { API_URL, COLORS } from "@/lib/config";
 import { useLayout } from "@/lib/layout";
 import { KeyboardSafe } from "@/lib/keyboard";
 import { buzz, newId } from "@/lib/device";
 import { errorText, shortDay } from "@/lib/format";
 import { Banner, Button, styles } from "@/components/ui";
 import { Loading, Pill } from "@/components/form";
+import { localFile, openDocument } from "@/lib/offline-files";
+import { trainingMediaKey } from "@/lib/prefetch";
 import { blockDone, LessonBlock, type Block, type Ctx, type QuizResult } from "@/components/training/blocks";
 
 type Lesson = {
@@ -49,7 +51,8 @@ const reached = (block?: Block | null) => Boolean(block && (block.progress.opene
 export default function TrainingPlayer() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { api, org, orgSlug, authHeaders } = useAuth();
-  const { add } = useOutbox();
+  const { add, online } = useOutbox();
+  const freshHeaders = async () => { await api("GET", "auth/me").catch(() => null); return authHeaders(); };
   const router = useRouter();
   const layout = useLayout();
   const insets = useSafeAreaInsets();
@@ -118,7 +121,9 @@ export default function TrainingPlayer() {
     headers: authHeaders(),
     media: (block, documentId) => {
       if (!documentId && !block.documentId) return null;
-      return `${API_URL}/${org(`${base}/blocks/${block.id}/content`)}${documentId ? `?documentId=${encodeURIComponent(documentId)}` : ""}`;
+      // The copy downloaded on the phone first: works without network.
+      return localFile(trainingMediaKey(orgSlug ?? "", String(id), block.id, documentId ?? null))
+        ?? `${API_URL}/${org(`${base}/blocks/${block.id}/content`)}${documentId ? `?documentId=${encodeURIComponent(documentId)}` : ""}`;
     },
     progress,
     quiz: async (block, answers) => {
@@ -128,16 +133,18 @@ export default function TrainingPlayer() {
         reloadSoon();
         return result;
       } catch (cause) {
-        setError(cause instanceof OfflineError ? "Le réseau est nécessaire pour envoyer l’évaluation." : errorText(cause));
+        if (cause instanceof OfflineError) {
+          await add({ id: newId(), kind: "record", label: `Évaluation — ${block.title ?? "quiz"}`, path: org(`${base}/blocks/${block.id}/quiz-attempts`), body: { answers } });
+          setError("Pas de réseau : vos réponses sont gardées. La note arrivera au retour du réseau.");
+        } else setError(errorText(cause));
         return null;
       }
     },
     openFile: async (block) => {
       try {
-        const { code } = await api<{ code: string }>("POST", "auth/handoff");
-        await Linking.openURL(`${SITE_URL}/api/v1/auth/handoff/${code}?next=${encodeURIComponent(`/api/v1/${org(`${base}/blocks/${block.id}/content`)}`)}`);
+        await openDocument(`${API_URL}/${org(`${base}/blocks/${block.id}/content`)}`, trainingMediaKey(orgSlug ?? "", String(id), block.id, null), online ? await freshHeaders() : {}, online);
         void progress(block, { action: "open" });
-      } catch (cause) { setError(cause instanceof OfflineError ? "Le réseau est nécessaire pour ouvrir le document." : errorText(cause)); }
+      } catch (cause) { setError(errorText(cause)); }
     },
   };
 
@@ -175,8 +182,7 @@ export default function TrainingPlayer() {
   };
   const certificate = async () => {
     try {
-      const { code } = await api<{ code: string }>("POST", "auth/handoff");
-      await Linking.openURL(`${SITE_URL}/api/v1/auth/handoff/${code}?next=${encodeURIComponent(`/api/v1/${org(`${base}/professional-certificate.pdf`)}`)}`);
+      await openDocument(`${API_URL}/${org(`${base}/professional-certificate.pdf`)}`, `${orgSlug}.training.${id}.certificate.pdf`, online ? await freshHeaders() : {}, online);
     } catch (cause) { setError(errorText(cause)); }
   };
 
