@@ -11,7 +11,8 @@ import { OfflineError, useAuth } from "./auth";
 import { cached } from "./outbox";
 import { today } from "./format";
 import { API_URL } from "./config";
-import { keepOnPhone, localFile } from "./offline-files";
+import { keepOnPhone, localFile, wipeOfflineData } from "./offline-files";
+import { getDeviceMode, onDeviceModeChange } from "./device-mode";
 
 type Warmup = { warming: boolean; lastWarm: string | null; warmNow: () => Promise<void> };
 const Context = createContext<Warmup>({ warming: false, lastWarm: null, warmNow: async () => {} });
@@ -78,17 +79,24 @@ export function WarmupProvider({ children }: { children: ReactNode }) {
     const step = async (work: () => Promise<unknown>) => {
       try { await work(); } catch (cause) { if (cause instanceof OfflineError) lostNetwork = true; /* else: not allowed for this member */ }
     };
+    // Own phone: my things. Company phone/tablet: the work tools only.
+    const personal = getDeviceMode() === "personal";
+    const work = !personal;
     try {
       const day = today();
       let employee = false;
       await Promise.all([
         step(async () => { employee = !(await cached(keys.account(o), () => get("my-account"))).offline; }),
-        step(() => cached(keys.patrol(o), () => get("patrols/me"))),
-        step(() => cached(keys.tasks(o), () => get("my-tasks"))),
-        step(() => cached(keys.fleet(o), () => get("my-fleet"))),
-        step(() => cached(keys.contracts(o), () => get("my-contracts"))),
-        step(() => cached(keys.performance(o), () => get("my-performance"))),
-        step(() => cached(keys.rules(o), () => get("company-rules/my-acknowledgement"))),
+        ...(work ? [
+          step(() => cached(keys.patrol(o), () => get("patrols/me"))),
+          step(() => cached(keys.tasks(o), () => get("my-tasks"))),
+          step(() => cached(keys.fleet(o), () => get("my-fleet"))),
+        ] : [
+          step(() => cached(keys.contracts(o), () => get("my-contracts"))),
+          step(() => cached(keys.performance(o), () => get("my-performance"))),
+          step(() => cached(keys.rules(o), () => get("company-rules/my-acknowledgement"))),
+        ]),
+        ...(personal ? [
         step(() => cached(keys.notifications(o, "all"), () => get("notifications?tab=all&limit=60"))),
         step(() => cached(keys.notifications(o, "unread"), () => get("notifications?tab=unread&limit=60"))),
         step(() => cached(keys.notifications(o, "important"), () => get("notifications?tab=important&limit=60"))),
@@ -96,14 +104,15 @@ export function WarmupProvider({ children }: { children: ReactNode }) {
           const [types, me] = await Promise.all([get<{ leaveTypes: unknown[] }>("leave-types"), get<{ employee: unknown }>("leave-me")]);
           return { leaveTypes: types.leaveTypes, employee: me.employee };
         })),
+        ] : []),
       ]);
 
       // Personal PDFs, refreshed at each download.
-      if (employee)
+      if (employee && personal)
         for (const path of ["my-account/employee-file.pdf", "my-account/work-certificate.pdf"])
           if (!localFile(`${o}.${path}`)) await step(() => keepOnPhone(`${API_URL}/${org(path)}`, `${o}.${path}`, authHeaders(), "application/pdf"));
 
-      if (can("daily_operations.read"))
+      if (work && can("daily_operations.read"))
         await step(async () => {
           const result = await cached(keys.dailyWork(o, day), async () => {
             const [overview, runs, templates] = await Promise.all([
@@ -116,7 +125,7 @@ export function WarmupProvider({ children }: { children: ReactNode }) {
           for (const run of result.data.runs.slice(0, 30)) await step(() => cached(keys.dailyRun(o, run.id), () => get(`daily-work/runs/${run.id}`)));
         });
 
-      await step(async () => {
+      if (personal) await step(async () => {
         const result = await cached(keys.trainings(o), () => get<{ assignments: Array<{ id: string; status: string }> }>("my-trainings"));
         const wifi = (await NetInfo.fetch()).type === "wifi";
         for (const item of result.data.assignments.filter((entry) => !["completed", "waived"].includes(entry.status)).slice(0, 10))
@@ -138,17 +147,17 @@ export function WarmupProvider({ children }: { children: ReactNode }) {
           });
       });
 
-      await step(async () => {
+      if (personal) await step(async () => {
         const result = await cached(keys.chat(o), () => get<{ team: { id: string } | null; myDirection: { id: string } | null; threads: Array<{ id: string }> }>("chat"));
         const ids = [result.data.team?.id, result.data.myDirection?.id, ...result.data.threads.slice(0, 40).map((thread) => thread.id)].filter(Boolean) as string[];
         for (const id of ids) await step(() => cached(keys.chatThread(o, id), () => get(`chat/conversations/${id}/messages`)));
       });
 
-      if (can("pigs.pens.read")) await step(() => cached(`pigs-places.${o}`, () => get("pigs/pens")));
-      if (can("agriculture.fields.read")) await step(() => cached(`agriculture-places.${o}`, () => get("agriculture/fields?limit=200")));
-      if (can("agriculture.plantings.read")) await step(() => cached(`agriculture-plantings.${o}`, () => get("agriculture/plantings?limit=200")));
+      if (work && can("pigs.pens.read")) await step(() => cached(`pigs-places.${o}`, () => get("pigs/pens")));
+      if (work && can("agriculture.fields.read")) await step(() => cached(`agriculture-places.${o}`, () => get("agriculture/fields?limit=200")));
+      if (work && can("agriculture.plantings.read")) await step(() => cached(`agriculture-plantings.${o}`, () => get("agriculture/plantings?limit=200")));
 
-      if (can("poultry.flocks.read"))
+      if (work && can("poultry.flocks.read"))
         await step(async () => {
           const result = await cached(keys.flocks(o), () => get<{ records: Array<{ id: string }> }>("poultry/flocks?status=active"));
           await step(() => cached(keys.feedAutonomy(o), () => get("poultry/feed-autonomy")));
@@ -174,6 +183,9 @@ export function WarmupProvider({ children }: { children: ReactNode }) {
       setWarming(false);
     }
   }, [api, org, orgSlug, status, can, storeKey, authHeaders]);
+
+  // Switching between own phone and company device: start clean, download again.
+  useEffect(() => onDeviceModeChange(() => { void wipeOfflineData().then(() => { last.current = 0; void warmNow(); }); }), [warmNow]);
 
   // At sign-in, when the network comes back, when the app comes to the front, and every 15 minutes.
   useEffect(() => {

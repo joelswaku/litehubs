@@ -7,6 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
 import { ApiError, OfflineError, useAuth } from "./auth";
+import { getDeviceMode } from "./device-mode";
 
 export type OutboxItem = {
   id: string;
@@ -106,14 +107,29 @@ export function useOutbox() {
   return value;
 }
 
+/**
+ * Personal pages (pay, contracts, chat, notifications, trainings…) are never
+ * kept on a company phone or tablet: they belong on the employee's own phone.
+ */
+const PERSONAL = ["my-contracts.", "my-performance.", "my-rules.", "my-trainings.", "training.", "leave-form.", "chat.", "chat-thread.", "notifications."];
+const isPersonal = (key: string) => PERSONAL.some((prefix) => key.startsWith(prefix));
+/** On a company device, only what the work screens need from "my account" (name, number, schedule). */
+function forThisDevice(key: string, data: unknown): unknown {
+  if (getDeviceMode() !== "service" || !key.startsWith("my-account.")) return data;
+  const value = data as { account?: Record<string, unknown> } | null;
+  if (!value?.account) return data;
+  return { ...value, account: { ...value.account, payslips: [], leave: { balances: [], requests: [] } } };
+}
+
 /** Last good answer of a GET, kept on the phone to show without network. */
 export async function cached<T>(key: string, load: () => Promise<T>): Promise<{ data: T; offline: boolean; savedAt: string | null }> {
+  const keep = !(getDeviceMode() === "service" && isPersonal(key));
   try {
     const data = await load();
-    await AsyncStorage.setItem(`lh.cache.${key}`, JSON.stringify({ data, savedAt: new Date().toISOString() }));
+    if (keep) await AsyncStorage.setItem(`lh.cache.${key}`, JSON.stringify({ data: forThisDevice(key, data), savedAt: new Date().toISOString() }));
     return { data, offline: false, savedAt: null };
   } catch (error) {
-    if (!(error instanceof OfflineError)) throw error;
+    if (!(error instanceof OfflineError) || !keep) throw error;
     const saved = await AsyncStorage.getItem(`lh.cache.${key}`);
     if (!saved) throw error;
     const parsed = JSON.parse(saved) as { data: T; savedAt: string };
