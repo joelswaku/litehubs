@@ -30,7 +30,7 @@ import { formatInstant } from "@/lib/utils";
 import { useLanguage } from "@/providers/language-provider";
 import { useSessionUser } from "@/stores/session-store";
 import { DailyWorkTemplateManager } from "./daily-work-template-manager";
-import { MODULE_LABEL, MODULE_PATH, recordLabel, type RecordModule } from "@/lib/farm-records";
+import { MODULE_LABEL, MODULE_PATH, RECORD_OPTIONS, recordLabel, type RecordModule } from "@/lib/farm-records";
 import { RecordSelect } from "@/components/daily-work/record-select";
 import Link from "next/link";
 
@@ -202,6 +202,9 @@ export function DailyWorkArea({ orgSlug }: { orgSlug: string }) {
   const [templateOpen, setTemplateOpen] = useState(false);
   const [newResponseType, setNewResponseType] = useState("boolean");
   const [templateMode, setTemplateMode] = useState<"preset" | "custom">("preset");
+  const [newDomain, setNewDomain] = useState("general");
+  const [newPrompt, setNewPrompt] = useState("");
+  const [newRecord, setNewRecord] = useState("poultry:mortality");
   const [presetSite, setPresetSite] = useState("");
   const createPreset = useMutation({
     mutationFn: (preset: string) => dailyWorkApi.templates.preset(orgSlug, { preset, siteId: presetSite || sites.data?.[0]?.id || "" }),
@@ -447,6 +450,8 @@ export function DailyWorkArea({ orgSlug }: { orgSlug: string }) {
     },
     onSuccess: () => {
       setTemplateOpen(false);
+      setNewPrompt("");
+      setNewResponseType("boolean");
       queryClient.invalidateQueries({
         queryKey: ["daily-work-templates", orgSlug],
       });
@@ -570,7 +575,7 @@ export function DailyWorkArea({ orgSlug }: { orgSlug: string }) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     createTemplate.mutate({
-      code: String(data.get("code")),
+      code: templateCode(String(data.get("name"))),
       name: String(data.get("name")),
       domain: String(data.get("domain")),
       siteId: String(data.get("siteId")),
@@ -579,6 +584,14 @@ export function DailyWorkArea({ orgSlug }: { orgSlug: string }) {
       recordModule: String(data.get("record") ?? "").split(":")[0] || undefined,
       recordResource: String(data.get("record") ?? "").split(":")[1] || undefined,
     });
+  }
+  /** Picks a suggested first point: register points become "farm record" items. */
+  function pickSuggestion(suggestion: CheckSuggestion) {
+    setNewPrompt(locale === "fr" ? suggestion.fr : suggestion.en);
+    if (suggestion.record) {
+      setNewResponseType("record");
+      setNewRecord(suggestion.record);
+    } else setNewResponseType(suggestion.type ?? "boolean");
   }
   function submitReport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -894,14 +907,6 @@ export function DailyWorkArea({ orgSlug }: { orgSlug: string }) {
           </div>
           ) : (
           <form className="grid gap-4 sm:grid-cols-2" onSubmit={submitTemplate}>
-            <Field label="Code" htmlFor="template-code" required>
-              <Input
-                name="code"
-                required
-                pattern="[a-z][a-z0-9_]{1,62}"
-                placeholder="poultry_morning_check"
-              />
-            </Field>
             <Field label={copy.selectSite} htmlFor="template-site" required>
               <select
                 id="template-site"
@@ -921,13 +926,14 @@ export function DailyWorkArea({ orgSlug }: { orgSlug: string }) {
               htmlFor="template-name"
               required
             >
-              <Input name="name" required placeholder="Poultry morning check" />
+              <Input name="name" required placeholder={locale === "fr" ? "Tournée du matin — volailles" : "Poultry morning check"} />
             </Field>
             <Field label="Domaine" htmlFor="template-domain">
               <select
                 id="template-domain"
                 name="domain"
-                defaultValue="general"
+                value={newDomain}
+                onChange={(event) => setNewDomain(event.target.value)}
                 className="h-9 w-full rounded-md border border-border-strong bg-surface-1 px-3 text-sm"
               >
                 {[
@@ -956,9 +962,30 @@ export function DailyWorkArea({ orgSlug }: { orgSlug: string }) {
               <Input
                 name="prompt"
                 required
-                placeholder="Water is available and clean"
+                value={newPrompt}
+                onChange={(event) => setNewPrompt(event.target.value)}
+                placeholder={locale === "fr" ? "Choisissez une suggestion ci-dessous ou écrivez votre propre contrôle" : "Pick a suggestion below or write your own check"}
               />
             </Field>
+            {(CHECK_SUGGESTIONS[newDomain] ?? []).length ? (
+              <div className="sm:col-span-2">
+                <p className="mb-2 text-xs font-medium text-ink-secondary">
+                  {locale === "fr" ? "Suggestions (les points « Registre » se cochent seuls quand la donnée est saisie) :" : "Suggestions (\"Register\" points tick themselves once the record is entered):"}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {(CHECK_SUGGESTIONS[newDomain] ?? []).map((suggestion) => {
+                    const label = locale === "fr" ? suggestion.fr : suggestion.en;
+                    const active = newPrompt === label;
+                    return (
+                      <button key={label} type="button" onClick={() => pickSuggestion(suggestion)}
+                        className={`rounded-full border px-3 py-1 text-xs transition ${active ? "border-brand bg-brand text-white" : "border-border-strong bg-surface-1 text-ink hover:border-brand"}`}>
+                        {suggestion.record ? (locale === "fr" ? "📋 Registre · " : "📋 Register · ") : ""}{label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
             <Field
               label={locale === "fr" ? "Type de réponse" : "Answer type"}
               htmlFor="template-response"
@@ -978,7 +1005,7 @@ export function DailyWorkArea({ orgSlug }: { orgSlug: string }) {
             </Field>
             {newResponseType === "record" ? (
               <Field label={locale === "fr" ? "Quelle donnée ?" : "Which record?"} htmlFor="template-record" required>
-                <RecordSelect id="template-record" fr={locale === "fr"} />
+                <RecordSelect id="template-record" fr={locale === "fr"} value={newRecord} onChange={setNewRecord} />
               </Field>
             ) : null}
             <p className="text-xs text-ink-muted sm:col-span-2">{locale === "fr" ? "Vous créez la liste avec son premier point ; ajoutez les autres ensuite avec le bouton « Gérer »." : "The list is created with its first point; add the others afterwards in the template manager."}</p>
@@ -2188,3 +2215,62 @@ function Empty({ text }: { text: string }) {
   );
 }
 
+
+/** Code generated from the checklist name: "Tournée du matin" → tournee_du_matin_a1b2c3. */
+function templateCode(name: string) {
+  const base = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
+  const suffix = Math.random().toString(36).slice(2, 8);
+  return `${/^[a-z]/.test(base) ? base : `liste_${base}`}_${suffix}`.replace(/_+/g, "_");
+}
+
+type CheckSuggestion = { fr: string; en: string; record?: string; type?: string };
+const registerSuggestions = (module: RecordModule): CheckSuggestion[] =>
+  RECORD_OPTIONS[module].map(([resource, fr, en]) => ({ fr, en, record: `${module}:${resource}` }));
+/** First-point suggestions per domain: register points first, then usual checks. */
+const CHECK_SUGGESTIONS: Record<string, CheckSuggestion[]> = {
+  poultry: [
+    ...registerSuggestions("poultry"),
+    { fr: "Eau disponible et propre dans tous les abreuvoirs", en: "Water available and clean in all drinkers" },
+    { fr: "Mangeoires remplies et propres", en: "Feeders filled and clean" },
+    { fr: "Température et ventilation correctes", en: "Temperature and ventilation correct" },
+    { fr: "Litière sèche", en: "Litter is dry" },
+    { fr: "Pédiluve à l’entrée rempli", en: "Footbath at the entrance filled" },
+  ],
+  pigs: [
+    ...registerSuggestions("pigs"),
+    { fr: "Eau disponible dans toutes les loges", en: "Water available in every pen" },
+    { fr: "Loges nettoyées", en: "Pens cleaned" },
+    { fr: "Truies proches de la mise bas surveillées", en: "Sows close to farrowing checked" },
+  ],
+  agriculture: [
+    ...registerSuggestions("agriculture"),
+    { fr: "Système d’irrigation vérifié", en: "Irrigation system checked" },
+    { fr: "Outils rangés et propres", en: "Tools stored and clean" },
+  ],
+  biosecurity: [
+    { fr: "Pédiluve rempli et désinfectant renouvelé", en: "Footbath filled, disinfectant renewed" },
+    { fr: "Registre des visiteurs à jour", en: "Visitor log up to date" },
+    { fr: "Tenues et bottes dédiées portées", en: "Dedicated clothes and boots worn" },
+    { fr: "Contrôle biosécurité", en: "Biosecurity check", record: "poultry:biosecurity" },
+  ],
+  safety: [
+    { fr: "Extincteurs en place et accessibles", en: "Extinguishers in place and accessible" },
+    { fr: "Équipements de protection portés", en: "Protective equipment worn" },
+  ],
+  maintenance: [
+    { fr: "Groupe électrogène vérifié (carburant, huile)", en: "Generator checked (fuel, oil)" },
+    { fr: "Pompes et conduites sans fuite", en: "Pumps and pipes without leaks" },
+  ],
+  hygiene: [
+    { fr: "Locaux nettoyés", en: "Premises cleaned" },
+    { fr: "Déchets et cadavres évacués", en: "Waste and carcasses removed" },
+  ],
+  inventory: [
+    { fr: "Stock d’aliment suffisant", en: "Enough feed in stock" },
+    { fr: "Nombre de sacs d’aliment restants", en: "Feed bags remaining", type: "number" },
+  ],
+  general: [
+    { fr: "Site ouvert et sécurisé", en: "Site opened and secured" },
+    { fr: "Remarques du jour", en: "Notes of the day", type: "text" },
+  ],
+};
