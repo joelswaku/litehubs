@@ -1770,20 +1770,16 @@ async function positionCategoryForMember(
   return "employee";
 }
 
+/**
+ * One number per employee (migration 216): the personal 6-digit ID, unique
+ * across LiteHubs, is both the matricule and the app sign-in ID. The database
+ * trigger copies it into login_code; position category no longer shows in it.
+ */
 async function nextEmployeeNumber(
   client: PoolClient,
-  context: EmployeeContext,
-  category: PositionCategory,
+  _context: EmployeeContext,
+  _category: PositionCategory,
 ): Promise<string> {
-  const result = await client.query<{ last_number: number }>(
-    `INSERT INTO organization_employee_category_counters AS counter
-       (organization_id, position_category, last_number)
-     VALUES ($1, $2, 1)
-     ON CONFLICT (organization_id, position_category) DO UPDATE
-       SET last_number = counter.last_number + 1
-     RETURNING last_number`,
-    [context.organizationId, category],
-  );
-  const number = result.rows[0]!.last_number;
-  return String(positionCategoryBases[category] + number);
+  const result = await client.query<{ code: string }>("SELECT new_employee_login_code() AS code");
+  return result.rows[0]!.code;
 }

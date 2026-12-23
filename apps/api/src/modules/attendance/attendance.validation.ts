@@ -132,7 +132,7 @@ export const exceptionParams = assignmentParams.extend({
 const employeeNumberSchema = z
   .string()
   .trim()
-  .regex(/^\d{5}$/, "Use the employee five-digit number, such as 10001");
+  .regex(/^\d{5,6}$/, "Use the employee 6-digit number, such as 483920");
 
 export const clockSchema = z.object({
   employeeNumber: employeeNumberSchema,

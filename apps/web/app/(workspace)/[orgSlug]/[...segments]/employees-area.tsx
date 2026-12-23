@@ -522,8 +522,8 @@ export function EmployeesArea({ orgSlug }: { orgSlug: string }) {
           <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-secondary">
             {label(
               fr,
-              "Every employee has a five-digit number and a LiteHubs account for their personal schedule, tasks, attendance and permitted documents.",
-              "Chaque employé a un numéro à cinq chiffres et un compte LiteHubs pour consulter son horaire, ses tâches, sa présence et ses documents autorisés.",
+              "Every employee has one 6-digit number (documents, clock-in and app sign-in) and a LiteHubs account for their personal schedule, tasks, attendance and permitted documents.",
+              "Chaque employé a un seul numéro à 6 chiffres (documents, pointage et connexion à l’app) et un compte LiteHubs pour consulter son horaire, ses tâches, sa présence et ses documents autorisés.",
             )}
           </p>
         </div>
@@ -786,11 +786,6 @@ export function EmployeesArea({ orgSlug }: { orgSlug: string }) {
                       <span className="font-medium text-brand">
                         #{employee.employeeNumber}
                       </span>
-                      {employee.loginId ? (
-                        <span title={label(fr, "LiteHubs app sign-in ID", "ID de connexion à l’app LiteHubs")}>
-                          · {label(fr, "App ID", "ID app")} {employee.loginId}
-                        </span>
-                      ) : null}
                       <span>{employee.jobTitle}</span>
                       {employee.site?.name ? (
                         <span>· {employee.site.name}</span>
@@ -1492,12 +1487,6 @@ function EmployeeProfile({
           <p className="text-xs font-semibold tracking-wide text-brand">
             #{employee.employeeNumber}
           </p>
-          {employee.loginId ? (
-            <p className="rounded-full border border-brand/30 bg-brand/10 px-2.5 py-0.5 text-xs font-semibold tracking-[.2em] text-brand"
-              title={label(fr, "Personal ID to sign in to the LiteHubs app", "ID personnel pour se connecter à l’app LiteHubs")}>
-              {label(fr, "App ID", "ID app")} {employee.loginId}
-            </p>
-          ) : null}
           <Badge
             variant={
               employee.member?.memberId

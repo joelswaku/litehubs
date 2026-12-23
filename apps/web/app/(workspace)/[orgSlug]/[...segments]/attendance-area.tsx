@@ -327,7 +327,7 @@ function ClockTerminal({
   });
 
   const error = clock.error instanceof ApiError ? clock.error.message : null;
-  const isValidNumber = /^\d{5}$/.test(employeeNumber);
+  const isValidNumber = /^\d{6}$/.test(employeeNumber);
 
   return (
     <section className="overflow-hidden rounded-3xl border border-brand/25 bg-[radial-gradient(circle_at_96%_0%,rgba(56,189,248,.18),transparent_31%),linear-gradient(135deg,color-mix(in_srgb,var(--brand)_12%,var(--surface-1)),var(--surface-1)_56%,var(--surface-2))] shadow-[0_22px_52px_-38px_rgba(15,23,42,.42)] dark:shadow-[0_22px_52px_-38px_rgba(0,0,0,.9)]">
@@ -344,8 +344,8 @@ function ClockTerminal({
           <h2 className="mt-3 text-xl font-semibold tracking-tight text-ink">
             {copy(
               locale,
-              "Clock using the five-digit employee number",
-              "Pointez avec le matricule à cinq chiffres",
+              "Clock using the 6-digit employee number",
+              "Pointez avec le matricule à 6 chiffres",
             )}
           </h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-secondary">
@@ -371,16 +371,16 @@ function ClockTerminal({
         <Field
           label={copy(locale, "Employee number", "Matricule employé")}
           htmlFor="clock-employee-number"
-          hint={copy(locale, "Exactly 5 digits", "Exactement 5 chiffres")}
+          hint={copy(locale, "Exactly 6 digits", "Exactement 6 chiffres")}
           required
         >
           <Input
             id="clock-employee-number"
             inputMode="numeric"
             autoComplete="off"
-            placeholder="10001"
+            placeholder="483920"
             value={employeeNumber}
-            maxLength={5}
+            maxLength={6}
             onChange={(event) =>
               setEmployeeNumber(
                 event.target.value.replace(/\D/g, "").slice(0, 5),
