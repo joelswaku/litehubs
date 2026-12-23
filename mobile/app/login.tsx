@@ -36,8 +36,8 @@ export default function Login() {
             <Text style={styles.h1}>LiteHubs</Text>
             <Text style={styles.soft}>Espace employé</Text>
           </View>
-          <TextInput style={styles.input} placeholder="E-mail" autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="username" value={email} onChangeText={setEmail} />
-          <TextInput style={styles.input} placeholder="Mot de passe" secureTextEntry autoComplete="password" textContentType="password" value={password} onChangeText={setPassword} onSubmitEditing={() => void submit()} />
+          <TextInput style={styles.input} placeholder="E-mail" autoCapitalize="none" autoCorrect={false} autoComplete="email" keyboardType="email-address" textContentType="username" value={email} onChangeText={setEmail} />
+          <TextInput style={styles.input} placeholder="Mot de passe" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="password" textContentType="password" value={password} onChangeText={setPassword} onSubmitEditing={() => void submit()} />
           {error ? <Banner tone="bad"><Text style={{ color: COLORS.bad, fontWeight: "600" }}>{error}</Text></Banner> : null}
           <Button title="Se connecter" big onPress={() => void submit()} loading={busy} disabled={!email.trim() || !password} />
           <Pressable onPress={() => void Linking.openURL(`${SITE_URL}/forgot-password`)}>
