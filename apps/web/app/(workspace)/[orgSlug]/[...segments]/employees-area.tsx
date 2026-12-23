@@ -1492,6 +1492,12 @@ function EmployeeProfile({
           <p className="text-xs font-semibold tracking-wide text-brand">
             #{employee.employeeNumber}
           </p>
+          {employee.loginId ? (
+            <p className="rounded-full border border-brand/30 bg-brand/10 px-2.5 py-0.5 text-xs font-semibold tracking-[.2em] text-brand"
+              title={label(fr, "Personal ID to sign in to the LiteHubs app", "ID personnel pour se connecter à l’app LiteHubs")}>
+              {label(fr, "App ID", "ID app")} {employee.loginId}
+            </p>
+          ) : null}
           <Badge
             variant={
               employee.member?.memberId
