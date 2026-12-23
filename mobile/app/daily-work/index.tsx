@@ -91,13 +91,14 @@ export default function DailyWorkScreen() {
   const sendReport = async () => {
     const body = { workDate: day, reportLevel: "employee", summary: summary.trim(), workDone: workDone.trim() || null, problems: problems.trim() || null, helpNeeded: helpNeeded.trim() || null, status: "submitted" };
     setBusy("report");
+    const sendKey0 = newId();
     try {
-      await api("POST", org("daily-work/reports"), body);
+      await api("POST", org("daily-work/reports"), body, { idempotencyKey: sendKey0 });
       setMessage("Rapport envoyé à votre responsable.");
       void load();
     } catch (cause) {
       if (cause instanceof OfflineError) {
-        await add({ id: newId(), kind: "report", label: `Rapport du ${day}`, path: org("daily-work/reports"), body });
+        await add({ id: sendKey0, kind: "report", label: `Rapport du ${day}`, path: org("daily-work/reports"), body });
         setMessage("Pas de réseau : rapport gardé sur le téléphone, envoyé au retour du réseau.");
       } else { setError(errorText(cause)); void buzz.error(); setBusy(null); return; }
     }
@@ -108,13 +109,14 @@ export default function DailyWorkScreen() {
   };
   const acknowledge = async (handover: Handover) => {
     setBusy(handover.id);
+    const sendKey1 = newId();
     try {
-      await api("POST", org(`daily-work/handovers/${handover.id}/acknowledge`));
+      await api("POST", org(`daily-work/handovers/${handover.id}/acknowledge`), undefined, { idempotencyKey: sendKey1 });
       void buzz.ok();
       void load();
     } catch (cause) {
       if (cause instanceof OfflineError) {
-        await add({ id: newId(), kind: "record", label: "Passation confirmée", path: org(`daily-work/handovers/${handover.id}/acknowledge`), body: {} });
+        await add({ id: sendKey1, kind: "record", label: "Passation confirmée", path: org(`daily-work/handovers/${handover.id}/acknowledge`), body: {} });
         void buzz.ok();
         setMessage("Pas de réseau : la confirmation partira au retour du réseau.");
       } else setError(errorText(cause));

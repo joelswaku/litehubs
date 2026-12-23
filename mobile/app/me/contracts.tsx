@@ -42,13 +42,14 @@ export default function ContractsScreen() {
     { text: "Annuler", style: "cancel" },
     { text: "Je signe", onPress: async () => {
       setBusy(contract.id);
+      const sendKey = newId();
       try {
-        await api("PATCH", org(`my-contracts/${contract.id}/sign`), { acknowledged: true });
+        await api("PATCH", org(`my-contracts/${contract.id}/sign`), { acknowledged: true }, { idempotencyKey: sendKey });
         void buzz.ok();
         void load();
       } catch (cause) {
         if (cause instanceof OfflineError) {
-          await add({ id: newId(), kind: "update", method: "PATCH", label: `Signature — ${contract.title}`, path: org(`my-contracts/${contract.id}/sign`), body: { acknowledged: true } });
+          await add({ id: sendKey, kind: "update", method: "PATCH", label: `Signature — ${contract.title}`, path: org(`my-contracts/${contract.id}/sign`), body: { acknowledged: true } });
           void buzz.ok();
         } else setError(errorText(cause));
       } finally {

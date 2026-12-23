@@ -55,26 +55,28 @@ export default function RunScreen() {
   const answer = async (item: Item, body: Record<string, unknown>) => {
     setRun((current) => current && { ...current, items: current.items?.map((entry) => (entry.id === item.id ? { ...entry, ...body } as Item : entry)) });
     const path = org(`daily-work/runs/${runId}/items/${item.id}/response`);
+    const sendKey0 = newId();
     try {
-      await api("PUT", path, body);
+      await api("PUT", path, body, { idempotencyKey: sendKey0 });
       void buzz.ok();
     } catch (cause) {
       if (cause instanceof OfflineError) {
-        await add({ id: newId(), kind: "update", method: "PUT", label: `Liste — ${item.prompt.slice(0, 40)}`, path, body });
+        await add({ id: sendKey0, kind: "update", method: "PUT", label: `Liste — ${item.prompt.slice(0, 40)}`, path, body });
         setMessage("Hors connexion : réponses gardées sur le téléphone.");
       } else { setError(errorText(cause)); void buzz.error(); void load(); }
     }
   };
   const finish = async () => {
     setBusy(true);
+    const sendKey1 = newId();
     try {
-      await api("POST", org(`daily-work/runs/${runId}/complete`));
+      await api("POST", org(`daily-work/runs/${runId}/complete`), undefined, { idempotencyKey: sendKey1 });
       void buzz.ok();
       router.back();
     } catch (cause) {
       if (cause instanceof OfflineError) {
         // Sent after the answers (same queue, same order).
-        await add({ id: newId(), kind: "record", label: `Liste terminée — ${run?.templateName ?? ""}`, path: org(`daily-work/runs/${runId}/complete`), body: {} });
+        await add({ id: sendKey1, kind: "record", label: `Liste terminée — ${run?.templateName ?? ""}`, path: org(`daily-work/runs/${runId}/complete`), body: {} });
         const key = keys.dailyRun(orgSlug ?? "", String(runId));
         const saved = await readCache<{ run: Run }>(key);
         if (saved) await writeCache(key, { run: { ...saved.run, status: "completed" } });

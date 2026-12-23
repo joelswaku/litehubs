@@ -79,14 +79,15 @@ export default function TasksScreen() {
     if (!task) return;
     const body = { status, blockedReason: status === "blocked" ? blocker.trim() || null : null, notes: notes.trim() || null };
     setBusy(true);
+    const sendKey = newId();
     try {
-      await api("PATCH", org(`my-tasks/${task.id}`), body);
+      await api("PATCH", org(`my-tasks/${task.id}`), body, { idempotencyKey: sendKey });
       setSaved("Mise à jour enregistrée.");
       void buzz.ok();
       void load();
     } catch (cause) {
       if (cause instanceof OfflineError) {
-        await add({ id: newId(), kind: "update", method: "PATCH", label: `Tâche — ${task.title}`, path: org(`my-tasks/${task.id}`), body });
+        await add({ id: sendKey, kind: "update", method: "PATCH", label: `Tâche — ${task.title}`, path: org(`my-tasks/${task.id}`), body });
         setTasks((list) => list?.map((item) => (item.id === task.id ? { ...item, ...body, status: status as Task["status"] } : item)) ?? null);
         setSaved("Pas de réseau : gardé sur le téléphone, envoyé au retour du réseau.");
       } else { setSaved(null); setError(errorText(cause)); void buzz.error(); }

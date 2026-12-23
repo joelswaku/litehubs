@@ -99,13 +99,14 @@ export default function TrainingPlayer() {
   const progress = useCallback(async (block: Block, body: Record<string, unknown>) => {
     if (readOnly) return null;
     const path = org(`${base}/blocks/${block.id}/progress`);
+    const sendKey0 = newId();
     try {
-      const result = await api<{ interaction?: never }>("PATCH", path, body);
+      const result = await api<{ interaction?: never }>("PATCH", path, body, { idempotencyKey: sendKey0 });
       reloadSoon();
       return result;
     } catch (cause) {
       if (cause instanceof OfflineError && body.action !== "interaction") {
-        await add({ id: newId(), kind: "update", method: "PATCH", label: `Formation — ${block.title ?? block.type}`, path, body });
+        await add({ id: sendKey0, kind: "update", method: "PATCH", label: `Formation — ${block.title ?? block.type}`, path, body });
         return null;
       }
       if (!(cause instanceof OfflineError)) setError(errorText(cause));
@@ -127,14 +128,15 @@ export default function TrainingPlayer() {
     },
     progress,
     quiz: async (block, answers) => {
+      const sendKey1 = newId();
       try {
-        const result = await api<QuizResult>("POST", org(`${base}/blocks/${block.id}/quiz-attempts`), { answers });
+        const result = await api<QuizResult>("POST", org(`${base}/blocks/${block.id}/quiz-attempts`), { answers }, { idempotencyKey: sendKey1 });
         if (result?.passed) void buzz.ok(); else void buzz.error();
         reloadSoon();
         return result;
       } catch (cause) {
         if (cause instanceof OfflineError) {
-          await add({ id: newId(), kind: "record", label: `Évaluation — ${block.title ?? "quiz"}`, path: org(`${base}/blocks/${block.id}/quiz-attempts`), body: { answers } });
+          await add({ id: sendKey1, kind: "record", label: `Évaluation — ${block.title ?? "quiz"}`, path: org(`${base}/blocks/${block.id}/quiz-attempts`), body: { answers } });
           setError("Pas de réseau : vos réponses sont gardées. La note arrivera au retour du réseau.");
         } else setError(errorText(cause));
         return null;

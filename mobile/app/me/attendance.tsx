@@ -41,14 +41,15 @@ export default function AttendanceScreen() {
     const path = org(`attendance/clock-${direction}`);
     setBusy(true);
     setProblem(null);
+    const sendKey = newId();
     try {
-      await api("POST", path, body);
+      await api("POST", path, body, { idempotencyKey: sendKey });
       setMessage(direction === "in" ? `Arrivée pointée à ${hour(occurredAt)}.` : `Départ pointé à ${hour(occurredAt)}. Bonne soirée !`);
       void buzz.ok();
       void reload();
     } catch (cause) {
       if (cause instanceof OfflineError) {
-        await add({ id: newId(), kind: "record", label: direction === "in" ? "Pointage arrivée" : "Pointage départ", path, body });
+        await add({ id: sendKey, kind: "record", label: direction === "in" ? "Pointage arrivée" : "Pointage départ", path, body });
         setMessage(`Pas de réseau : pointage de ${hour(occurredAt)} gardé sur le téléphone, envoyé au retour du réseau.`);
         void buzz.ok();
       } else { setProblem(errorText(cause)); void buzz.error(); setBusy(false); return; }

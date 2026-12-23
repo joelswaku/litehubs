@@ -8,6 +8,7 @@ import { env } from "./config/env";
 import { httpLogger } from "./config/logger";
 import { realClientIp, securityMiddleware } from "./config/security";
 import { errorHandler, notFoundHandler } from "./middleware/error.middleware";
+import { idempotency } from "./middleware/idempotency.middleware";
 import { authRoutes } from "./modules/auth";
 import { attendanceRoutes } from "./modules/attendance";
 import { agricultureRoutes } from "./modules/agriculture";
@@ -70,6 +71,8 @@ export function createApp(): Application {
     }),
   );
   app.use(express.urlencoded({ extended: true, limit: "2mb" }));
+  // Phone app actions sent again after a lost answer are not done twice.
+  app.use(API_PREFIX, idempotency);
 
   // Liveness: is the process up. Never touches the database.
   app.get("/health", (_req: Request, res: Response) => {

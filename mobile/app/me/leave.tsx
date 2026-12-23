@@ -57,8 +57,9 @@ export default function LeaveScreen() {
     setBusy("send");
     setProblem(null);
     const body = { employeeId, leaveTypeId: typeId, startsOn: start, endsOn: end, requestedDays: Number(days.replace(",", ".")), reason: reason.trim() || undefined };
+    const sendKey1 = newId();
     try {
-      await api("POST", org("leave-requests"), body);
+      await api("POST", org("leave-requests"), body, { idempotencyKey: sendKey1 });
       void buzz.ok();
       setMessage("Demande envoyée. Vous serez prévenu de la réponse.");
       setAsking(false);
@@ -66,7 +67,7 @@ export default function LeaveScreen() {
       void reload();
     } catch (cause) {
       if (cause instanceof OfflineError) {
-        await add({ id: newId(), kind: "record", label: `Demande de congé du ${shortDay(start)}`, path: org("leave-requests"), body });
+        await add({ id: sendKey1, kind: "record", label: `Demande de congé du ${shortDay(start)}`, path: org("leave-requests"), body });
         void buzz.ok();
         setMessage("Pas de réseau : la demande est gardée sur le téléphone et partira toute seule.");
         setAsking(false);
@@ -81,12 +82,13 @@ export default function LeaveScreen() {
   };
   const cancel = async (id: string) => {
     setBusy(id);
+    const sendKey0 = newId();
     try {
-      await api("POST", org(`leave-requests/${id}/cancel`), { notes: null });
+      await api("POST", org(`leave-requests/${id}/cancel`), { notes: null }, { idempotencyKey: sendKey0 });
       void reload();
     } catch (cause) {
       if (cause instanceof OfflineError) {
-        await add({ id: newId(), kind: "record", label: "Annulation d’un congé", path: org(`leave-requests/${id}/cancel`), body: { notes: null } });
+        await add({ id: sendKey0, kind: "record", label: "Annulation d’un congé", path: org(`leave-requests/${id}/cancel`), body: { notes: null } });
         setMessage("Pas de réseau : l’annulation partira au retour du réseau.");
       } else setProblem(errorText(cause));
     } finally {

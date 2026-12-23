@@ -151,20 +151,22 @@ function SheetForm({ kind, profile, run, onClose }: { kind: "start" | "return"; 
       endMeter: num(meter), closingFuelLitres: num(fuel), fuelAddedLitres: num(fuelAdded) || null, fuelAmount: num(fuelAdded) ? num(fuelAmount) : null,
       fuelCurrencyCode: num(fuelAdded) && num(fuelAmount) ? currency : null, returnNotes: notes.trim() || null, postTripResponses: responses,
     };
+    const sendKey0 = newId();
+    const sendKey1 = newId();
     try {
       if (kind === "start") {
-        await api("POST", org("my-fleet/runs/start"), startBody);
+        await api("POST", org("my-fleet/runs/start"), startBody, { idempotencyKey: sendKey0 });
         void buzz.ok();
         onClose("Départ enregistré. Bonne route !");
       } else if (run) {
-        await api("PATCH", org(`my-fleet/runs/${run.id}/return`), returnBody);
+        await api("PATCH", org(`my-fleet/runs/${run.id}/return`), returnBody, { idempotencyKey: sendKey1 });
         void buzz.ok();
         onClose("Retour enregistré. Merci !");
       }
     } catch (cause) {
       if (cause instanceof OfflineError) {
-        if (kind === "start") await add({ id: newId(), kind: "record", label: `Départ — ${profile.assetName}`, path: org("my-fleet/runs/start"), body: startBody });
-        else if (run) await add({ id: newId(), kind: "update", method: "PATCH", label: `Retour — ${profile.assetName}`, path: org(`my-fleet/runs/${run.id}/return`), body: returnBody });
+        if (kind === "start") await add({ id: sendKey0, kind: "record", label: `Départ — ${profile.assetName}`, path: org("my-fleet/runs/start"), body: startBody });
+        else if (run) await add({ id: sendKey1, kind: "update", method: "PATCH", label: `Retour — ${profile.assetName}`, path: org(`my-fleet/runs/${run.id}/return`), body: returnBody });
         void buzz.ok();
         onClose("Pas de réseau : la fiche est gardée sur le téléphone et partira toute seule.");
         return;

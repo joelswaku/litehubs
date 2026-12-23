@@ -57,7 +57,7 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
     try {
       for (const item of itemsRef.current.filter((entry) => !entry.error)) {
         try {
-          await api(item.method ?? "POST", item.path, item.body);
+          await api(item.method ?? "POST", item.path, item.body, { idempotencyKey: item.id });
           await save(itemsRef.current.filter((entry) => entry.id !== item.id));
         } catch (error) {
           if (error instanceof OfflineError) { setOnline(false); break; }

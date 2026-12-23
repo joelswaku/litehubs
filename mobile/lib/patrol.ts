@@ -20,7 +20,7 @@ export type ScanOutcome =
   | { kind: "offline"; checkpoint: Fingerprint | null; at: string }
   | { kind: "error"; message: string };
 
-type Api = <T = any>(method: string, path: string, body?: unknown) => Promise<T>;
+type Api = <T = any>(method: string, path: string, body?: unknown, options?: { idempotencyKey?: string }) => Promise<T>;
 
 /** Points scanned offline, per round in progress, to show progress without network. */
 export const offlineScansKey = (userId: string) => `lh.patrol.offline.${userId}`;
@@ -60,7 +60,7 @@ export async function recordScan(options: {
     ...(position ?? {}),
   };
   try {
-    const result = await options.api<ScanResult>("POST", options.orgPath("patrols/scan"), body);
+    const result = await options.api<ScanResult>("POST", options.orgPath("patrols/scan"), body, { idempotencyKey: clientId });
     return { kind: "online", result };
   } catch (error) {
     if (!(error instanceof OfflineError)) {

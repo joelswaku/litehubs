@@ -116,7 +116,7 @@ export function FieldEntryScreen({ config }: { config: FieldModule }) {
     const path = org(`${config.module}/${type.resource}`);
     setBusy(true);
     try {
-      await api("POST", path, body);
+      await api("POST", path, body, { idempotencyKey: String(body.offlineSyncKey) });
       void buzz.ok();
       setDone(`${type.title} enregistré ✓`);
       setValues({});

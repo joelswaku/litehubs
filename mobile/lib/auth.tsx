@@ -48,7 +48,7 @@ type AuthState = {
   switchOrganization: (slug: string) => Promise<void>;
   refreshUser: () => Promise<void>;
   /** Calls the API as the signed-in person. Paths are relative to /api/v1. */
-  api: <T = any>(method: string, path: string, body?: unknown) => Promise<T>;
+  api: <T = any>(method: string, path: string, body?: unknown, options?: { idempotencyKey?: string }) => Promise<T>;
   /** Path for the active workspace: org("patrols/me") → organizations/kins/patrols/me */
   org: (path: string) => string;
   can: (permission: string) => boolean;
@@ -80,8 +80,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus("signedOut");
   }, []);
 
-  const raw = useCallback(async (method: string, path: string, body?: unknown, auth = true) => {
+  const raw = useCallback(async (method: string, path: string, body?: unknown, auth = true, idempotencyKey?: string) => {
     const headers: Record<string, string> = { Accept: "application/json", "X-LiteHubs-Client": "app" };
+    // Same key for every attempt of one action: the server does it only once.
+    if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (auth && tokens.current) headers.Authorization = `Bearer ${tokens.current.accessToken}`;
     if (slugRef.current) headers["X-Organization-Slug"] = slugRef.current;
@@ -112,8 +114,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return refreshing.current;
   }, [raw]);
 
-  const api = useCallback(async <T,>(method: string, path: string, body?: unknown): Promise<T> => {
-    let result = await raw(method, path, body);
+  const api = useCallback(async <T,>(method: string, path: string, body?: unknown, options?: { idempotencyKey?: string }): Promise<T> => {
+    let result = await raw(method, path, body, true, options?.idempotencyKey);
     if (result.response.status === 401) {
       let renewed = false;
       try { renewed = await refresh(); } catch (error) { if (error instanceof OfflineError) throw error; }
@@ -121,7 +123,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await clear();
         throw new ApiError("Session expired", 401);
       }
-      result = await raw(method, path, body);
+      result = await raw(method, path, body, true, options?.idempotencyKey);
     }
     if (!result.response.ok) throw errorOf(result.response.status, result.body);
     return result.body as T;

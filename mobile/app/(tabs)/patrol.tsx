@@ -214,12 +214,13 @@ function ReportSheet({ open, onClose, checkpoints, defaultId }: { open: boolean;
     setBusy(true);
     const position = await currentPosition(5000);
     const body = { severity, description: description.trim(), checkpointId, ...(position ?? {}) };
+    const sendKey = newId();
     try {
-      await api("POST", org("patrols/reports"), body);
+      await api("POST", org("patrols/reports"), body, { idempotencyKey: sendKey });
       setSent(severity === "info" ? "Enregistré." : "Envoyé : votre responsable est prévenu.");
     } catch (cause) {
       if (cause instanceof OfflineError) {
-        await add({ id: newId(), kind: "report", label: `Signalement — ${description.trim().slice(0, 40)}`, path: org("patrols/reports"), body });
+        await add({ id: sendKey, kind: "report", label: `Signalement — ${description.trim().slice(0, 40)}`, path: org("patrols/reports"), body });
         setSent("Pas de réseau : gardé sur le téléphone, envoyé au retour du réseau.");
       } else Alert.alert("Erreur", cause instanceof ApiError ? cause.message : String(cause));
     } finally {

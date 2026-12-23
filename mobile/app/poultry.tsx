@@ -122,11 +122,13 @@ export default function PoultryScreen() {
     let queued = 0;
     const problems: string[] = [];
     for (const item of items) {
+      // One key per entry, reused if it has to be sent again later.
+      const sendKey = String(item.body.offlineSyncKey ?? newId());
       try {
-        await api("POST", item.path, item.body);
+        await api("POST", item.path, item.body, { idempotencyKey: sendKey });
         sent += 1;
       } catch (cause) {
-        if (cause instanceof OfflineError) { await add({ id: String(item.body.offlineSyncKey ?? newId()), kind: "record", label: item.label, path: item.path, body: item.body }); queued += 1; }
+        if (cause instanceof OfflineError) { await add({ id: sendKey, kind: "record", label: item.label, path: item.path, body: item.body }); queued += 1; }
         else problems.push(`${item.label} — ${cause instanceof Error ? cause.message : String(cause)}`);
       }
     }

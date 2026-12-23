@@ -75,14 +75,15 @@ export default function Conversation() {
     const body = text.trim();
     if (!body) return;
     setSending(true);
+    const sendKey = newId();
     try {
-      await api("POST", org(`chat/conversations/${id}/messages`), { body });
+      await api("POST", org(`chat/conversations/${id}/messages`), { body }, { idempotencyKey: sendKey });
       setText("");
       await load(true);
     } catch (cause) {
       if (cause instanceof OfflineError) {
         // Kept on the phone and sent by itself when the network is back.
-        await add({ id: newId(), kind: "record", label: `Message — ${body.slice(0, 40)}`, path: org(`chat/conversations/${id}/messages`), body: { body } });
+        await add({ id: sendKey, kind: "record", label: `Message — ${body.slice(0, 40)}`, path: org(`chat/conversations/${id}/messages`), body: { body } });
         setText("");
       } else setError(cause instanceof Error ? cause.message : String(cause));
     } finally {

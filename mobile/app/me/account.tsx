@@ -55,15 +55,16 @@ export default function AccountScreen() {
     if (!rules?.version) return;
     setBusy("sign"); setProblem(null);
     const body = { versionId: rules.version.id, signedName: name.trim(), accepted: true };
+    const sendKey = newId();
     try {
-      const result = await api<Rules>("POST", org("company-rules/my-acknowledgement"), body);
+      const result = await api<Rules>("POST", org("company-rules/my-acknowledgement"), body, { idempotencyKey: sendKey });
       setRules(result?.version ? result : { ...rules, acknowledgement: { method: "electronic", signedName: name.trim(), signedAt: new Date().toISOString() } });
       setReading(false);
       setMessage("Règlement signé. Merci !");
       void buzz.ok();
     } catch (cause) {
       if (cause instanceof OfflineError) {
-        await add({ id: newId(), kind: "record", label: "Signature du règlement intérieur", path: org("company-rules/my-acknowledgement"), body });
+        await add({ id: sendKey, kind: "record", label: "Signature du règlement intérieur", path: org("company-rules/my-acknowledgement"), body });
         setRules({ ...rules, acknowledgement: { method: "electronic", signedName: name.trim(), signedAt: new Date().toISOString() } });
         setReading(false);
         setMessage("Pas de réseau : votre signature est gardée sur le téléphone et partira toute seule.");
