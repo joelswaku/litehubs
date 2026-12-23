@@ -297,6 +297,7 @@ export function PoultryArea({ orgSlug }: { orgSlug: string }) {
   /** Production → Registre: one entry form for every record type. */
   const [recordStart, setRecordStart] = useState<{ resource: OperationResource; key: number } | null>(null);
   const openRecord = (resource: OperationResource) => { setRecordStart({ resource, key: Date.now() }); setTab("records"); };
+  const [setupStart, setSetupStart] = useState<{ kind: "house" | "flock" | "model"; key: number } | null>(null);
   useEffect(() => {
     const asked = recordFromUrl(["daily-records", "mortality", "feed", "water", "weights", "eggs", "health", "vaccinations", "treatments", "sanitation", "biosecurity", "production-targets", "losses"]);
     if (asked) openRecord(asked as OperationResource);
@@ -1049,6 +1050,15 @@ export function PoultryArea({ orgSlug }: { orgSlug: string }) {
           {error}
         </p>
       ) : null}
+      {tab === "overview" && canViewPoultrySetup && !queries[0]?.isPending && !queries[1]?.isPending ? (
+        <GuidedStart
+          fr={fr}
+          houses={list("houses").length}
+          models={models.isFetched ? (models.data ?? []).length : 1}
+          flocks={flocks.length}
+          go={(kind) => { setSetupStart({ kind, key: Date.now() }); setTab("setup"); }}
+        />
+      ) : null}
       {tab === "overview" ? (
         <Overview
           copy={copy}
@@ -1249,7 +1259,7 @@ export function PoultryArea({ orgSlug }: { orgSlug: string }) {
         </>
       ) : null}
       {tab === "setup" && canViewPoultrySetup ? (
-        <PoultrySetupView orgSlug={orgSlug} />
+        <PoultrySetupView key={setupStart?.key ?? "setup"} orgSlug={orgSlug} startWith={setupStart?.kind} />
       ) : null}
       {flockDetailOpen && chosen ? (
         <FlockDetailsModal
@@ -4259,5 +4269,38 @@ function DailyEntryGrid({ orgSlug, fr, date, flocks }: { orgSlug: string; fr: bo
       </Button>
       <p className="mt-2 text-[11px] leading-4 text-ink-muted">{fr ? "Seules les cases remplies sont enregistrées. Pour le stock d’aliment ou plus de détails, utilisez les boutons ci-dessous." : "Only filled boxes are saved. For feed stock or more detail, use the buttons below."}</p>
     </div>
+  );
+}
+
+/** First steps when the farm is still empty: house → strain model → first flock. */
+function GuidedStart({ fr, houses, models, flocks, go }: { fr: boolean; houses: number; models: number; flocks: number; go: (kind: "house" | "flock" | "model") => void }) {
+  if (houses && models && flocks) return null;
+  const steps: Array<{ kind: "house" | "model" | "flock"; done: boolean; title: string; text: string }> = [
+    { kind: "house", done: houses > 0, title: fr ? "Créer un bâtiment" : "Create a house", text: fr ? "Le poulailler : nom, site, capacité." : "The poultry house: name, site, capacity." },
+    { kind: "model", done: models > 0, title: fr ? "Définir le modèle de la souche" : "Set the strain model", text: fr ? "Ex. Cobb 500, Isa Brown : les objectifs par semaine." : "E.g. Cobb 500, Isa Brown: weekly targets." },
+    { kind: "flock", done: flocks > 0, title: fr ? "Démarrer le premier lot" : "Start the first flock", text: fr ? "Date d’arrivée, nombre de poussins, bâtiment." : "Arrival date, chick count, house." },
+  ];
+  const next = steps.find((step) => !step.done);
+  return (
+    <section className="rounded-2xl border border-brand/30 bg-brand/5 p-5">
+      <p className="text-xs font-semibold uppercase tracking-[.12em] text-brand">{fr ? "Bien démarrer" : "Getting started"}</p>
+      <h2 className="mt-1 text-lg font-semibold text-ink">{fr ? "3 étapes pour suivre votre élevage" : "3 steps to follow your farm"}</h2>
+      <ol className="mt-4 grid gap-3 md:grid-cols-3">
+        {steps.map((step, index) => (
+          <li key={step.kind} className={`rounded-xl border p-4 ${step.done ? "border-good/30 bg-good/5" : step === next ? "border-brand/40 bg-surface-1 shadow-sm" : "border-border bg-surface-1 opacity-70"}`}>
+            <div className="flex items-center gap-2">
+              <span className={`grid size-7 place-items-center rounded-full text-xs font-bold ${step.done ? "bg-good text-white" : "bg-brand text-white"}`}>{step.done ? <Check className="size-4" /> : index + 1}</span>
+              <p className="font-semibold text-ink">{step.title}</p>
+            </div>
+            <p className="mt-2 text-sm text-ink-secondary">{step.text}</p>
+            {!step.done ? (
+              <Button className="mt-3" size="sm" variant={step === next ? "primary" : "secondary"} onClick={() => go(step.kind)}>
+                <Plus aria-hidden />{fr ? "Faire maintenant" : "Do it now"}
+              </Button>
+            ) : <p className="mt-3 text-xs font-semibold text-good">{fr ? "Fait" : "Done"}</p>}
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

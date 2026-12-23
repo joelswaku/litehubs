@@ -191,13 +191,13 @@ const compatible = (house: House, poultryType: string) =>
   (house.houseType === poultryType ||
     ["mixed", "other", "quarantine"].includes(house.houseType));
 
-export function PoultrySetupView({ orgSlug }: { orgSlug: string }) {
+export function PoultrySetupView({ orgSlug, startWith }: { orgSlug: string; /** Opens this form at once (guided start). */ startWith?: "house" | "flock" | "model" }) {
   const user = useSessionUser();
   const { locale } = useLanguage();
   const fr = locale === "fr";
   const tr = (english: string, french: string) => (fr ? french : english);
   const client = useQueryClient();
-  const [mode, setMode] = useState<Mode | null>(null);
+  const [mode, setMode] = useState<Mode | null>(startWith ? ({ kind: startWith } as Mode) : null);
   const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
   const allow = (permission: string) => can(user, permission);
   const houses = useQuery({
