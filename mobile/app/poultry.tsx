@@ -13,6 +13,8 @@ import { buzz, newId } from "@/lib/device";
 import { Banner, Button, Card, styles } from "@/components/ui";
 import { useLayout } from "@/lib/layout";
 import { KeyboardSafe } from "@/lib/keyboard";
+import { today, uuid } from "@/lib/format";
+import { Chips, NumberField, Section } from "@/components/form";
 
 type Flock = {
   id: string;
@@ -26,14 +28,6 @@ type Flock = {
   currentBirdCount: number | null;
 };
 
-const today = () => {
-  const now = new Date();
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-};
-const uuid = () => {
-  const hex = newId().padEnd(32, "0").slice(0, 32);
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
-};
 const CAUSES: Array<[string, string]> = [
   ["unknown", "Inconnue"], ["disease", "Maladie"], ["heat_stress", "Chaleur"], ["cold_stress", "Froid"],
   ["injury", "Blessure"], ["predation", "Prédateur"], ["other", "Autre"],
@@ -41,51 +35,6 @@ const CAUSES: Array<[string, string]> = [
 const STAGES: Array<[string, string]> = [["starter", "Démarrage"], ["grower", "Croissance"], ["finisher", "Finition"], ["layer", "Ponte"], ["other", "Autre"]];
 const typeLabel = (flock: Flock) => ({ broiler: "Chair", layer: "Pondeuses", breeder: "Reproducteurs" } as Record<string, string>)[flock.productionType ?? flock.birdType] ?? flock.birdType;
 const laysEggs = (flock: Flock) => ["layer", "breeder"].includes(flock.productionType ?? flock.birdType);
-
-function NumberField({ label, value, onChange, unit, big }: { label: string; value: string; onChange: (value: string) => void; unit?: string; big?: boolean }) {
-  const number = Number(value.replace(",", ".")) || 0;
-  const step = (delta: number) => onChange(String(Math.max(0, number + delta)));
-  return (
-    <View style={{ gap: 6 }}>
-      <Text style={{ fontSize: 15, fontWeight: "700", color: COLORS.ink }}>{label}</Text>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        {big ? <Pressable onPress={() => step(-1)} style={stepper}><Ionicons name="remove" size={24} color={COLORS.ink} /></Pressable> : null}
-        <View style={{ flex: 1, flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: COLORS.line, borderRadius: 14, backgroundColor: "#fff", paddingHorizontal: 14 }}>
-          <TextInput value={value} onChangeText={(text) => onChange(text.replace(/[^0-9.,]/g, ""))} keyboardType="decimal-pad" placeholder="0" style={{ flex: 1, minHeight: 54, fontSize: 22, fontWeight: "800", color: COLORS.ink, textAlign: big ? "center" : "left" }} />
-          {unit ? <Text style={{ fontSize: 16, color: COLORS.inkSoft, fontWeight: "600" }}>{unit}</Text> : null}
-        </View>
-        {big ? <Pressable onPress={() => step(1)} style={stepper}><Ionicons name="add" size={24} color={COLORS.ink} /></Pressable> : null}
-      </View>
-    </View>
-  );
-}
-const stepper = { width: 54, height: 54, borderRadius: 14, borderWidth: 1, borderColor: COLORS.line, backgroundColor: "#fff", alignItems: "center", justifyContent: "center" } as const;
-
-function Chips({ options, value, onChange }: { options: Array<[string, string]>; value: string; onChange: (value: string) => void }) {
-  return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-      {options.map(([key, label]) => (
-        <Pressable key={key} onPress={() => onChange(key)} style={{ paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, borderWidth: 1.5, borderColor: value === key ? COLORS.brand : COLORS.line, backgroundColor: value === key ? COLORS.goodBg : "#fff" }}>
-          <Text style={{ fontWeight: value === key ? "800" : "600", color: COLORS.ink }}>{label}</Text>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
-function Section({ icon, title, children }: { icon: string; title: string; children: React.ReactNode }) {
-  return (
-    <Card style={{ gap: 12 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: COLORS.goodBg, alignItems: "center", justifyContent: "center" }}>
-          <Ionicons name={icon as never} size={20} color={COLORS.brand} />
-        </View>
-        <Text style={{ fontSize: 18, fontWeight: "800", color: COLORS.ink }}>{title}</Text>
-      </View>
-      {children}
-    </Card>
-  );
-}
 
 export default function PoultryScreen() {
   const { api, org, orgSlug } = useAuth();

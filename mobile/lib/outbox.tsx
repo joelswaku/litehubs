@@ -10,9 +10,11 @@ import { ApiError, OfflineError, useAuth } from "./auth";
 
 export type OutboxItem = {
   id: string;
-  kind: "scan" | "report" | "record";
+  kind: "scan" | "report" | "record" | "update";
   label: string;
   path: string;
+  /** POST unless said otherwise (PATCH for updates). */
+  method?: "POST" | "PATCH" | "PUT";
   body: Record<string, unknown>;
   createdAt: string;
   error?: string;
@@ -55,7 +57,7 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
     try {
       for (const item of itemsRef.current.filter((entry) => !entry.error)) {
         try {
-          await api("POST", item.path, item.body);
+          await api(item.method ?? "POST", item.path, item.body);
           await save(itemsRef.current.filter((entry) => entry.id !== item.id));
         } catch (error) {
           if (error instanceof OfflineError) { setOnline(false); break; }

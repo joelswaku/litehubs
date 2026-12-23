@@ -9,6 +9,7 @@ import { COLORS } from "@/lib/config";
 import { useLayout } from "@/lib/layout";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ago } from "@/lib/time";
+import { EMPLOYEE_PAGES } from "@/lib/pages";
 import { Banner } from "@/components/ui";
 
 type Notification = {
@@ -55,8 +56,9 @@ export default function NotificationsScreen() {
     }
     const target = item.actionUrl?.replace(new RegExp(`^/${orgSlug}`), "").replace(/^\//, "");
     if (!target) return;
+    const page = EMPLOYEE_PAGES.find((entry) => entry.native && (target === entry.path || target.startsWith(`${entry.path}/`) || target.startsWith(`${entry.path}?`)));
     if (target.startsWith("patrols") || target.startsWith("my-patrol")) router.push("/patrol");
-    else if (target.startsWith("chat")) router.push("/chat");
+    else if (page?.native && !target.startsWith("my-trainings/")) router.push(page.native as never);
     else router.push({ pathname: "/web", params: { path: target, title: item.title } });
   };
   const readAll = async () => {

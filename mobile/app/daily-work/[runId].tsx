@@ -1,0 +1,137 @@
+/** One checklist: answer each point with big buttons, then finish. */
+import { useCallback, useEffect, useState } from "react";
+import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { OfflineError, useAuth } from "@/lib/auth";
+import { cached, useOutbox } from "@/lib/outbox";
+import { COLORS } from "@/lib/config";
+import { useLayout } from "@/lib/layout";
+import { KeyboardSafe } from "@/lib/keyboard";
+import { buzz, newId } from "@/lib/device";
+import { errorText, num } from "@/lib/format";
+import { Banner, Button, Card, styles } from "@/components/ui";
+import { Loading, Pill } from "@/components/form";
+
+type Item = { id: string; position: number; prompt: string; responseType: "boolean" | "number" | "text" | "choice" | "photo"; unit: string | null; isRequired: boolean; guidance?: string | null;
+  booleanValue?: boolean | null; numberValue?: string | number | null; textValue?: string | null; passed?: boolean | null; comment?: string | null };
+type Run = { id: string; templateName?: string; siteName?: string | null; workDate: string; status: string; items?: Item[] };
+
+export default function RunScreen() {
+  const { runId } = useLocalSearchParams<{ runId: string }>();
+  const { api, org, orgSlug } = useAuth();
+  const { add } = useOutbox();
+  const router = useRouter();
+  const layout = useLayout();
+  const [run, setRun] = useState<Run | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const result = await cached(`daily-run.${orgSlug}.${runId}`, () => api<{ run: Run }>("GET", org(`daily-work/runs/${runId}`)));
+      setRun(result.data.run);
+      setError(null);
+    } catch (cause) {
+      setError(cause instanceof OfflineError ? "Pas de réseau." : errorText(cause));
+    }
+  }, [api, org, orgSlug, runId]);
+  useEffect(() => { void load(); }, [load]);
+
+  const answer = async (item: Item, body: Record<string, unknown>) => {
+    setRun((current) => current && { ...current, items: current.items?.map((entry) => (entry.id === item.id ? { ...entry, ...body } as Item : entry)) });
+    const path = org(`daily-work/runs/${runId}/items/${item.id}/response`);
+    try {
+      await api("PUT", path, body);
+      void buzz.ok();
+    } catch (cause) {
+      if (cause instanceof OfflineError) {
+        await add({ id: newId(), kind: "update", method: "PUT", label: `Liste — ${item.prompt.slice(0, 40)}`, path, body });
+        setMessage("Hors connexion : réponses gardées sur le téléphone.");
+      } else { setError(errorText(cause)); void buzz.error(); void load(); }
+    }
+  };
+  const finish = async () => {
+    setBusy(true);
+    try {
+      await api("POST", org(`daily-work/runs/${runId}/complete`));
+      void buzz.ok();
+      router.back();
+    } catch (cause) {
+      setError(cause instanceof OfflineError ? "Le réseau est nécessaire pour terminer la liste. Vos réponses sont gardées." : errorText(cause));
+      void buzz.error();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const items = [...(run?.items ?? [])].sort((a, b) => a.position - b.position);
+  const missing = items.filter((item) => item.isRequired && item.passed == null).length;
+  const locked = run ? run.status !== "in_progress" : true;
+  return (
+    <>
+      <Stack.Screen options={{ title: run?.templateName ?? "Liste" }} />
+      <KeyboardSafe>
+        <ScrollView contentContainerStyle={[{ padding: 16, gap: 12, paddingBottom: 40 }, layout.content]} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
+          {error ? <Banner tone="bad"><Text style={{ color: COLORS.bad }}>{error}</Text></Banner> : null}
+          {message ? <Banner tone="warn"><Text style={{ color: COLORS.ink }}>{message}</Text></Banner> : null}
+          {!run && !error ? <Loading /> : null}
+          {run && locked ? <Banner tone="good"><Text style={{ color: COLORS.ink, fontWeight: "700" }}>Liste terminée.</Text></Banner> : null}
+          {items.map((item, index) => <ItemCard key={item.id} item={item} index={index + 1} locked={locked} onAnswer={(body) => void answer(item, body)} />)}
+          {run && !locked ? (
+            <>
+              <Text style={[styles.soft, { textAlign: "center" }]}>{missing ? `Encore ${missing} point(s) obligatoire(s).` : "Tous les points obligatoires sont faits."}</Text>
+              <Button big title="Terminer la liste" onPress={() => void finish()} loading={busy} disabled={missing > 0} />
+            </>
+          ) : null}
+        </ScrollView>
+      </KeyboardSafe>
+    </>
+  );
+}
+
+function ItemCard({ item, index, locked, onAnswer }: { item: Item; index: number; locked: boolean; onAnswer: (body: Record<string, unknown>) => void }) {
+  const [value, setValue] = useState(item.responseType === "number" ? String(item.numberValue ?? "") : item.textValue ?? "");
+  const [comment, setComment] = useState(item.comment ?? "");
+  const answered = item.passed != null;
+  const send = (passed: boolean) => {
+    const base = { passed, comment: comment.trim() || null };
+    if (item.responseType === "boolean") return onAnswer({ ...base, booleanValue: passed });
+    if (item.responseType === "number") { const parsed = num(value); if (parsed === null) return; return onAnswer({ ...base, numberValue: parsed }); }
+    if (!value.trim()) return;
+    onAnswer({ ...base, textValue: value.trim() });
+  };
+  const choice = (passed: boolean) => {
+    const selected = answered && item.passed === passed;
+    const color = passed ? COLORS.brand : COLORS.bad;
+    return (
+      <Pressable disabled={locked} onPress={() => send(passed)} style={{ flex: 1, minHeight: 54, borderRadius: 14, borderWidth: 2, borderColor: selected ? color : COLORS.line, backgroundColor: selected ? (passed ? COLORS.goodBg : COLORS.badBg) : "#fff", alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6 }}>
+        <Ionicons name={passed ? "checkmark-circle" : "close-circle"} size={22} color={selected ? color : COLORS.muted} />
+        <Text style={{ fontSize: 16, fontWeight: "800", color: selected ? color : COLORS.ink }}>{item.responseType === "boolean" ? (passed ? "Oui" : "Non") : passed ? "Conforme" : "Problème"}</Text>
+      </Pressable>
+    );
+  };
+  return (
+    <Card style={{ gap: 10, borderColor: answered ? (item.passed ? COLORS.good : COLORS.bad) : COLORS.line }}>
+      <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
+        <Text style={{ fontWeight: "800", color: COLORS.muted }}>{index}.</Text>
+        <Text style={{ flex: 1, fontSize: 16, fontWeight: "700", color: COLORS.ink }}>{item.prompt}{item.isRequired ? " *" : ""}</Text>
+        {answered ? <Pill tone={item.passed ? "good" : "bad"}>{item.passed ? "OK" : "Problème"}</Pill> : null}
+      </View>
+      {item.guidance ? <Text style={styles.soft}>{item.guidance}</Text> : null}
+      {item.responseType !== "boolean" ? (
+        <View style={{ flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: COLORS.line, borderRadius: 14, backgroundColor: "#fff", paddingHorizontal: 14 }}>
+          <TextInput editable={!locked} value={value} onChangeText={setValue} keyboardType={item.responseType === "number" ? "decimal-pad" : "default"} placeholder={item.responseType === "number" ? "0" : "Votre réponse"}
+            style={{ flex: 1, minHeight: 52, fontSize: 18, color: COLORS.ink }} />
+          {item.unit ? <Text style={styles.soft}>{item.unit}</Text> : null}
+        </View>
+      ) : null}
+      <View style={{ flexDirection: "row", gap: 10 }}>{choice(true)}{choice(false)}</View>
+      {answered && item.passed === false || comment ? (
+        <TextInput editable={!locked} value={comment} onChangeText={setComment} onEndEditing={() => answered && send(Boolean(item.passed))} placeholder="Commentaire (qu’est-ce qui ne va pas ?)" multiline
+          style={[styles.input, { minHeight: 70, textAlignVertical: "top", paddingTop: 10, fontSize: 15 }]} />
+      ) : null}
+    </Card>
+  );
+}
