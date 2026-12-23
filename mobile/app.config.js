@@ -1,5 +1,3 @@
-import type { ConfigContext, ExpoConfig } from "expo/config";
-
 /**
  * LiteHubs phone app for employees: daily work, security rounds with NFC tags
  * (iPhone and Android), and the employee pages of litehubs.com. Administration
@@ -9,9 +7,12 @@ import type { ConfigContext, ExpoConfig } from "expo/config";
  * Run `eas init` once in this folder to create the EAS project and fill
  * EAS_PROJECT_ID (or extra.eas.projectId below).
  */
-const PROJECT_ID = process.env.EAS_PROJECT_ID;
+// @ts-check
+/** EAS project @okapiapp/litehubs (id from `npx eas project:info`). */
+const PROJECT_ID = process.env.EAS_PROJECT_ID || "";
 
-export default ({ config }: ConfigContext): ExpoConfig => ({
+/** @param {import("expo/config").ConfigContext} ctx @returns {import("expo/config").ExpoConfig} */
+module.exports = ({ config }) => ({
   ...config,
   owner: "okapiapp",
   name: "LiteHubs",
