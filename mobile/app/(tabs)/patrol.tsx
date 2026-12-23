@@ -11,6 +11,8 @@ import { clearOfflineScans, offlineScans, recordScan, type MyPatrol, type Round,
 import { Outcome, RoundCard } from "@/components/patrol-parts";
 import { Banner, Button, Card, styles } from "@/components/ui";
 import { useLayout } from "@/lib/layout";
+import { useBottomSpace } from "@/lib/keyboard";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function PatrolScreen() {
   const { api, org, user, can, orgSlug } = useAuth();
@@ -180,6 +182,7 @@ export default function PatrolScreen() {
 function QrScanner({ open, onClose, onCode }: { open: boolean; onClose: () => void; onCode: (url: string) => void }) {
   const [permission, request] = useCameraPermissions();
   const done = useRef(false);
+  const insets = useSafeAreaInsets();
   useEffect(() => { if (open) { done.current = false; if (!permission?.granted) void request(); } }, [open, permission?.granted, request]);
   return (
     <Modal visible={open} animationType="slide" onRequestClose={onClose}>
@@ -190,7 +193,7 @@ function QrScanner({ open, onClose, onCode }: { open: boolean; onClose: () => vo
         ) : (
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}><Text style={{ color: "#fff", textAlign: "center" }}>Autorisez l’appareil photo pour scanner le QR code.</Text></View>
         )}
-        <View style={{ position: "absolute", bottom: 40, left: 24, right: 24, alignItems: "center" }}><View style={{ width: "100%", maxWidth: 420 }}><Button title="Fermer" variant="secondary" onPress={onClose} /></View></View>
+        <View style={{ position: "absolute", bottom: insets.bottom + 24, left: 24, right: 24, alignItems: "center" }}><View style={{ width: "100%", maxWidth: 420 }}><Button title="Fermer" variant="secondary" onPress={onClose} /></View></View>
       </View>
     </Modal>
   );
@@ -205,6 +208,7 @@ function ReportSheet({ open, onClose, checkpoints, defaultId }: { open: boolean;
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
   const layout = useLayout();
+  const bottom = useBottomSpace(20);
   useEffect(() => { if (open) { setCheckpointId(defaultId); setSent(null); setDescription(""); } }, [open, defaultId]);
   const send = async () => {
     setBusy(true);
@@ -226,7 +230,7 @@ function ReportSheet({ open, onClose, checkpoints, defaultId }: { open: boolean;
   return (
     <Modal visible={open} animationType="slide" transparent onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,.45)", justifyContent: layout.tablet ? "center" : "flex-end" }}>
-        <View style={[{ backgroundColor: "#fff", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 12 }, layout.sheet]}>
+        <View style={[{ backgroundColor: "#fff", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: layout.tablet ? 20 : bottom, gap: 12 }, layout.sheet, layout.tablet && bottom > 40 ? { marginBottom: bottom } : null]}>
           <Text style={{ fontSize: 20, fontWeight: "800", color: COLORS.ink }}>Signaler un problème</Text>
           {sent ? (
             <>
@@ -273,6 +277,7 @@ function ProgramSheet({ open, onClose }: { open: boolean; onClose: () => void })
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const layout = useLayout();
+  const insets = useSafeAreaInsets();
   useEffect(() => {
     if (!open) return;
     setMessage(null);
@@ -299,7 +304,7 @@ function ProgramSheet({ open, onClose }: { open: boolean; onClose: () => void })
   };
   return (
     <Modal visible={open} animationType="slide" onRequestClose={onClose}>
-      <ScrollView contentContainerStyle={[{ padding: 20, paddingTop: 60, gap: 12 }, layout.content]}>
+      <ScrollView contentContainerStyle={[{ padding: 20, paddingTop: insets.top + 20, paddingBottom: insets.bottom + 20, gap: 12 }, layout.content]}>
         <Text style={styles.h1}>Programmer une étiquette</Text>
         <Text style={styles.soft}>Choisissez le point, puis approchez l’étiquette neuve : le téléphone lit son numéro (scans vérifiés) et y écrit le lien du point.</Text>
         {message ? <Banner tone={message.startsWith("✓") ? "good" : "warn"}><Text style={{ color: COLORS.ink }}>{message}</Text></Banner> : null}

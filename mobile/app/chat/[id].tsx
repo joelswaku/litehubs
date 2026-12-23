@@ -1,12 +1,13 @@
 /** One conversation, WhatsApp-style: newest at the bottom, checks for new messages every few seconds. */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, Text, TextInput, View } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { OfflineError, useAuth } from "@/lib/auth";
 import { COLORS } from "@/lib/config";
 import { useLayout } from "@/lib/layout";
+import { useKeyboardHeight } from "@/lib/keyboard";
 import { clock, dayLabel } from "@/lib/time";
 
 type Message = {
@@ -26,6 +27,8 @@ export default function Conversation() {
   const { api, org } = useAuth();
   const layout = useLayout();
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardHeight();
+  const bottom = keyboard > 0 ? keyboard : insets.bottom;
   const [messages, setMessages] = useState<Message[] | null>(null);
   const [canWrite, setCanWrite] = useState(true);
   const [text, setText] = useState("");
@@ -76,7 +79,7 @@ export default function Conversation() {
 
   const list = [...(messages ?? [])].reverse();
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: "#efeae2" }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={90}>
+    <View style={{ flex: 1, backgroundColor: "#efeae2", paddingBottom: bottom }}>
       <Stack.Screen options={{ title: String(title ?? "Discussion") }} />
       {messages === null && !error ? <ActivityIndicator style={{ marginTop: 40 }} color={COLORS.brand} /> : null}
       <FlatList
@@ -106,15 +109,15 @@ export default function Conversation() {
       />
       {error ? <Text style={{ color: COLORS.bad, textAlign: "center", padding: 6 }}>{error}</Text> : null}
       {canWrite ? (
-        <View style={[{ flexDirection: "row", alignItems: "flex-end", gap: 8, padding: 8, paddingBottom: 8 + insets.bottom }, layout.content]}>
+        <View style={[{ flexDirection: "row", alignItems: "flex-end", gap: 8, padding: 8, paddingBottom: 8 }, layout.content]}>
           <TextInput value={text} onChangeText={setText} placeholder="Message" multiline style={{ flex: 1, maxHeight: 140, minHeight: 48, backgroundColor: "#fff", borderRadius: 24, paddingHorizontal: 18, paddingTop: 13, paddingBottom: 13, fontSize: 16, color: COLORS.ink }} />
           <Pressable onPress={() => void send()} disabled={sending || !text.trim()} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: text.trim() ? COLORS.brand : COLORS.muted, alignItems: "center", justifyContent: "center" }}>
             {sending ? <ActivityIndicator color="#fff" /> : <Ionicons name="send" size={20} color="#fff" />}
           </Pressable>
         </View>
       ) : (
-        <Text style={{ textAlign: "center", padding: 14, paddingBottom: 14 + insets.bottom, color: COLORS.inkSoft, backgroundColor: "#fff" }}>Seule la direction peut écrire ici.</Text>
+        <Text style={{ textAlign: "center", padding: 14, paddingBottom: 14, color: COLORS.inkSoft, backgroundColor: "#fff" }}>Seule la direction peut écrire ici.</Text>
       )}
-    </KeyboardAvoidingView>
+    </View>
   );
 }

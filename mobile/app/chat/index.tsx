@@ -7,6 +7,7 @@ import { OfflineError, useAuth } from "@/lib/auth";
 import { cached } from "@/lib/outbox";
 import { COLORS } from "@/lib/config";
 import { useLayout } from "@/lib/layout";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ago } from "@/lib/time";
 import { Banner, styles } from "@/components/ui";
 
@@ -41,6 +42,7 @@ export default function ChatList() {
   const { api, org, orgSlug } = useAuth();
   const router = useRouter();
   const layout = useLayout();
+  const insets = useSafeAreaInsets();
   const [data, setData] = useState<Overview | null>(null);
   const [offline, setOffline] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +72,7 @@ export default function ChatList() {
   return (
     <>
       <Stack.Screen options={{ title: "Chat équipe" }} />
-      <ScrollView contentContainerStyle={[{ padding: 16, gap: 12, paddingBottom: 40 }, layout.content]} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
+      <ScrollView contentContainerStyle={[{ padding: 16, gap: 12, paddingBottom: insets.bottom + 40 }, layout.content]} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
         {offline ? <Banner tone="warn"><Text style={{ color: COLORS.ink }}>Hors connexion : les messages s’afficheront au retour du réseau.</Text></Banner> : null}
         {error ? <Banner tone="bad"><Text style={{ color: COLORS.bad }}>{error}</Text></Banner> : null}
         {data?.team ? <Row icon="people" title="Équipe · tout le monde" subtitle="Tous les employés" unread={data.team.unread} onPress={() => router.push({ pathname: "/chat/[id]", params: { id: data.team!.id, title: "Équipe" } })} /> : null}

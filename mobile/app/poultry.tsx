@@ -12,6 +12,7 @@ import { COLORS } from "@/lib/config";
 import { buzz, newId } from "@/lib/device";
 import { Banner, Button, Card, styles } from "@/components/ui";
 import { useLayout } from "@/lib/layout";
+import { KeyboardSafe } from "@/lib/keyboard";
 
 type Flock = {
   id: string;
@@ -162,6 +163,7 @@ export default function PoultryScreen() {
       <Stack.Screen options={{ title: flock ? flock.name : "Aviculture", headerLeft: flock ? () => (
         <Pressable onPress={() => { setFlockId(null); setDone(null); }} style={{ paddingRight: 12 }}><Ionicons name="arrow-back" size={24} color={COLORS.brand} /></Pressable>
       ) : undefined }} />
+      <KeyboardSafe>
       <ScrollView contentContainerStyle={[{ padding: 16, gap: 14, paddingBottom: 48 }, layout.content]} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
         {!online || savedAt ? <Banner tone="warn"><Text style={{ color: COLORS.ink }}><Text style={{ fontWeight: "800" }}>Hors connexion. </Text>La saisie est gardée sur le téléphone{pending.length ? ` (${pending.length} en attente)` : ""}.</Text></Banner> : null}
         {error ? <Banner tone="bad"><Text style={{ color: COLORS.bad }}>{error}</Text></Banner> : null}
@@ -216,6 +218,7 @@ export default function PoultryScreen() {
           </>
         )}
       </ScrollView>
+      </KeyboardSafe>
     </>
   );
 }

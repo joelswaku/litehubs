@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Image, Linking, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { KeyboardSafe } from "@/lib/keyboard";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ApiError, OfflineError, useAuth } from "@/lib/auth";
 import { COLORS, SITE_URL } from "@/lib/config";
@@ -31,7 +32,7 @@ export default function Login() {
   };
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.page }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardSafe inset={false}>
         <ScrollView contentContainerStyle={[{ padding: 24, gap: 16, flexGrow: 1, justifyContent: "center" }, layout.content, { maxWidth: 460 }]} keyboardShouldPersistTaps="handled">
           <View style={{ alignItems: "center", gap: 10, marginBottom: 12 }}>
             <Image source={require("../assets/icon.png")} style={{ width: 84, height: 84, borderRadius: 20 }} />
@@ -46,7 +47,7 @@ export default function Login() {
             <Text style={[styles.soft, { textAlign: "center", textDecorationLine: "underline" }]}>Mot de passe oublié ?</Text>
           </Pressable>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardSafe>
     </SafeAreaView>
   );
 }

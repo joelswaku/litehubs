@@ -7,6 +7,7 @@ import { OfflineError, useAuth } from "@/lib/auth";
 import { cached } from "@/lib/outbox";
 import { COLORS } from "@/lib/config";
 import { useLayout } from "@/lib/layout";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ago } from "@/lib/time";
 import { Banner } from "@/components/ui";
 
@@ -28,6 +29,7 @@ export default function NotificationsScreen() {
   const { api, org, orgSlug } = useAuth();
   const router = useRouter();
   const layout = useLayout();
+  const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>("all");
   const [items, setItems] = useState<Notification[] | null>(null);
   const [offline, setOffline] = useState(false);
@@ -82,6 +84,7 @@ export default function NotificationsScreen() {
         <FlatList
           data={items ?? []}
           keyExtractor={(item) => item.id}
+          contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
           ItemSeparatorComponent={() => <View style={{ height: 1, backgroundColor: COLORS.line, marginLeft: 68 }} />}
           ListEmptyComponent={items ? (
