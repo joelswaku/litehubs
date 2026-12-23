@@ -7,6 +7,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { DeviceModeProvider } from "@/lib/device-mode";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { OutboxProvider } from "@/lib/outbox";
+import { WarmupProvider } from "@/lib/prefetch";
 import { COLORS } from "@/lib/config";
 
 function Gate() {
@@ -56,8 +57,10 @@ export default function RootLayout() {
       <DeviceModeProvider>
       <AuthProvider>
         <OutboxProvider>
-          <StatusBar style="dark" />
-          <Gate />
+          <WarmupProvider>
+            <StatusBar style="dark" />
+            <Gate />
+          </WarmupProvider>
         </OutboxProvider>
       </AuthProvider>
       </DeviceModeProvider>

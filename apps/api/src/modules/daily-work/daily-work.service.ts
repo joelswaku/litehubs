@@ -231,7 +231,7 @@ export async function listTemplates(
       }
     }
     const result = await client.query<Row>(
-      `SELECT t.*, s.name AS site_name, d.name AS department_name, (SELECT count(*) FROM checklist_template_items i WHERE i.organization_id = t.organization_id AND i.template_id = t.id) AS item_count, COALESCE((SELECT json_agg(json_build_object('id', i.id, 'position', i.position, 'prompt', i.prompt, 'responseType', i.response_type, 'unit', i.unit, 'isRequired', i.is_required, 'criticalControlId', i.critical_control_id, 'guidance', i.guidance) ORDER BY i.position) FROM checklist_template_items i WHERE i.organization_id = t.organization_id AND i.template_id = t.id), '[]'::json) AS items FROM checklist_templates t LEFT JOIN sites s ON s.organization_id = t.organization_id AND s.id = t.site_id LEFT JOIN departments d ON d.organization_id = t.organization_id AND d.id = t.department_id WHERE ${conditions.join(" AND ")} ORDER BY t.domain, t.name`,
+      `SELECT t.*, s.name AS site_name, d.name AS department_name, (SELECT count(*) FROM checklist_template_items i WHERE i.organization_id = t.organization_id AND i.template_id = t.id) AS item_count, COALESCE((SELECT json_agg(json_build_object('id', i.id, 'position', i.position, 'prompt', i.prompt, 'responseType', i.response_type, 'unit', i.unit, 'isRequired', i.is_required, 'criticalControlId', i.critical_control_id, 'guidance', i.guidance, 'recordModule', i.record_module, 'recordResource', i.record_resource) ORDER BY i.position) FROM checklist_template_items i WHERE i.organization_id = t.organization_id AND i.template_id = t.id), '[]'::json) AS items FROM checklist_templates t LEFT JOIN sites s ON s.organization_id = t.organization_id AND s.id = t.site_id LEFT JOIN departments d ON d.organization_id = t.organization_id AND d.id = t.department_id WHERE ${conditions.join(" AND ")} ORDER BY t.domain, t.name`,
       values,
     );
     return result.rows.map(templateMap);
@@ -542,6 +542,15 @@ export async function createRun(
 ) {
   try {
     return await withTenantContext(context, async (client) => {
+      // A list started offline is sent again until the phone gets the answer: same id, same run.
+      const clientId = input.id ? String(input.id) : null;
+      if (clientId) {
+        const known = await client.query<{ id: string }>(
+          "SELECT id FROM checklist_runs WHERE organization_id=$1 AND id=$2",
+          [context.organizationId, clientId],
+        );
+        if (known.rows[0]) return runDetail(client, context, clientId);
+      }
       const template = await assertTemplate(
         client,
         context,
@@ -571,7 +580,7 @@ export async function createRun(
           return runDetail(client, context, existing.rows[0].id);
       }
       const result = await client.query<{ id: string }>(
-        `INSERT INTO checklist_runs (organization_id,template_id,province_id,site_id,shift_id,work_date,notes,created_by_member_id,items_total) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,(SELECT count(*) FROM checklist_template_items WHERE organization_id=$1 AND template_id=$2)) RETURNING id`,
+        `INSERT INTO checklist_runs (id,organization_id,template_id,province_id,site_id,shift_id,work_date,notes,created_by_member_id,items_total) VALUES (COALESCE($9::uuid, gen_random_uuid()),$1,$2,$3,$4,$5,$6,$7,$8,(SELECT count(*) FROM checklist_template_items WHERE organization_id=$1 AND template_id=$2)) RETURNING id`,
         [
           context.organizationId,
           template.id,
@@ -581,6 +590,7 @@ export async function createRun(
           workDate,
           input.notes ?? null,
           context.memberId,
+          clientId,
         ],
       );
       return runDetail(client, context, result.rows[0]!.id);
@@ -664,6 +674,9 @@ export async function answerRunItem(
 export async function completeRun(context: DailyWorkContext, id: string) {
   return withTenantContext(context, async (client) => {
     const run = await assertRun(client, context, id);
+    // Sent again by a phone that lost the answer: already done, nothing to redo.
+    if (["completed", "verified"].includes(String(run.status)))
+      return runDetail(client, context, id);
     if (run.status !== "in_progress")
       throw new BadRequestError(
         "Only an in-progress checklist can be completed",

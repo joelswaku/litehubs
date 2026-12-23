@@ -120,3 +120,13 @@ export async function cached<T>(key: string, load: () => Promise<T>): Promise<{ 
     return { data: parsed.data, offline: true, savedAt: parsed.savedAt };
   }
 }
+
+/** Reads what a screen kept on the phone (null if nothing). */
+export async function readCache<T>(key: string): Promise<T | null> {
+  const saved = await AsyncStorage.getItem(`lh.cache.${key}`);
+  return saved ? (JSON.parse(saved) as { data: T }).data : null;
+}
+/** Writes data made on the phone (e.g. a list started offline) so screens find it. */
+export async function writeCache<T>(key: string, data: T) {
+  await AsyncStorage.setItem(`lh.cache.${key}`, JSON.stringify({ data, savedAt: new Date().toISOString() }));
+}

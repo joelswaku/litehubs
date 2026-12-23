@@ -4,11 +4,12 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native"
 import { Stack, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { OfflineError, useAuth } from "@/lib/auth";
-import { cached } from "@/lib/outbox";
+import { cached, useOutbox } from "@/lib/outbox";
+import { keys } from "@/lib/prefetch";
 import { COLORS } from "@/lib/config";
 import { useLayout } from "@/lib/layout";
 import { KeyboardSafe } from "@/lib/keyboard";
-import { buzz } from "@/lib/device";
+import { buzz, newId } from "@/lib/device";
 import { errorText, hour, num, shortDay, today } from "@/lib/format";
 import { Banner, Button, Card, styles } from "@/components/ui";
 import { Chips, Empty, Loading, NumberField, Pill, Section, TextField, type Tone } from "@/components/form";
@@ -27,6 +28,7 @@ const RUN: Record<string, [string, Tone]> = { open: ["En route", "info"], return
 
 export default function FleetScreen() {
   const { api, org, orgSlug } = useAuth();
+  const { pending } = useOutbox();
   const layout = useLayout();
   const [data, setData] = useState<{ profiles: Profile[]; runs: Run[] } | null>(null);
   const [offline, setOffline] = useState(false);
@@ -36,7 +38,7 @@ export default function FleetScreen() {
 
   const load = useCallback(async () => {
     try {
-      const result = await cached(`my-fleet.${orgSlug}`, () => api<{ fleet: { profiles: Profile[]; runs: Run[] } }>("GET", org("my-fleet")));
+      const result = await cached(keys.fleet(orgSlug ?? ""), () => api<{ fleet: { profiles: Profile[]; runs: Run[] } }>("GET", org("my-fleet")));
       setData(result.data.fleet);
       setOffline(result.offline);
       setError(null);
@@ -62,6 +64,9 @@ export default function FleetScreen() {
         {data && !data.profiles.length ? <Empty icon="car-outline" text="Aucun véhicule ou engin ne vous est confié. Votre responsable flotte doit vous l’attribuer." /> : null}
         {data?.profiles.map((profile) => {
           const open = profile.openRunId ? data.runs.find((run) => run.id === profile.openRunId) : null;
+          // Sheets kept on the phone without network, not yet on the server.
+          const waitingStart = pending.some((item) => item.path === org("my-fleet/runs/start") && item.body.profileId === profile.id);
+          const waitingReturn = Boolean(open && pending.some((item) => item.path === org(`my-fleet/runs/${open.id}/return`)));
           const unit = METER[profile.meterType];
           return (
             <Card key={profile.id} style={{ gap: 12 }}>
@@ -74,7 +79,9 @@ export default function FleetScreen() {
                 {open ? <Pill tone="info">En route</Pill> : <Pill tone="good">Disponible</Pill>}
               </View>
               {profile.openAlertCount ? <Banner tone="warn"><Text style={{ color: COLORS.ink }}>{profile.openAlertCount} alerte(s) ouverte(s) sur cet engin.</Text></Banner> : null}
-              {open ? (
+              {waitingStart || waitingReturn ? (
+                <Banner tone="warn"><Text style={{ color: COLORS.ink, fontWeight: "700" }}>⏳ {waitingStart ? "Départ" : "Retour"} enregistré sur le téléphone : il partira au retour du réseau.</Text></Banner>
+              ) : open ? (
                 <>
                   <Text style={styles.body}>Parti {open.dispatchedAt ? `à ${hour(open.dispatchedAt)}` : ""} · {open.purpose}{open.destination ? ` → ${open.destination}` : ""}</Text>
                   <Button big title="Enregistrer le retour" icon={<Ionicons name="return-down-back" size={22} color="#fff" />} onPress={() => { setMessage(null); setMode({ kind: "return", profile }); }} />
@@ -109,6 +116,7 @@ export default function FleetScreen() {
 
 function SheetForm({ kind, profile, run, onClose }: { kind: "start" | "return"; profile: Profile; run: Run | null; onClose: (done?: string) => void }) {
   const { api, org } = useAuth();
+  const { add } = useOutbox();
   const layout = useLayout();
   const checks = kind === "start" ? profile.preTripChecklist : profile.postTripChecklist;
   const unit = METER[profile.meterType];
@@ -135,25 +143,34 @@ function SheetForm({ kind, profile, run, onClose }: { kind: "start" | "return"; 
   const submit = async () => {
     setBusy(true);
     setError(null);
+    const startBody = {
+      profileId: profile.id, runDate: today(), purpose: purpose.trim(), destination: destination.trim() || null,
+      startMeter: num(meter), openingFuelLitres: num(fuel), gateVerifierMemberId: gate || null, preTripResponses: responses,
+    };
+    const returnBody = {
+      endMeter: num(meter), closingFuelLitres: num(fuel), fuelAddedLitres: num(fuelAdded) || null, fuelAmount: num(fuelAdded) ? num(fuelAmount) : null,
+      fuelCurrencyCode: num(fuelAdded) && num(fuelAmount) ? currency : null, returnNotes: notes.trim() || null, postTripResponses: responses,
+    };
     try {
       if (kind === "start") {
-        await api("POST", org("my-fleet/runs/start"), {
-          profileId: profile.id, runDate: today(), purpose: purpose.trim(), destination: destination.trim() || null,
-          startMeter: num(meter), openingFuelLitres: num(fuel), gateVerifierMemberId: gate || null, preTripResponses: responses,
-        });
+        await api("POST", org("my-fleet/runs/start"), startBody);
         void buzz.ok();
         onClose("Départ enregistré. Bonne route !");
       } else if (run) {
-        await api("PATCH", org(`my-fleet/runs/${run.id}/return`), {
-          endMeter: num(meter), closingFuelLitres: num(fuel), fuelAddedLitres: num(fuelAdded) || null, fuelAmount: num(fuelAdded) ? num(fuelAmount) : null,
-          fuelCurrencyCode: num(fuelAdded) && num(fuelAmount) ? currency : null, returnNotes: notes.trim() || null, postTripResponses: responses,
-        });
+        await api("PATCH", org(`my-fleet/runs/${run.id}/return`), returnBody);
         void buzz.ok();
         onClose("Retour enregistré. Merci !");
       }
     } catch (cause) {
+      if (cause instanceof OfflineError) {
+        if (kind === "start") await add({ id: newId(), kind: "record", label: `Départ — ${profile.assetName}`, path: org("my-fleet/runs/start"), body: startBody });
+        else if (run) await add({ id: newId(), kind: "update", method: "PATCH", label: `Retour — ${profile.assetName}`, path: org(`my-fleet/runs/${run.id}/return`), body: returnBody });
+        void buzz.ok();
+        onClose("Pas de réseau : la fiche est gardée sur le téléphone et partira toute seule.");
+        return;
+      }
       void buzz.error();
-      setError(cause instanceof OfflineError ? "Le réseau est nécessaire pour enregistrer la fiche. Réessayez dès que possible." : errorText(cause));
+      setError(errorText(cause));
     } finally {
       setBusy(false);
     }

@@ -1,10 +1,11 @@
 /** One checklist: answer each point with big buttons, then finish. */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { OfflineError, useAuth } from "@/lib/auth";
-import { cached, useOutbox } from "@/lib/outbox";
+import { cached, readCache, useOutbox, writeCache } from "@/lib/outbox";
+import { keys } from "@/lib/prefetch";
 import { COLORS } from "@/lib/config";
 import { useLayout } from "@/lib/layout";
 import { KeyboardSafe } from "@/lib/keyboard";
@@ -20,18 +21,30 @@ type Run = { id: string; templateName?: string; siteName?: string | null; workDa
 export default function RunScreen() {
   const { runId } = useLocalSearchParams<{ runId: string }>();
   const { api, org, orgSlug } = useAuth();
-  const { add } = useOutbox();
+  const { add, pending } = useOutbox();
   const router = useRouter();
   const layout = useLayout();
   const [run, setRun] = useState<Run | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const pendingRef = useRef(pending);
+  pendingRef.current = pending;
 
   const load = useCallback(async () => {
     try {
-      const result = await cached(`daily-run.${orgSlug}.${runId}`, () => api<{ run: Run }>("GET", org(`daily-work/runs/${runId}`)));
-      setRun(result.data.run);
+      const result = await cached(keys.dailyRun(orgSlug ?? "", String(runId)), () => api<{ run: Run }>("GET", org(`daily-work/runs/${runId}`)));
+      let current = result.data.run;
+      if (result.offline) {
+        // Answers given offline are still waiting on the phone: show them.
+        const prefix = org(`daily-work/runs/${runId}/items/`);
+        for (const item of pendingRef.current.filter((entry) => entry.path.startsWith(prefix))) {
+          const itemId = item.path.slice(prefix.length).split("/")[0];
+          current = { ...current, items: current.items?.map((entry) => (entry.id === itemId ? { ...entry, ...item.body } as Item : entry)) };
+        }
+        if (pendingRef.current.some((entry) => entry.path === org(`daily-work/runs/${runId}/complete`))) current = { ...current, status: "completed" };
+      }
+      setRun(current);
       setError(null);
     } catch (cause) {
       setError(cause instanceof OfflineError ? "Pas de réseau." : errorText(cause));
@@ -59,7 +72,17 @@ export default function RunScreen() {
       void buzz.ok();
       router.back();
     } catch (cause) {
-      setError(cause instanceof OfflineError ? "Le réseau est nécessaire pour terminer la liste. Vos réponses sont gardées." : errorText(cause));
+      if (cause instanceof OfflineError) {
+        // Sent after the answers (same queue, same order).
+        await add({ id: newId(), kind: "record", label: `Liste terminée — ${run?.templateName ?? ""}`, path: org(`daily-work/runs/${runId}/complete`), body: {} });
+        const key = keys.dailyRun(orgSlug ?? "", String(runId));
+        const saved = await readCache<{ run: Run }>(key);
+        if (saved) await writeCache(key, { run: { ...saved.run, status: "completed" } });
+        void buzz.ok();
+        router.back();
+        return;
+      }
+      setError(errorText(cause));
       void buzz.error();
     } finally {
       setBusy(false);

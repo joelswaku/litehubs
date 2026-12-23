@@ -130,6 +130,8 @@ export const applyAiChecklistBody = z.object({
 export type AiChecklistDraftInput = z.infer<typeof aiChecklistDraftBody>;
 export type ApplyAiChecklistInput = z.infer<typeof applyAiChecklistBody>;
 export const runBody = z.object({
+  /** Chosen by the phone when the list is started without network (sent later, once). */
+  id: id.optional(),
   templateId: id,
   workDate: date.optional(),
   siteId: id.optional(),

@@ -8,6 +8,7 @@ import { Stack, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { ApiError, OfflineError, useAuth } from "@/lib/auth";
 import { cached, useOutbox } from "@/lib/outbox";
+import { keys } from "@/lib/prefetch";
 import { COLORS } from "@/lib/config";
 import { buzz, newId } from "@/lib/device";
 import { Banner, Button, Card, styles } from "@/components/ui";
@@ -63,17 +64,22 @@ export default function PoultryScreen() {
     setCopying(true);
     try {
       const day = today(-1);
-      const [feed, drink] = await Promise.all([
-        api<{ records: Array<{ quantityKg?: number | string; feedName?: string; feedStage?: string }> }>("GET", org(`poultry/feed?flockId=${flockId}&date=${day}`)),
-        api<{ records: Array<{ volumeLiters?: number | string }> }>("GET", org(`poultry/water?flockId=${flockId}&date=${day}`)),
-      ]);
+      const saved = await cached(keys.poultryDay(orgSlug ?? "", flockId, day), async () => {
+        const [feedResult, waterResult] = await Promise.all([
+          api<{ records: Array<{ quantityKg?: number | string; feedName?: string; feedStage?: string }> }>("GET", org(`poultry/feed?flockId=${flockId}&date=${day}`)),
+          api<{ records: Array<{ volumeLiters?: number | string }> }>("GET", org(`poultry/water?flockId=${flockId}&date=${day}`)),
+        ]);
+        return { feed: feedResult.records, water: waterResult.records };
+      });
+      const feed = { records: saved.data.feed };
+      const drink = { records: saved.data.water };
       const kg = feed.records.reduce((sum, row) => sum + Number(row.quantityKg ?? 0), 0);
       const liters = drink.records.reduce((sum, row) => sum + Number(row.volumeLiters ?? 0), 0);
       if (kg) { setFeedKg(String(kg)); if (feed.records[0]?.feedName) setFeedName(String(feed.records[0].feedName)); if (feed.records[0]?.feedStage) setStage(String(feed.records[0].feedStage)); }
       if (liters) setWater(String(liters));
       setDone(kg || liters ? "Valeurs d’hier reprises : ajustez si besoin." : "Rien d’enregistré hier pour ce lot.");
     } catch (cause) {
-      setError(cause instanceof OfflineError ? "Le réseau est nécessaire pour reprendre hier." : cause instanceof Error ? cause.message : String(cause));
+      setError(cause instanceof OfflineError ? "Pas de réseau, et les valeurs d’hier n’ont pas été téléchargées." : cause instanceof Error ? cause.message : String(cause));
     } finally {
       setCopying(false);
     }

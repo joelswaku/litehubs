@@ -3,6 +3,7 @@ import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import Constants from "expo-constants";
 import { useAuth } from "@/lib/auth";
 import { cached, useOutbox } from "@/lib/outbox";
+import { useWarmup } from "@/lib/prefetch";
 import { COLORS } from "@/lib/config";
 import { Banner, Button, Card, styles } from "@/components/ui";
 import { useLayout } from "@/lib/layout";
@@ -11,6 +12,8 @@ import { useDeviceMode, type DeviceMode } from "@/lib/device-mode";
 export default function Profile() {
   const { user, orgSlug, signOut, switchOrganization } = useAuth();
   const { online, pending, failed, flush, dismiss, lastSync } = useOutbox();
+  const { warming, lastWarm, warmNow } = useWarmup();
+  const hour = (value: string) => new Date(value).toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" });
   const layout = useLayout();
   const { api, org } = useAuth();
   const [loginId, setLoginId] = useState<string | null>(null);
@@ -56,7 +59,15 @@ export default function Profile() {
       <Card style={{ gap: 6 }}>
         <Text style={styles.body}>{online ? "Connecté" : "Hors connexion"}</Text>
         <Text style={styles.soft}>{pending.length} en attente d’envoi{lastSync ? ` · dernier envoi ${new Date(lastSync).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}` : ""}</Text>
+        {pending.map((item) => (
+          <Text key={item.id} style={{ color: COLORS.ink }}>⏳ {item.label} <Text style={styles.soft}>· {hour(item.createdAt)}</Text></Text>
+        ))}
         <Button title="Envoyer maintenant" variant="secondary" onPress={() => void flush()} disabled={!pending.length} />
+      </Card>
+      <Card style={{ gap: 6 }}>
+        <Text style={styles.body}>{warming ? "Préparation hors connexion…" : lastWarm ? "✅ Prêt hors connexion" : "Pas encore prêt hors connexion"}</Text>
+        <Text style={styles.soft}>{lastWarm ? `Données téléchargées : ${hour(lastWarm)}` : "Les données se téléchargent seules dès qu’il y a du réseau."}</Text>
+        <Button title={warming ? "…" : "Mettre à jour maintenant"} variant="secondary" onPress={() => void warmNow()} disabled={warming || !online} />
       </Card>
       {failed.map((item) => (
         <Banner key={item.id} tone="bad">

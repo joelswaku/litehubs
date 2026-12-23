@@ -9,6 +9,9 @@ import { COLORS } from "@/lib/config";
 import { useLayout } from "@/lib/layout";
 import { useKeyboardHeight } from "@/lib/keyboard";
 import { clock, dayLabel } from "@/lib/time";
+import { newId } from "@/lib/device";
+import { cached, useOutbox } from "@/lib/outbox";
+import { keys } from "@/lib/prefetch";
 
 type Message = {
   id: string;
@@ -24,7 +27,9 @@ type Thread = { conversation: { composer: { canWrite: boolean; reason: string | 
 
 export default function Conversation() {
   const { id, title } = useLocalSearchParams<{ id: string; title?: string }>();
-  const { api, org } = useAuth();
+  const { api, org, orgSlug } = useAuth();
+  const { add, pending } = useOutbox();
+  const [offline, setOffline] = useState(false);
   const layout = useLayout();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardHeight();
@@ -48,14 +53,18 @@ export default function Conversation() {
   const load = useCallback(async (newer = false) => {
     try {
       const query = newer && latest.current ? `?after=${encodeURIComponent(latest.current)}` : "";
-      const result = await api<Thread>("GET", org(`chat/conversations/${id}/messages${query}`));
+      const fetchThread = () => api<Thread>("GET", org(`chat/conversations/${id}/messages${query}`));
+      // The full thread is kept on the phone; "newer" polls are not.
+      const outcome = newer ? { data: await fetchThread(), offline: false } : await cached(keys.chatThread(orgSlug ?? "", String(id)), fetchThread);
+      const result = outcome.data;
+      setOffline(outcome.offline);
       setCanWrite(result.conversation.composer.canWrite);
       merge(result.messages);
       setError(null);
     } catch (cause) {
       if (!newer) setError(cause instanceof OfflineError ? "Pas de réseau." : cause instanceof Error ? cause.message : String(cause));
     }
-  }, [api, org, id]);
+  }, [api, org, orgSlug, id]);
   useEffect(() => {
     void load();
     const timer = setInterval(() => void load(true), 5000);
@@ -71,13 +80,20 @@ export default function Conversation() {
       setText("");
       await load(true);
     } catch (cause) {
-      setError(cause instanceof OfflineError ? "Pas de réseau : message non envoyé." : cause instanceof Error ? cause.message : String(cause));
+      if (cause instanceof OfflineError) {
+        // Kept on the phone and sent by itself when the network is back.
+        await add({ id: newId(), kind: "record", label: `Message — ${body.slice(0, 40)}`, path: org(`chat/conversations/${id}/messages`), body: { body } });
+        setText("");
+      } else setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setSending(false);
     }
   };
 
-  const list = [...(messages ?? [])].reverse();
+  const waiting: Message[] = pending.filter((item) => item.path === org(`chat/conversations/${id}/messages`)).map((item) => ({
+    id: `pending-${item.id}`, author: null, body: String(item.body.body ?? ""), deleted: false, isAnnouncement: false, file: null, createdAt: item.createdAt, mine: true,
+  }));
+  const list = [...(messages ?? []), ...waiting].reverse();
   return (
     <View style={{ flex: 1, backgroundColor: "#efeae2", paddingBottom: bottom }}>
       <Stack.Screen options={{ title: String(title ?? "Discussion") }} />
@@ -100,13 +116,14 @@ export default function Conversation() {
                 {item.deleted ? <Text style={{ fontStyle: "italic", color: COLORS.muted }}>Message supprimé</Text> : null}
                 {item.body ? <Text style={{ fontSize: 16, color: COLORS.ink }}>{item.body}</Text> : null}
                 {item.file ? <Text style={{ fontSize: 14, color: COLORS.inkSoft, marginTop: 2 }}>📎 {item.file.name}</Text> : null}
-                <Text style={{ fontSize: 11, color: COLORS.muted, alignSelf: "flex-end", marginTop: 2 }}>{clock(item.createdAt)}</Text>
+                <Text style={{ fontSize: 11, color: COLORS.muted, alignSelf: "flex-end", marginTop: 2 }}>{clock(item.createdAt)}{item.id.startsWith("pending-") ? " · ⏳ en attente de réseau" : ""}</Text>
               </View>
             </View>
           );
         }}
         ListFooterComponent={messages && !messages.length ? <Text style={{ textAlign: "center", color: COLORS.inkSoft, marginVertical: 24 }}>Aucun message. Écrivez le premier.</Text> : null}
       />
+      {offline ? <Text style={{ color: COLORS.inkSoft, textAlign: "center", padding: 6, backgroundColor: "#fef3c7" }}>Hors connexion : derniers messages enregistrés. Vos messages partiront au retour du réseau.</Text> : null}
       {error ? <Text style={{ color: COLORS.bad, textAlign: "center", padding: 6 }}>{error}</Text> : null}
       {canWrite ? (
         <View style={[{ flexDirection: "row", alignItems: "flex-end", gap: 8, padding: 8, paddingBottom: 8 }, layout.content]}>

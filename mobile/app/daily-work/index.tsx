@@ -3,7 +3,9 @@ import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { Stack, useFocusEffect, useRouter } from "expo-router";
 import { OfflineError, useAuth } from "@/lib/auth";
-import { cached, useOutbox } from "@/lib/outbox";
+import { cached, readCache, useOutbox, writeCache } from "@/lib/outbox";
+import { keys } from "@/lib/prefetch";
+import * as Crypto from "expo-crypto";
 import { COLORS } from "@/lib/config";
 import { useLayout } from "@/lib/layout";
 import { KeyboardSafe } from "@/lib/keyboard";
@@ -13,7 +15,7 @@ import { Banner, Button, Card, styles } from "@/components/ui";
 import { DateField, Empty, ListRow, Loading, Pill, Section, TextField, type Tone } from "@/components/form";
 
 type Run = { id: string; templateName?: string; siteName?: string | null; status: "in_progress" | "completed" | "verified" | "missed"; itemsTotal: number; itemsCompleted: number; itemsFailed: number };
-type Template = { id: string; name: string; domain: string; siteName?: string | null; itemCount: number | string };
+type Template = { id: string; name: string; domain: string; siteName?: string | null; itemCount: number | string; items?: Array<Record<string, unknown> & { id: string; position: number }> };
 type Report = { id: string; summary: string; status: string; reviewNote?: string | null };
 type Handover = { id: string; siteName?: string | null; summary: string; urgentItems?: string | null; outstandingWork?: string | null; acknowledgedAt?: string | null; outgoingEmployeeName?: string | null; canAcknowledge?: boolean };
 type Overview = { scope: string; checklists: Run[]; reports: Report[]; handovers: Handover[] };
@@ -64,10 +66,27 @@ export default function DailyWorkScreen() {
       setPicking(false);
       router.push({ pathname: "/daily-work/[runId]", params: { runId: result.run.id } });
     } catch (cause) {
-      setError(cause instanceof OfflineError ? "Le réseau est nécessaire pour commencer une liste." : errorText(cause));
+      if (cause instanceof OfflineError) { await startOffline(template); return; }
+      setError(errorText(cause));
     } finally {
       setBusy(null);
     }
+  };
+  /** Without network: the list is made on the phone with its own id and sent later, before its answers. */
+  const startOffline = async (template: Template) => {
+    const o = orgSlug ?? "";
+    const dayKey = keys.dailyWork(o, day);
+    const saved = await readCache<{ overview: Overview; runs: Run[]; templates: Template[] }>(dayKey);
+    const already = saved?.runs.find((run) => (run as Run & { templateId?: string }).templateId === template.id || (run.templateName === template.name && run.status === "in_progress"));
+    if (already) { setPicking(false); router.push({ pathname: "/daily-work/[runId]", params: { runId: already.id } }); return; }
+    if (!template.items?.length) { setError("Pas de réseau, et les points de cette liste n’ont pas été téléchargés."); return; }
+    const id = Crypto.randomUUID();
+    await add({ id: newId(), kind: "record", label: `Liste — ${template.name}`, path: org("daily-work/runs"), body: { id, templateId: template.id, workDate: day } });
+    const run = { id, templateId: template.id, templateName: template.name, siteName: template.siteName ?? null, workDate: day, status: "in_progress" as const, itemsTotal: template.items.length, itemsCompleted: 0, itemsFailed: 0, items: template.items };
+    await writeCache(keys.dailyRun(o, id), { run });
+    if (saved) await writeCache(dayKey, { ...saved, runs: [run, ...saved.runs] });
+    setPicking(false);
+    router.push({ pathname: "/daily-work/[runId]", params: { runId: id } });
   };
   const sendReport = async () => {
     const body = { workDate: day, reportLevel: "employee", summary: summary.trim(), workDone: workDone.trim() || null, problems: problems.trim() || null, helpNeeded: helpNeeded.trim() || null, status: "submitted" };

@@ -7,7 +7,9 @@ import { COLORS } from "@/lib/config";
 import { useLayout } from "@/lib/layout";
 import { KeyboardSafe } from "@/lib/keyboard";
 import { useMyAccount } from "@/lib/account";
-import { buzz } from "@/lib/device";
+import { buzz, newId } from "@/lib/device";
+import { cached, useOutbox } from "@/lib/outbox";
+import { keys } from "@/lib/prefetch";
 import { addDays, daysBetween, errorText, shortDay, today } from "@/lib/format";
 import { Banner, Button, Card, styles } from "@/components/ui";
 import { Chips, DateField, Empty, Loading, NumberField, Pill, Section, TextField, type Tone } from "@/components/form";
@@ -16,7 +18,8 @@ type LeaveType = { id: string; name: string; isPaid: boolean; isActive: boolean 
 const STATUS: Record<string, [string, Tone]> = { pending: ["En attente", "warn"], approved: ["Accepté", "good"], rejected: ["Refusé", "bad"], cancelled: ["Annulé", "muted"], taken: ["Pris", "info"] };
 
 export default function LeaveScreen() {
-  const { api, org, can } = useAuth();
+  const { api, org, orgSlug, can } = useAuth();
+  const { add } = useOutbox();
   const { account, offline, error, reload } = useMyAccount();
   const layout = useLayout();
   const [types, setTypes] = useState<LeaveType[]>([]);
@@ -33,16 +36,19 @@ export default function LeaveScreen() {
 
   const loadForm = useCallback(async () => {
     try {
-      const [typeResult, me] = await Promise.all([
-        api<{ leaveTypes: LeaveType[] }>("GET", org("leave-types")),
-        api<{ employee: { id: string } | null }>("GET", org("leave-me")),
-      ]);
-      const active = typeResult.leaveTypes.filter((type) => type.isActive);
+      const result = await cached(keys.leaveForm(orgSlug ?? ""), async () => {
+        const [typeResult, me] = await Promise.all([
+          api<{ leaveTypes: LeaveType[] }>("GET", org("leave-types")),
+          api<{ employee: { id: string } | null }>("GET", org("leave-me")),
+        ]);
+        return { leaveTypes: typeResult.leaveTypes, employee: me.employee };
+      });
+      const active = result.data.leaveTypes.filter((type) => type.isActive);
       setTypes(active);
       setTypeId((current) => current || active[0]?.id || "");
-      setEmployeeId(me.employee?.id ?? null);
+      setEmployeeId(result.data.employee?.id ?? null);
     } catch { /* offline: the form says the network is needed */ }
-  }, [api, org]);
+  }, [api, org, orgSlug]);
   useEffect(() => { void loadForm(); }, [loadForm]);
   useEffect(() => { if (end < start) setEnd(start); setDays(String(Math.max(1, daysBetween(start, end < start ? start : end)))); }, [start, end]);
 
@@ -50,16 +56,25 @@ export default function LeaveScreen() {
     if (!employeeId) return;
     setBusy("send");
     setProblem(null);
+    const body = { employeeId, leaveTypeId: typeId, startsOn: start, endsOn: end, requestedDays: Number(days.replace(",", ".")), reason: reason.trim() || undefined };
     try {
-      await api("POST", org("leave-requests"), { employeeId, leaveTypeId: typeId, startsOn: start, endsOn: end, requestedDays: Number(days.replace(",", ".")), reason: reason.trim() || undefined });
+      await api("POST", org("leave-requests"), body);
       void buzz.ok();
       setMessage("Demande envoyée. Vous serez prévenu de la réponse.");
       setAsking(false);
       setReason("");
       void reload();
     } catch (cause) {
-      void buzz.error();
-      setProblem(cause instanceof OfflineError ? "Le réseau est nécessaire pour envoyer la demande." : errorText(cause));
+      if (cause instanceof OfflineError) {
+        await add({ id: newId(), kind: "record", label: `Demande de congé du ${shortDay(start)}`, path: org("leave-requests"), body });
+        void buzz.ok();
+        setMessage("Pas de réseau : la demande est gardée sur le téléphone et partira toute seule.");
+        setAsking(false);
+        setReason("");
+      } else {
+        void buzz.error();
+        setProblem(errorText(cause));
+      }
     } finally {
       setBusy(null);
     }
@@ -102,7 +117,7 @@ export default function LeaveScreen() {
 
           {canAsk && account ? (asking ? (
             <Section icon="airplane-outline" title="Nouvelle demande">
-              {!employeeId ? <Text style={styles.soft}>Le réseau est nécessaire pour faire une demande.</Text> : (
+              {!employeeId ? <Text style={styles.soft}>Ouvrez cette page une fois avec du réseau pour pouvoir faire une demande.</Text> : (
                 <>
                   <Text style={{ fontSize: 15, fontWeight: "700", color: COLORS.ink }}>Type de congé</Text>
                   <Chips options={types.map((type) => [type.id, type.name])} value={typeId} onChange={setTypeId} />
