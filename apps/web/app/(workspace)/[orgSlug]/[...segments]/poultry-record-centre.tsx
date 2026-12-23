@@ -88,6 +88,9 @@ const fieldText = (value: string, fr: boolean) => {
   if (!fr) return value;
   const labels: Record<string, string> = {
     Flock: "Lot",
+    "Ammonia (ppm)": "Ammoniac (ppm)",
+    "Light (h/day)": "Éclairage (h/jour)",
+    "Price per kg (outside stock)": "Prix par kg (hors stock)",
     House: "Bâtiment",
     "Select flock": "Sélectionner un lot",
     "Select house": "Sélectionner un bâtiment",
@@ -514,7 +517,7 @@ export function PoultryRecordCentre({
           <Skeleton className="h-52" />
         ) : list.isError ? (
           <ErrorState
-            title="Could not load Poultry records"
+            title={fr ? "Impossible de charger le registre avicole" : "Could not load Poultry records"}
             description={errorMessage(list.error)}
             onRetry={() => list.refetch()}
           />

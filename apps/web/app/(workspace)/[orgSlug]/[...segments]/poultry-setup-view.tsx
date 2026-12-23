@@ -437,7 +437,7 @@ export function PoultrySetupView({ orgSlug }: { orgSlug: string }) {
           <Loading />
         ) : houses.isError ? (
           <ErrorState
-            title="Could not load houses"
+            title={tx(fr, "Could not load houses", "Impossible de charger les bâtiments")}
             description={message(houses.error)}
             onRetry={() => houses.refetch()}
           />
@@ -565,7 +565,7 @@ export function PoultrySetupView({ orgSlug }: { orgSlug: string }) {
           <Loading />
         ) : flocks.isError ? (
           <ErrorState
-            title="Could not load flocks"
+            title={tx(fr, "Could not load flocks", "Impossible de charger les lots")}
             description={message(flocks.error)}
             onRetry={() => flocks.refetch()}
           />
@@ -717,7 +717,7 @@ export function PoultrySetupView({ orgSlug }: { orgSlug: string }) {
           <Loading />
         ) : models.isError ? (
           <ErrorState
-            title="Could not load performance models"
+            title={tx(fr, "Could not load performance models", "Impossible de charger les modèles de performance")}
             description={message(models.error)}
             onRetry={() => models.refetch()}
           />
@@ -1946,7 +1946,7 @@ function CloseFlockForm({
         >
           <Input
             name="closingReason"
-            placeholder="Sold, transferred, depleted…"
+            placeholder={tx(fr, "Sold, transferred, depleted…", "Vendu, transféré, épuisé…")}
           />
         </Field>
         <OptionalNumber
@@ -2083,7 +2083,7 @@ function ModelForm({
           htmlFor="model-climate"
         >
           <Select name="climateProfileId" value={item?.climateProfile?.id}>
-            <option value="">No climate profile</option>
+            <option value="">{tx(fr, "No climate profile", "Aucun profil climatique")}</option>
             {climates.map((climate) => (
               <option value={climate.id} key={climate.id}>
                 {climate.name}
@@ -2147,8 +2147,8 @@ function TargetManager({
   if (!model)
     return (
       <EmptyState
-        title="Select a performance model"
-        description="Choose a model to view and manage its weekly targets."
+        title={tx(fr, "Select a performance model", "Choisissez un modèle de performance")}
+        description={tx(fr, "Choose a model to view and manage its weekly targets.", "Choisissez un modèle pour voir et gérer ses objectifs hebdomadaires.")}
         icon={Target}
       />
     );
@@ -2156,7 +2156,7 @@ function TargetManager({
   if (error)
     return (
       <ErrorState
-        title="Could not load weekly targets"
+        title={tx(fr, "Could not load weekly targets", "Impossible de charger les objectifs hebdomadaires")}
         description={message(error)}
         onRetry={retry}
       />
@@ -2173,7 +2173,7 @@ function TargetManager({
         {canEdit ? (
           <Button size="sm" onClick={onAdd}>
             <Plus />
-            Add targets
+            {tx(fr, "Add targets", "Ajouter des objectifs")}
           </Button>
         ) : null}
       </div>
@@ -2225,8 +2225,8 @@ function TargetManager({
         </div>
       ) : (
         <EmptyState
-          title="No performance targets configured."
-          description="Add weekly targets to calculate feed, water, growth and mortality expectations."
+          title={tx(fr, "No performance targets configured.", "Aucun objectif de performance configuré.")}
+          description={tx(fr, "Add weekly targets to calculate feed, water, growth and mortality expectations.", "Ajoutez des objectifs hebdomadaires pour calculer l’aliment, l’eau, la croissance et la mortalité attendus.")}
           icon={Target}
           action={
             canEdit ? { label: "Add targets", onClick: onAdd } : undefined

@@ -337,7 +337,7 @@ export function PoultryConfigurationTools({
             action={
               canCreateClimate
                 ? {
-                    label: "Add profile",
+                    label: tr("Add profile", "Ajouter un profil"),
                     onClick: () => setDialog({ kind: "climate" }),
                   }
                 : undefined
@@ -393,7 +393,7 @@ export function PoultryConfigurationTools({
               <Skeleton className="mt-4 h-40" />
             ) : schedules.isError ? (
               <ErrorState
-                title="Could not load vaccine schedule"
+                title={tr("Could not load vaccine schedule", "Impossible de charger le calendrier de vaccination")}
                 description={message(schedules.error)}
                 onRetry={() => schedules.refetch()}
               />

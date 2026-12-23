@@ -1094,7 +1094,7 @@ export function PoultryArea({ orgSlug }: { orgSlug: string }) {
                 />
                 <Signal
                   icon={Scale}
-                  label="Average weight"
+                  label={fr ? "Poids moyen" : "Average weight"}
                   value={
                     list("weights")[0]
                       ? formatQuantity(
@@ -1791,7 +1791,7 @@ function Overview({
       <aside className="space-y-5">
         <Panel
           title={copy.urgent}
-          subtitle="Mortality thresholds are evaluated for each flock."
+          subtitle={copy.fr ? "Les seuils de mortalité sont vérifiés pour chaque lot." : "Mortality thresholds are evaluated for each flock."}
         >
           {review.length ? (
             <div className="space-y-3">
@@ -1831,13 +1831,13 @@ function Overview({
             </div>
           )}
         </Panel>
-        <Panel title="Daily operating rhythm">
+        <Panel title={copy.fr ? "Rythme de la journée" : "Daily operating rhythm"}>
           <ol className="space-y-3">
             {[
-              "Count live birds for every flock.",
-              "Record feed, water, eggs and mortality on the same day.",
-              "Use model recommendations before changing a field routine.",
-              "Escalate health and biosecurity issues quickly.",
+              copy.fr ? "Compter les oiseaux vivants de chaque lot." : "Count live birds for every flock.",
+              copy.fr ? "Saisir aliment, eau, œufs et mortalité le jour même." : "Record feed, water, eggs and mortality on the same day.",
+              copy.fr ? "Suivre les recommandations du modèle avant de changer une routine." : "Use model recommendations before changing a field routine.",
+              copy.fr ? "Signaler vite les problèmes de santé et de biosécurité." : "Escalate health and biosecurity issues quickly.",
             ].map((item, index) => (
               <li
                 className="flex gap-3 text-sm leading-6 text-ink-secondary"
@@ -3135,12 +3135,12 @@ function HealthView({
   list: (resource: Resource) => Row[];
 }) {
   const groups: Array<[string, Resource, LucideIcon]> = [
-    ["Health events", "health", HeartPulse],
-    ["Vaccinations", "vaccinations", ShieldCheck],
-    ["Treatments", "treatments", Stethoscope],
-    ["Biosecurity checks", "biosecurity", ShieldCheck],
-    ["Sanitation", "sanitation", ThermometerSun],
-    ["Reported losses", "losses", AlertTriangle],
+    [copy.fr ? "Événements de santé" : "Health events", "health", HeartPulse],
+    [copy.fr ? "Vaccinations" : "Vaccinations", "vaccinations", ShieldCheck],
+    [copy.fr ? "Traitements" : "Treatments", "treatments", Stethoscope],
+    [copy.fr ? "Contrôles de biosécurité" : "Biosecurity checks", "biosecurity", ShieldCheck],
+    [copy.fr ? "Assainissement" : "Sanitation", "sanitation", ThermometerSun],
+    [copy.fr ? "Pertes signalées" : "Reported losses", "losses", AlertTriangle],
   ];
   return (
     <section className="grid gap-5 xl:grid-cols-2">
@@ -3148,7 +3148,7 @@ function HealthView({
         <Panel
           key={resource}
           title={title}
-          subtitle="Records from the last 60 days."
+          subtitle={copy.fr ? "Enregistrements des 60 derniers jours." : "Records from the last 60 days."}
         >
           {list(resource).length ? (
             <div className="divide-y divide-border">
