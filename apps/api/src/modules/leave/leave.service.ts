@@ -410,6 +410,8 @@ export async function cancelLeave(
     } else {
       await provinceAllowed(c, context, row.province_id);
     }
+    // Cancelled already (a phone sending its offline cancel again): same answer.
+    if (row.status === "cancelled") return mapRequest(row);
     if (!["pending", "approved"].includes(row.status))
       throw new ConflictError("This leave request can no longer be cancelled");
     if (row.status === "approved")

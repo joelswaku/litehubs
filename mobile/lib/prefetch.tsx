@@ -69,6 +69,8 @@ export function WarmupProvider({ children }: { children: ReactNode }) {
         step(() => cached(keys.performance(o), () => get("my-performance"))),
         step(() => cached(keys.rules(o), () => get("company-rules/my-acknowledgement"))),
         step(() => cached(keys.notifications(o, "all"), () => get("notifications?tab=all&limit=60"))),
+        step(() => cached(keys.notifications(o, "unread"), () => get("notifications?tab=unread&limit=60"))),
+        step(() => cached(keys.notifications(o, "important"), () => get("notifications?tab=important&limit=60"))),
         step(() => cached(keys.leaveForm(o), async () => {
           const [types, me] = await Promise.all([get<{ leaveTypes: unknown[] }>("leave-types"), get<{ employee: unknown }>("leave-me")]);
           return { leaveTypes: types.leaveTypes, employee: me.employee };
@@ -96,7 +98,7 @@ export function WarmupProvider({ children }: { children: ReactNode }) {
 
       await step(async () => {
         const result = await cached(keys.chat(o), () => get<{ team: { id: string } | null; myDirection: { id: string } | null; threads: Array<{ id: string }> }>("chat"));
-        const ids = [result.data.team?.id, result.data.myDirection?.id, ...result.data.threads.slice(0, 15).map((thread) => thread.id)].filter(Boolean) as string[];
+        const ids = [result.data.team?.id, result.data.myDirection?.id, ...result.data.threads.slice(0, 40).map((thread) => thread.id)].filter(Boolean) as string[];
         for (const id of ids) await step(() => cached(keys.chatThread(o, id), () => get(`chat/conversations/${id}/messages`)));
       });
 

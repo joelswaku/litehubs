@@ -981,9 +981,12 @@ export async function acknowledgeHandover(
 ) {
   return withTenantContext(context, async (client) => {
     const handover = await assertHandover(client, context, id);
+    const employee = await ownEmployeeId(client, context);
+    // Sent again by a phone that lost the answer: already confirmed by this person.
+    if (handover.acknowledged_at && employee && String(handover.acknowledged_by ?? "") === employee)
+      return mapRow(await record(client, context, "shift_handovers", id));
     if (handover.acknowledged_at)
       throw new BadRequestError("This handover has already been acknowledged");
-    const employee = await ownEmployeeId(client, context);
     if (!employee)
       throw new BadRequestError(
         "Your account must be linked to an employee record to acknowledge a handover",

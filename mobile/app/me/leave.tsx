@@ -19,7 +19,7 @@ const STATUS: Record<string, [string, Tone]> = { pending: ["En attente", "warn"]
 
 export default function LeaveScreen() {
   const { api, org, orgSlug, can } = useAuth();
-  const { add } = useOutbox();
+  const { add, pending } = useOutbox();
   const { account, offline, error, reload } = useMyAccount();
   const layout = useLayout();
   const [types, setTypes] = useState<LeaveType[]>([]);
@@ -85,7 +85,10 @@ export default function LeaveScreen() {
       await api("POST", org(`leave-requests/${id}/cancel`), { notes: null });
       void reload();
     } catch (cause) {
-      setProblem(cause instanceof OfflineError ? "Le réseau est nécessaire pour annuler." : errorText(cause));
+      if (cause instanceof OfflineError) {
+        await add({ id: newId(), kind: "record", label: "Annulation d’un congé", path: org(`leave-requests/${id}/cancel`), body: { notes: null } });
+        setMessage("Pas de réseau : l’annulation partira au retour du réseau.");
+      } else setProblem(errorText(cause));
     } finally {
       setBusy(null);
     }
@@ -145,7 +148,8 @@ export default function LeaveScreen() {
                       <Pill tone={tone}>{label}</Pill>
                     </View>
                     <Text style={styles.soft}>{shortDay(request.startsOn)} → {shortDay(request.endsOn)} · {request.requestedDays} jour(s){request.isPaid ? " · payé" : ""}</Text>
-                    {request.status === "pending" && canAsk ? (
+                    {request.status === "pending" && pending.some((item) => item.path === org(`leave-requests/${request.id}/cancel`)) ? <Text style={styles.soft}>⏳ Annulation en attente de réseau</Text>
+                    : request.status === "pending" && canAsk ? (
                       <Pressable onPress={() => void cancel(request.id)} disabled={busy === request.id}><Text style={{ color: COLORS.bad, fontWeight: "700" }}>{busy === request.id ? "…" : "Annuler la demande"}</Text></Pressable>
                     ) : null}
                   </Card>

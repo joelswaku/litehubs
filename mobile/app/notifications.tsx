@@ -4,7 +4,8 @@ import { FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 import { Stack, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { OfflineError, useAuth } from "@/lib/auth";
-import { cached } from "@/lib/outbox";
+import { cached, useOutbox } from "@/lib/outbox";
+import { newId } from "@/lib/device";
 import { COLORS } from "@/lib/config";
 import { useLayout } from "@/lib/layout";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -28,6 +29,9 @@ const ICONS: Record<string, string> = { alert: "warning-outline", approval: "che
 
 export default function NotificationsScreen() {
   const { api, org, orgSlug } = useAuth();
+  const { add } = useOutbox();
+  // Read without network: remembered and sent later.
+  const markLater = (path: string) => (cause: unknown) => { if (cause instanceof OfflineError) void add({ id: newId(), kind: "update", method: "PATCH", label: "Notification lue", path, body: {} }); };
   const router = useRouter();
   const layout = useLayout();
   const insets = useSafeAreaInsets();
@@ -52,7 +56,7 @@ export default function NotificationsScreen() {
   const open = async (item: Notification) => {
     if (!item.isRead) {
       setItems((list) => list?.map((entry) => (entry.id === item.id ? { ...entry, isRead: true } : entry)) ?? null);
-      api("PATCH", org(`notifications/${item.id}/read`)).catch(() => null);
+      api("PATCH", org(`notifications/${item.id}/read`)).catch(markLater(org(`notifications/${item.id}/read`)));
     }
     const target = item.actionUrl?.replace(new RegExp(`^/${orgSlug}`), "").replace(/^\//, "");
     if (!target) return;
@@ -64,7 +68,7 @@ export default function NotificationsScreen() {
   };
   const readAll = async () => {
     setItems((list) => list?.map((entry) => ({ ...entry, isRead: true })) ?? null);
-    await api("PATCH", org("notifications/read-all")).catch(() => null);
+    await api("PATCH", org("notifications/read-all")).catch(markLater(org("notifications/read-all")));
     void load();
   };
   const unread = items?.filter((item) => !item.isRead).length ?? 0;

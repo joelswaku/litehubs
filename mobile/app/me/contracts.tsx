@@ -4,10 +4,10 @@ import { Alert, RefreshControl, ScrollView, Text, View } from "react-native";
 import { Stack, useFocusEffect, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { OfflineError, useAuth } from "@/lib/auth";
-import { cached } from "@/lib/outbox";
+import { cached, useOutbox } from "@/lib/outbox";
 import { COLORS } from "@/lib/config";
 import { useLayout } from "@/lib/layout";
-import { buzz } from "@/lib/device";
+import { buzz, newId } from "@/lib/device";
 import { errorText, shortDay } from "@/lib/format";
 import { Banner, Button, Card, styles } from "@/components/ui";
 import { Empty, Loading, Pill, type Tone } from "@/components/form";
@@ -17,6 +17,7 @@ const STATUS: Record<string, [string, Tone]> = { pending_signature: ["À signer"
 
 export default function ContractsScreen() {
   const { api, org, orgSlug } = useAuth();
+  const { add, pending } = useOutbox();
   const router = useRouter();
   const layout = useLayout();
   const insets = useSafeAreaInsets();
@@ -46,7 +47,10 @@ export default function ContractsScreen() {
         void buzz.ok();
         void load();
       } catch (cause) {
-        setError(cause instanceof OfflineError ? "Le réseau est nécessaire pour signer." : errorText(cause));
+        if (cause instanceof OfflineError) {
+          await add({ id: newId(), kind: "update", method: "PATCH", label: `Signature — ${contract.title}`, path: org(`my-contracts/${contract.id}/sign`), body: { acknowledged: true } });
+          void buzz.ok();
+        } else setError(errorText(cause));
       } finally {
         setBusy(null);
       }
@@ -73,7 +77,8 @@ export default function ContractsScreen() {
               {contract.signedAt || contract.signedOn ? <Text style={styles.soft}>Signé le {shortDay(contract.signedAt ?? contract.signedOn)}</Text> : null}
               <View style={{ flexDirection: "row", gap: 10 }}>
                 <Button style={{ flex: 1 }} title="Lire" variant="secondary" onPress={() => router.push({ pathname: "/web", params: { path: "my-contracts", title: "Mes contrats" } })} />
-                {contract.status === "pending_signature" ? <Button style={{ flex: 1 }} title="Signer" onPress={() => sign(contract)} loading={busy === contract.id} /> : null}
+                {contract.status === "pending_signature" && pending.some((item) => item.path === org(`my-contracts/${contract.id}/sign`)) ? <Pill tone="warn">⏳ Signature en attente de réseau</Pill>
+                : contract.status === "pending_signature" ? <Button style={{ flex: 1 }} title="Signer" onPress={() => sign(contract)} loading={busy === contract.id} /> : null}
               </View>
             </Card>
           );

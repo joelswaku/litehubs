@@ -96,7 +96,8 @@ export async function signMyRules(
        ON CONFLICT (organization_id,rules_version_id,employee_id) DO NOTHING`,
       [context.organizationId, version.id, employee.id, name.slice(0, 160), CONSENT, context.memberId, meta.ipAddress, meta.userAgent?.slice(0, 300) ?? null],
     );
-    if (!inserted.rowCount) throw new BadRequestError("Vous avez déjà signé cette version du règlement.");
+    // Already signed (e.g. a phone sending its offline signature again): nothing to redo.
+    void inserted;
   });
   return myRulesAcknowledgement(context);
 }

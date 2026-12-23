@@ -5,12 +5,12 @@ import { Stack, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { OfflineError, useAuth } from "@/lib/auth";
-import { cached } from "@/lib/outbox";
+import { cached, useOutbox } from "@/lib/outbox";
 import { COLORS, SITE_URL } from "@/lib/config";
 import { useLayout } from "@/lib/layout";
 import { KeyboardSafe } from "@/lib/keyboard";
 import { useMyAccount } from "@/lib/account";
-import { buzz } from "@/lib/device";
+import { buzz, newId } from "@/lib/device";
 import { errorText, shortDay } from "@/lib/format";
 import { Banner, Button, Card, styles } from "@/components/ui";
 import { Loading, Pill, Section } from "@/components/form";
@@ -26,6 +26,7 @@ const strong = (value: string) => value.length >= 10 && /[a-z]/.test(value) && /
 export default function AccountScreen() {
   const { api, org, orgSlug, user, signOut } = useAuth();
   const { account, offline, error, reload } = useMyAccount();
+  const { add } = useOutbox();
   const layout = useLayout();
   const insets = useSafeAreaInsets();
   const [rules, setRules] = useState<Rules | null>(null);
@@ -52,15 +53,24 @@ export default function AccountScreen() {
   const sign = async () => {
     if (!rules?.version) return;
     setBusy("sign"); setProblem(null);
+    const body = { versionId: rules.version.id, signedName: name.trim(), accepted: true };
     try {
-      const result = await api<Rules>("POST", org("company-rules/my-acknowledgement"), { versionId: rules.version.id, signedName: name.trim(), accepted: true });
+      const result = await api<Rules>("POST", org("company-rules/my-acknowledgement"), body);
       setRules(result?.version ? result : { ...rules, acknowledgement: { method: "electronic", signedName: name.trim(), signedAt: new Date().toISOString() } });
       setReading(false);
       setMessage("Règlement signé. Merci !");
       void buzz.ok();
     } catch (cause) {
-      setProblem(cause instanceof OfflineError ? "Le réseau est nécessaire pour signer." : errorText(cause));
-      void buzz.error();
+      if (cause instanceof OfflineError) {
+        await add({ id: newId(), kind: "record", label: "Signature du règlement intérieur", path: org("company-rules/my-acknowledgement"), body });
+        setRules({ ...rules, acknowledgement: { method: "electronic", signedName: name.trim(), signedAt: new Date().toISOString() } });
+        setReading(false);
+        setMessage("Pas de réseau : votre signature est gardée sur le téléphone et partira toute seule.");
+        void buzz.ok();
+      } else {
+        setProblem(errorText(cause));
+        void buzz.error();
+      }
     } finally { setBusy(null); }
   };
 

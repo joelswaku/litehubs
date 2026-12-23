@@ -24,7 +24,7 @@ const REPORT: Record<string, [string, Tone]> = { draft: ["Brouillon", "muted"], 
 
 export default function DailyWorkScreen() {
   const { api, org, orgSlug, can } = useAuth();
-  const { add } = useOutbox();
+  const { add, pending } = useOutbox();
   const router = useRouter();
   const layout = useLayout();
   const [day, setDay] = useState(today());
@@ -113,7 +113,11 @@ export default function DailyWorkScreen() {
       void buzz.ok();
       void load();
     } catch (cause) {
-      setError(cause instanceof OfflineError ? "Le réseau est nécessaire pour confirmer la passation." : errorText(cause));
+      if (cause instanceof OfflineError) {
+        await add({ id: newId(), kind: "record", label: "Passation confirmée", path: org(`daily-work/handovers/${handover.id}/acknowledge`), body: {} });
+        void buzz.ok();
+        setMessage("Pas de réseau : la confirmation partira au retour du réseau.");
+      } else setError(errorText(cause));
     } finally {
       setBusy(null);
     }
@@ -193,7 +197,7 @@ export default function DailyWorkScreen() {
                   <Text style={styles.body}>{handover.summary}</Text>
                   {handover.urgentItems ? <Text style={{ color: COLORS.bad, fontWeight: "700" }}>Urgent : {handover.urgentItems}</Text> : null}
                   {handover.outstandingWork ? <Text style={styles.soft}>À finir : {handover.outstandingWork}</Text> : null}
-                  {handover.acknowledgedAt ? <Pill tone="good">Bien reçu</Pill> : handover.canAcknowledge ? <Button title="J’ai bien reçu" onPress={() => void acknowledge(handover)} loading={busy === handover.id} /> : null}
+                  {handover.acknowledgedAt ? <Pill tone="good">Bien reçu</Pill> : pending.some((item) => item.path === org(`daily-work/handovers/${handover.id}/acknowledge`)) ? <Pill tone="warn">⏳ Bien reçu · en attente de réseau</Pill> : handover.canAcknowledge ? <Button title="J’ai bien reçu" onPress={() => void acknowledge(handover)} loading={busy === handover.id} /> : null}
                 </Card>
               )) : <Empty icon="swap-horizontal-outline" text="Aucune passation pour ce jour." />}
             </Section>
