@@ -201,6 +201,7 @@ export function DailyWorkArea({ orgSlug }: { orgSlug: string }) {
   const [workDate, setWorkDate] = useState(localToday);
   const [templateOpen, setTemplateOpen] = useState(false);
   const [newResponseType, setNewResponseType] = useState("boolean");
+  const [templateMode, setTemplateMode] = useState<"preset" | "custom">("preset");
   const [presetSite, setPresetSite] = useState("");
   const createPreset = useMutation({
     mutationFn: (preset: string) => dailyWorkApi.templates.preset(orgSlug, { preset, siteId: presetSite || sites.data?.[0]?.id || "" }),
@@ -862,8 +863,17 @@ export function DailyWorkArea({ orgSlug }: { orgSlug: string }) {
           title={locale === "fr" ? "Créer une checklist" : "Create checklist"}
           close={() => setTemplateOpen(false)}
         >
-          <div className="mb-5 rounded-2xl border border-brand/20 bg-brand/5 p-4">
-            <p className="text-sm font-semibold text-ink">{locale === "fr" ? "Modèles prêts" : "Ready-made checklists"}</p>
+          <div className="mb-5 grid grid-cols-2 gap-2 rounded-xl bg-surface-2 p-1">
+            {([["preset", locale === "fr" ? "1. Utiliser un modèle prêt" : "1. Use a ready-made list"], ["custom", locale === "fr" ? "2. Créer ma propre liste" : "2. Build my own list"]] as const).map(([value, title]) => (
+              <button key={value} type="button" onClick={() => setTemplateMode(value)}
+                className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${templateMode === value ? "bg-surface-1 text-brand shadow-sm" : "text-ink-secondary hover:text-ink"}`}>
+                {title}
+              </button>
+            ))}
+          </div>
+          {templateMode === "preset" ? (
+          <div className="rounded-2xl border border-brand/20 bg-brand/5 p-4">
+            <p className="text-sm font-semibold text-ink">{locale === "fr" ? "Choisissez le site, puis le modèle : la liste est créée en un clic avec tous ses points." : "Choose the site, then the model: the list is created in one click with all its points."}</p>
             <p className="mt-1 text-xs leading-5 text-ink-secondary">
               {locale === "fr"
                 ? "Les points « donnée d’élevage » vont directement dans le registre et se cochent seuls quand la donnée est déjà saisie."
@@ -882,6 +892,7 @@ export function DailyWorkArea({ orgSlug }: { orgSlug: string }) {
             </div>
             {createPreset.isError ? <p className="mt-2 text-xs text-critical">{createPreset.error instanceof ApiError ? createPreset.error.message : "Error"}</p> : null}
           </div>
+          ) : (
           <form className="grid gap-4 sm:grid-cols-2" onSubmit={submitTemplate}>
             <Field label="Code" htmlFor="template-code" required>
               <Input
@@ -970,11 +981,13 @@ export function DailyWorkArea({ orgSlug }: { orgSlug: string }) {
                 <RecordSelect id="template-record" fr={locale === "fr"} />
               </Field>
             ) : null}
+            <p className="text-xs text-ink-muted sm:col-span-2">{locale === "fr" ? "Vous créez la liste avec son premier point ; ajoutez les autres ensuite avec le bouton « Gérer »." : "The list is created with its first point; add the others afterwards in the template manager."}</p>
             <Button type="submit" loading={createTemplate.isPending}>
               <Plus />
               {copy.create}
             </Button>
           </form>
+          )}
         </Panel>
       ) : null}
       {createRunOpen ? (
