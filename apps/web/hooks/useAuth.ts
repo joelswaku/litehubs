@@ -58,8 +58,8 @@ export function useLogin(nextPath?: string | null) {
   const setUser = useSessionStore((state) => state.setUser);
 
   return useMutation({
-    mutationFn: ({ email, password }: { email: string; password: string }) =>
-      loginRequest(email, password),
+    mutationFn: ({ email, password, rememberMe }: { email: string; password: string; rememberMe?: boolean }) =>
+      loginRequest(email, password, rememberMe === true),
 
     onSuccess: (user) => {
       setUser(user);

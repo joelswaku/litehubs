@@ -216,9 +216,13 @@ export function verifyAccessToken(token: string): {
   }
 }
 
+/** Browser session on a shared computer: ends after 30 minutes without activity. */
+export const SHORT_SESSION_SECONDS = 30 * 60;
+
 async function mintTokens(
   user: AuthenticatedUser,
   context: RequestContext,
+  refreshTtlSeconds: number = REFRESH_TOKEN_TTL_SECONDS,
 ): Promise<IssuedTokens> {
   const access = issueAccessToken(
     user,
@@ -226,7 +230,7 @@ async function mintTokens(
   );
   const refreshToken = generateOpaqueToken();
   const refreshTokenExpiresAt = new Date(
-    Date.now() + REFRESH_TOKEN_TTL_SECONDS * 1000,
+    Date.now() + refreshTtlSeconds * 1000,
   );
 
   await repository.insertRefreshToken({
@@ -436,6 +440,7 @@ export async function login(
   email: string,
   password: string,
   context: RequestContext,
+  options: { refreshTtlSeconds?: number } = {},
 ): Promise<LoginResult> {
   const candidate = await repository.findLoginCandidate(email);
 
@@ -483,7 +488,7 @@ export async function login(
 
   await repository.recordSuccessfulLogin(user.id);
   await activateDefaultOrganization(user);
-  const tokens = await mintTokens(user, context);
+  const tokens = await mintTokens(user, context, options.refreshTtlSeconds);
   await auditAuthenticationEvent(user, "login", context, {
     outcome: "success",
   });
@@ -512,6 +517,7 @@ export async function refresh(
    * showing, and membership is re-proved before the new token carries it.
    */
   organizationSlug?: string,
+  options: { refreshTtlSeconds?: number } = {},
 ): Promise<LoginResult> {
   const tokenHash = fingerprint(rawToken);
 
@@ -556,7 +562,7 @@ export async function refresh(
     await activateDefaultOrganization(user);
   }
 
-  const tokens = await mintTokens(user, context);
+  const tokens = await mintTokens(user, context, options.refreshTtlSeconds);
   return { user, ...tokens };
 }
 

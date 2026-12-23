@@ -36,6 +36,9 @@ export function LoginForm() {
   // A session that is still valid resumes without asking for the password.
   const resuming = useResumeSession(searchParams.get("next"));
   const [showPassword, setShowPassword] = useState(false);
+  // Off by default: a cybercafé or borrowed computer must not keep the session.
+  const [rememberMe, setRememberMe] = useState(false);
+  const idle = searchParams.get("reason") === "idle";
   const {
     register,
     handleSubmit,
@@ -61,13 +64,18 @@ export function LoginForm() {
 
   return (
     <form
-      onSubmit={handleSubmit((values) => login.mutate(values))}
+      onSubmit={handleSubmit((values) => login.mutate({ ...values, rememberMe }))}
       className="space-y-5 rounded-2xl border border-border bg-surface-1 p-5 shadow-[0_18px_50px_-28px_rgba(11,11,11,0.28)] sm:p-6"
       noValidate
     >
       {resuming && searchParams.get("next") ? (
         <p className="rounded-lg bg-surface-2 px-3 py-2 text-sm text-ink-secondary" role="status">
           {t("login.resuming")}
+        </p>
+      ) : null}
+      {idle ? (
+        <p className="rounded-lg bg-surface-2 px-3 py-2 text-sm text-ink-secondary" role="status">
+          {t("login.idleSignedOut")}
         </p>
       ) : null}
       {failureMessage ? (
@@ -147,6 +155,18 @@ export function LoginForm() {
           </p>
         ) : null}
       </div>
+      <label className="flex cursor-pointer items-start gap-2.5 text-sm text-ink-secondary">
+        <input
+          type="checkbox"
+          checked={rememberMe}
+          onChange={(event) => setRememberMe(event.target.checked)}
+          className="mt-0.5 size-4 rounded border-border-strong accent-[var(--brand)]"
+        />
+        <span>
+          <span className="font-medium text-ink">{t("login.rememberMe")}</span>
+          <span className="block text-xs text-ink-muted">{t("login.rememberMeHint")}</span>
+        </span>
+      </label>
       <Button
         type="submit"
         className="h-11 w-full rounded-lg font-semibold shadow-sm"

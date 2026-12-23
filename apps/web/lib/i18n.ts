@@ -49,6 +49,9 @@ const fr = {
 
   "login.kicker": "Bon retour",
   "login.resuming": "Reprise de votre session…",
+  "login.rememberMe": "Ordinateur personnel : rester connecté",
+  "login.rememberMeHint": "Ne cochez pas sur un ordinateur partagé ou au cyber : la session se fermera quand vous fermez le navigateur ou après 30 min sans activité.",
+  "login.idleSignedOut": "Vous avez été déconnecté après 30 minutes sans activité, pour protéger votre compte.",
   "login.title": "Connectez-vous à votre espace",
   "login.description":
     "Utilisez votre e-mail professionnel et votre mot de passe pour continuer.",
@@ -690,6 +693,9 @@ const en: Record<TranslationKey, string> = {
 
   "login.kicker": "Welcome back",
   "login.resuming": "Resuming your session…",
+  "login.rememberMe": "Personal computer: stay signed in",
+  "login.rememberMeHint": "Leave unticked on a shared or public computer: the session ends when the browser closes or after 30 minutes without activity.",
+  "login.idleSignedOut": "You were signed out after 30 minutes without activity, to protect your account.",
   "login.title": "Sign in to your workspace",
   "login.description": "Use your company email and password to continue.",
   "login.new": "New to LiteHubs?",

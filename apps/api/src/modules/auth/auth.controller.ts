@@ -8,6 +8,13 @@ import type { ForgotPasswordInput, RegisterInput } from "./auth.validation";
 
 export const ACCESS_COOKIE = "access_token";
 export const REFRESH_COOKIE = "refresh_token";
+/**
+ * Marks a browser session opened without "stay signed in" (shared or public
+ * computer): cookies die with the browser and the session ends after 30
+ * minutes without activity. Readable by the page so it can sign out on idle;
+ * it holds no secret.
+ */
+export const SHORT_SESSION_COOKIE = "lh_short_session";
 
 function cookieBase(): CookieOptions {
   return {
@@ -20,21 +27,25 @@ function cookieBase(): CookieOptions {
   };
 }
 
-function setAuthCookies(res: Response, tokens: IssuedTokens): void {
+function setAuthCookies(res: Response, tokens: IssuedTokens, short = false): void {
+  // A short session uses browser-session cookies: closing the browser ends it.
   res.cookie(ACCESS_COOKIE, tokens.accessToken, {
     ...cookieBase(),
     path: "/",
-    maxAge: authService.authTokenTtl.accessSeconds * 1000,
+    ...(short ? {} : { maxAge: authService.authTokenTtl.accessSeconds * 1000 }),
   });
   res.cookie(REFRESH_COOKIE, tokens.refreshToken, {
     ...cookieBase(),
     // Scoped to the auth routes — no other endpoint needs to see it.
     path: "/api/v1/auth",
-    maxAge: authService.authTokenTtl.refreshSeconds * 1000,
+    ...(short ? {} : { maxAge: authService.authTokenTtl.refreshSeconds * 1000 }),
   });
+  if (short) res.cookie(SHORT_SESSION_COOKIE, "1", { secure: env.isProduction, sameSite: "lax", path: "/" });
+  else res.clearCookie(SHORT_SESSION_COOKIE, { secure: env.isProduction, sameSite: "lax", path: "/" });
 }
 
 function clearAuthCookies(res: Response): void {
+  res.clearCookie(SHORT_SESSION_COOKIE, { secure: env.isProduction, sameSite: "lax", path: "/" });
   res.clearCookie(ACCESS_COOKIE, { ...cookieBase(), path: "/" });
   res.clearCookie(REFRESH_COOKIE, {
     ...cookieBase(),
@@ -146,10 +157,12 @@ export const acceptExistingInvitation: RequestHandler = async (req, res) => {
 };
 
 export const login: RequestHandler = async (req, res) => {
-  const { email, password } = req.body as { email: string; password: string };
-  const result = await authService.login(email, password, contextOf(req));
+  const { email, password, rememberMe } = req.body as { email: string; password: string; rememberMe?: boolean };
+  // Browsers only: without "stay signed in", a short session (shared computer).
+  const short = !isPhoneApp(req) && rememberMe !== true;
+  const result = await authService.login(email, password, contextOf(req), short ? { refreshTtlSeconds: authService.SHORT_SESSION_SECONDS } : {});
 
-  if (!isPhoneApp(req)) setAuthCookies(res, result);
+  if (!isPhoneApp(req)) setAuthCookies(res, result, short);
   res.json({
     user: publicUser(result.user),
     accessToken: result.accessToken,
@@ -223,13 +236,16 @@ export const refresh: RequestHandler = async (req, res) => {
     req.get("x-organization-slug") ??
     undefined;
 
+  // A short browser session stays short: 30 more minutes from this activity.
+  const short = !isPhoneApp(req) && req.cookies?.[SHORT_SESSION_COOKIE] === "1";
   const result = await authService.refresh(
     rawToken,
     contextOf(req),
     organizationSlug,
+    short ? { refreshTtlSeconds: authService.SHORT_SESSION_SECONDS } : {},
   );
 
-  if (!isPhoneApp(req)) setAuthCookies(res, result);
+  if (!isPhoneApp(req)) setAuthCookies(res, result, short);
   res.json({
     user: publicUser(result.user),
     accessToken: result.accessToken,

@@ -19,11 +19,13 @@ import { NotificationProvider, useNotificationCenter } from "@/providers/notific
 import { useSessionUser } from "@/stores/session-store";
 import { useUiStore } from "@/stores/ui-store";
 import { isOwner } from "@/lib/permissions";
+import { useIdleSignOut } from "@/hooks/use-idle-sign-out";
 
 export function WorkspaceShell({ orgSlug, children }: { orgSlug: string; children: React.ReactNode }) {
   const { t } = useLanguage();
   const router = useRouter();
   const { data: user, isPending, isError } = useSession();
+  useIdleSignOut();
   setActiveOrganizationSlug(orgSlug);
   const belongsHere = user?.organizations.some((organization) => organization.slug === orgSlug);
   useEffect(() => {

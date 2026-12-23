@@ -53,10 +53,12 @@ interface LoginResponse extends SessionResponse {
 export async function login(
   email: string,
   password: string,
+  rememberMe = false,
 ): Promise<SessionUser> {
   const response = await post<LoginResponse>("/auth/login", {
     email,
     password,
+    rememberMe,
   });
   return response.user;
 }

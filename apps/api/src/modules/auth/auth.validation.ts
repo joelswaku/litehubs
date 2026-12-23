@@ -29,6 +29,8 @@ const emailSchema = z
 export const loginSchema = z.object({
   email: emailSchema,
   password: z.string().min(1, "Password is required").max(128),
+  /** "Personal computer: stay signed in". Off = short session (shared computer). */
+  rememberMe: z.boolean().optional(),
 });
 
 /**
