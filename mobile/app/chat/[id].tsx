@@ -1,0 +1,120 @@
+/** One conversation, WhatsApp-style: newest at the bottom, checks for new messages every few seconds. */
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { Stack, useLocalSearchParams } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { OfflineError, useAuth } from "@/lib/auth";
+import { COLORS } from "@/lib/config";
+import { useLayout } from "@/lib/layout";
+import { clock, dayLabel } from "@/lib/time";
+
+type Message = {
+  id: string;
+  author: { id: string; name: string } | null;
+  body: string | null;
+  deleted: boolean;
+  isAnnouncement: boolean;
+  file: { name: string; mimeType: string; size: number } | null;
+  createdAt: string;
+  mine: boolean;
+};
+type Thread = { conversation: { composer: { canWrite: boolean; reason: string | null } }; messages: Message[]; hasMore: boolean };
+
+export default function Conversation() {
+  const { id, title } = useLocalSearchParams<{ id: string; title?: string }>();
+  const { api, org } = useAuth();
+  const layout = useLayout();
+  const insets = useSafeAreaInsets();
+  const [messages, setMessages] = useState<Message[] | null>(null);
+  const [canWrite, setCanWrite] = useState(true);
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const latest = useRef<string | null>(null);
+
+  const merge = (incoming: Message[]) => {
+    setMessages((current) => {
+      const map = new Map((current ?? []).map((message) => [message.id, message]));
+      for (const message of incoming) map.set(message.id, message);
+      const list = [...map.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      latest.current = list.at(-1)?.createdAt ?? latest.current;
+      return list;
+    });
+  };
+  const load = useCallback(async (newer = false) => {
+    try {
+      const query = newer && latest.current ? `?after=${encodeURIComponent(latest.current)}` : "";
+      const result = await api<Thread>("GET", org(`chat/conversations/${id}/messages${query}`));
+      setCanWrite(result.conversation.composer.canWrite);
+      merge(result.messages);
+      setError(null);
+    } catch (cause) {
+      if (!newer) setError(cause instanceof OfflineError ? "Pas de réseau." : cause instanceof Error ? cause.message : String(cause));
+    }
+  }, [api, org, id]);
+  useEffect(() => {
+    void load();
+    const timer = setInterval(() => void load(true), 5000);
+    return () => clearInterval(timer);
+  }, [load]);
+
+  const send = async () => {
+    const body = text.trim();
+    if (!body) return;
+    setSending(true);
+    try {
+      await api("POST", org(`chat/conversations/${id}/messages`), { body });
+      setText("");
+      await load(true);
+    } catch (cause) {
+      setError(cause instanceof OfflineError ? "Pas de réseau : message non envoyé." : cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const list = [...(messages ?? [])].reverse();
+  return (
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: "#efeae2" }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={90}>
+      <Stack.Screen options={{ title: String(title ?? "Discussion") }} />
+      {messages === null && !error ? <ActivityIndicator style={{ marginTop: 40 }} color={COLORS.brand} /> : null}
+      <FlatList
+        inverted
+        data={list}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={[{ padding: 12, gap: 6 }, layout.content]}
+        renderItem={({ item, index }) => {
+          const older = list[index + 1];
+          const newDay = !older || dayLabel(older.createdAt) !== dayLabel(item.createdAt);
+          const sameAuthor = older && !newDay && older.author?.id === item.author?.id;
+          return (
+            <View>
+              {newDay ? <Text style={{ alignSelf: "center", backgroundColor: "#ffffffcc", color: COLORS.inkSoft, fontSize: 12, fontWeight: "700", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, marginVertical: 8 }}>{dayLabel(item.createdAt)}</Text> : null}
+              <View style={{ alignSelf: item.mine ? "flex-end" : "flex-start", maxWidth: "82%", backgroundColor: item.isAnnouncement ? "#fef3c7" : item.mine ? "#d9fdd3" : "#fff", borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, marginTop: sameAuthor ? 0 : 4 }}>
+                {!item.mine && !sameAuthor && item.author ? <Text style={{ fontSize: 13, fontWeight: "800", color: COLORS.brand, marginBottom: 2 }}>{item.author.name}</Text> : null}
+                {item.isAnnouncement ? <Text style={{ fontSize: 12, fontWeight: "800", color: COLORS.warn }}>📣 Annonce</Text> : null}
+                {item.deleted ? <Text style={{ fontStyle: "italic", color: COLORS.muted }}>Message supprimé</Text> : null}
+                {item.body ? <Text style={{ fontSize: 16, color: COLORS.ink }}>{item.body}</Text> : null}
+                {item.file ? <Text style={{ fontSize: 14, color: COLORS.inkSoft, marginTop: 2 }}>📎 {item.file.name}</Text> : null}
+                <Text style={{ fontSize: 11, color: COLORS.muted, alignSelf: "flex-end", marginTop: 2 }}>{clock(item.createdAt)}</Text>
+              </View>
+            </View>
+          );
+        }}
+        ListFooterComponent={messages && !messages.length ? <Text style={{ textAlign: "center", color: COLORS.inkSoft, marginVertical: 24 }}>Aucun message. Écrivez le premier.</Text> : null}
+      />
+      {error ? <Text style={{ color: COLORS.bad, textAlign: "center", padding: 6 }}>{error}</Text> : null}
+      {canWrite ? (
+        <View style={[{ flexDirection: "row", alignItems: "flex-end", gap: 8, padding: 8, paddingBottom: 8 + insets.bottom }, layout.content]}>
+          <TextInput value={text} onChangeText={setText} placeholder="Message" multiline style={{ flex: 1, maxHeight: 140, minHeight: 48, backgroundColor: "#fff", borderRadius: 24, paddingHorizontal: 18, paddingTop: 13, paddingBottom: 13, fontSize: 16, color: COLORS.ink }} />
+          <Pressable onPress={() => void send()} disabled={sending || !text.trim()} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: text.trim() ? COLORS.brand : COLORS.muted, alignItems: "center", justifyContent: "center" }}>
+            {sending ? <ActivityIndicator color="#fff" /> : <Ionicons name="send" size={20} color="#fff" />}
+          </Pressable>
+        </View>
+      ) : (
+        <Text style={{ textAlign: "center", padding: 14, paddingBottom: 14 + insets.bottom, color: COLORS.inkSoft, backgroundColor: "#fff" }}>Seule la direction peut écrire ici.</Text>
+      )}
+    </KeyboardAvoidingView>
+  );
+}

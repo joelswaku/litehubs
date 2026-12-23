@@ -25,6 +25,9 @@ function Gate() {
       <Stack.Screen name="login" options={{ headerShown: false }} />
       <Stack.Screen name="web" options={{ title: "" }} />
       <Stack.Screen name="poultry" options={{ title: "Aviculture" }} />
+      <Stack.Screen name="notifications" options={{ title: "Notifications" }} />
+      <Stack.Screen name="chat/index" options={{ title: "Chat équipe" }} />
+      <Stack.Screen name="chat/[id]" options={{ title: "" }} />
       <Stack.Screen name="[org]/patrol-scan/[code]" options={{ title: "Ronde" }} />
     </Stack>
   );

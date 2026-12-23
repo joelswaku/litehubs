@@ -26,7 +26,7 @@ export const EMPLOYEE_PAGES: EmployeePage[] = [
   { path: "my-pay-history", title: "Historique des paiements", icon: "cash-outline", employee: true },
   { path: "my-contracts", title: "Mes contrats", icon: "document-lock-outline", employee: true },
   { path: "my-performance", title: "Ma performance", icon: "trending-up-outline", employee: true },
-  { path: "chat", title: "Chat équipe", icon: "chatbubbles-outline" },
-  { path: "notifications", title: "Notifications", icon: "notifications-outline" },
+  { path: "chat", native: "/chat", title: "Chat équipe", icon: "chatbubbles-outline" },
+  { path: "notifications", native: "/notifications", title: "Notifications", icon: "notifications-outline" },
   { path: "my-account", title: "Mon compte", icon: "person-circle-outline", employee: true },
 ];
