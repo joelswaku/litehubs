@@ -26,6 +26,7 @@ import {
   templateItemParams,
   templateParams,
   templateUpdateBody,
+  presetBody,
 } from "./daily-work.validation";
 
 export const dailyWorkRoutes = Router();
@@ -55,6 +56,13 @@ dailyWorkRoutes.post(
   requirePermission("daily_operations.create"),
   validate({ body: templateBody }),
   controller.createTemplate,
+);
+dailyWorkRoutes.post(
+  "/organizations/:orgSlug/daily-work/templates/preset",
+  ...inOrganization,
+  requirePermission("daily_operations.create"),
+  validate({ body: presetBody }),
+  controller.createPresetTemplate,
 );
 dailyWorkRoutes.post(
   "/organizations/:orgSlug/daily-work/ai-checklist",

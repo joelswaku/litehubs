@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useParams } from "next/navigation";
 import {
   Check,
   CheckCircle2,
@@ -29,6 +30,9 @@ import { formatInstant } from "@/lib/utils";
 import { useLanguage } from "@/providers/language-provider";
 import { useSessionUser } from "@/stores/session-store";
 import { DailyWorkTemplateManager } from "./daily-work-template-manager";
+import { MODULE_LABEL, MODULE_PATH, recordLabel, type RecordModule } from "@/lib/farm-records";
+import { RecordSelect } from "@/components/daily-work/record-select";
+import Link from "next/link";
 
 type ChecklistTemplate = {
   id: string;
@@ -43,9 +47,11 @@ type ChecklistItem = {
   id: string;
   position: number;
   prompt: string;
-  responseType: "boolean" | "number" | "text" | "choice" | "photo";
+  responseType: "boolean" | "number" | "text" | "choice" | "photo" | "record";
   unit: string | null;
   isRequired: boolean;
+  recordModule?: RecordModule | null;
+  recordResource?: string | null;
   booleanValue?: boolean | null;
   numberValue?: string | number | null;
   textValue?: string | null;
@@ -194,6 +200,15 @@ export function DailyWorkArea({ orgSlug }: { orgSlug: string }) {
   const queryClient = useQueryClient();
   const [workDate, setWorkDate] = useState(localToday);
   const [templateOpen, setTemplateOpen] = useState(false);
+  const [newResponseType, setNewResponseType] = useState("boolean");
+  const [presetSite, setPresetSite] = useState("");
+  const createPreset = useMutation({
+    mutationFn: (preset: string) => dailyWorkApi.templates.preset(orgSlug, { preset, siteId: presetSite || sites.data?.[0]?.id || "" }),
+    onSuccess: () => {
+      setTemplateOpen(false);
+      queryClient.invalidateQueries({ queryKey: ["daily-work-templates", orgSlug] });
+    },
+  });
   const [templateManagerOpen, setTemplateManagerOpen] = useState(false);
   const [aiChecklistOpen, setAiChecklistOpen] = useState(false);
   const [editingReport, setEditingReport] = useState<Report | null>(null);
@@ -408,6 +423,8 @@ export function DailyWorkArea({ orgSlug }: { orgSlug: string }) {
       siteId: string;
       prompt: string;
       responseType: string;
+      recordModule?: string;
+      recordResource?: string;
     }) => {
       const result = await dailyWorkApi.templates.create<{
         template: ChecklistTemplate;
@@ -423,6 +440,7 @@ export function DailyWorkArea({ orgSlug }: { orgSlug: string }) {
         prompt: body.prompt,
         responseType: body.responseType,
         isRequired: true,
+        ...(body.responseType === "record" ? { recordModule: body.recordModule, recordResource: body.recordResource } : {}),
       });
       return result;
     },
@@ -557,6 +575,8 @@ export function DailyWorkArea({ orgSlug }: { orgSlug: string }) {
       siteId: String(data.get("siteId")),
       prompt: String(data.get("prompt")),
       responseType: String(data.get("responseType")),
+      recordModule: String(data.get("record") ?? "").split(":")[0] || undefined,
+      recordResource: String(data.get("record") ?? "").split(":")[1] || undefined,
     });
   }
   function submitReport(event: FormEvent<HTMLFormElement>) {
@@ -842,6 +862,26 @@ export function DailyWorkArea({ orgSlug }: { orgSlug: string }) {
           title={locale === "fr" ? "Créer une checklist" : "Create checklist"}
           close={() => setTemplateOpen(false)}
         >
+          <div className="mb-5 rounded-2xl border border-brand/20 bg-brand/5 p-4">
+            <p className="text-sm font-semibold text-ink">{locale === "fr" ? "Modèles prêts" : "Ready-made checklists"}</p>
+            <p className="mt-1 text-xs leading-5 text-ink-secondary">
+              {locale === "fr"
+                ? "Les points « donnée d’élevage » vont directement dans le registre et se cochent seuls quand la donnée est déjà saisie."
+                : "Farm-record points go straight to the register and tick themselves when the record already exists."}
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <select value={presetSite} onChange={(event) => setPresetSite(event.target.value)} className="h-9 rounded-md border border-border-strong bg-surface-1 px-3 text-sm">
+                {sites.data?.map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}
+              </select>
+              {([["poultry_morning", "Tournée du matin — volailles", "Poultry morning round"], ["pigs_morning", "Tournée du matin — porcs", "Pig morning round"], ["agriculture_day", "Journée aux champs", "Field day"]] as const).map(([key, french, english]) => (
+                <Button key={key} type="button" size="sm" variant="secondary" loading={createPreset.isPending && createPreset.variables === key} onClick={() => createPreset.mutate(key)}>
+                  <Plus />
+                  {locale === "fr" ? french : english}
+                </Button>
+              ))}
+            </div>
+            {createPreset.isError ? <p className="mt-2 text-xs text-critical">{createPreset.error instanceof ApiError ? createPreset.error.message : "Error"}</p> : null}
+          </div>
           <form className="grid gap-4 sm:grid-cols-2" onSubmit={submitTemplate}>
             <Field label="Code" htmlFor="template-code" required>
               <Input
@@ -915,14 +955,21 @@ export function DailyWorkArea({ orgSlug }: { orgSlug: string }) {
               <select
                 id="template-response"
                 name="responseType"
-                defaultValue="boolean"
+                value={newResponseType}
+                onChange={(event) => setNewResponseType(event.target.value)}
                 className="h-9 w-full rounded-md border border-border-strong bg-surface-1 px-3 text-sm"
               >
-                <option value="boolean">Yes / No</option>
-                <option value="number">Number</option>
-                <option value="text">Text</option>
+                <option value="boolean">{locale === "fr" ? "Oui / Non" : "Yes / No"}</option>
+                <option value="number">{locale === "fr" ? "Nombre" : "Number"}</option>
+                <option value="text">{locale === "fr" ? "Texte" : "Text"}</option>
+                <option value="record">{locale === "fr" ? "Donnée d’élevage (registre)" : "Farm record (register)"}</option>
               </select>
             </Field>
+            {newResponseType === "record" ? (
+              <Field label={locale === "fr" ? "Quelle donnée ?" : "Which record?"} htmlFor="template-record" required>
+                <RecordSelect id="template-record" fr={locale === "fr"} />
+              </Field>
+            ) : null}
             <Button type="submit" loading={createTemplate.isPending}>
               <Plus />
               {copy.create}
@@ -1439,6 +1486,40 @@ function ChecklistAnswer({
   );
   const [passed, setPassed] = useState(item.passed ?? true);
   const [comment, setComment] = useState(item.comment ?? "");
+  const fr = useLanguage().locale === "fr";
+  const { orgSlug } = useParams<{ orgSlug: string }>();
+  const queryClient = useQueryClient();
+  if (item.responseType === "record" && item.recordModule) {
+    const done = Boolean(item.textValue);
+    return (
+      <div className="space-y-3 p-4 transition-colors hover:bg-surface-2/45">
+        <div className="flex gap-3">
+          <span className="grid size-7 shrink-0 place-items-center rounded-full border border-brand/20 bg-brand-subtle text-xs font-bold text-brand">{item.position}</span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium text-ink">{item.prompt}</p>
+            <p className="mt-0.5 text-xs text-ink-muted">
+              {fr ? "Donnée d’élevage" : "Farm record"} · {fr ? MODULE_LABEL[item.recordModule][0] : MODULE_LABEL[item.recordModule][1]} · {recordLabel(item.recordModule, item.recordResource, fr)}
+            </p>
+          </div>
+          {done ? <Badge variant="good">{item.textValue}</Badge> : null}
+        </div>
+        {!done && canUpdate ? (
+          <div className="flex flex-wrap gap-2 pl-10">
+            <Link href={`/${orgSlug}/${MODULE_PATH[item.recordModule]}?record=${item.recordResource}`}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-brand px-3 text-sm font-semibold text-white hover:bg-brand/90">
+              <Plus className="size-4" />{fr ? "Saisir dans le registre" : "Enter in the register"}
+            </Link>
+            <Button size="sm" variant="secondary" onClick={() => void queryClient.invalidateQueries({ queryKey: ["daily-work-run"] })}>
+              <Check />{fr ? "Vérifier" : "Check"}
+            </Button>
+            <Button size="sm" variant="ghost" loading={working} onClick={() => onSave(item, { textValue: fr ? "Rien à signaler" : "Nothing to report", passed: true, comment: null })}>
+              {fr ? "Rien à signaler" : "Nothing to report"}
+            </Button>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
   const save = () => {
     const body: Record<string, unknown> = { passed, comment: comment || null };
     if (item.responseType === "boolean")
@@ -2093,3 +2174,4 @@ function Empty({ text }: { text: string }) {
     </div>
   );
 }
+

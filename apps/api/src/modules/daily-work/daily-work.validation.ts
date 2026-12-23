@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { organizationSlugSchema } from "../organization/organization.validation";
+import { RECORD_RESOURCES, type RecordModule } from "./farm-records";
 
 const id = z.string().uuid("Enter a valid identifier");
 const date = z.string().date("Use YYYY-MM-DD");
@@ -62,23 +63,39 @@ export const templateUpdateBody = templateBody
     (value) => Object.keys(value).length > 0,
     "Provide at least one value to change",
   );
-export const itemBody = z.object({
+const itemFields = z.object({
   position: z.number().int().positive(),
   prompt: text(500),
   responseType: z
-    .enum(["boolean", "number", "text", "choice", "photo"])
+    .enum(["boolean", "number", "text", "choice", "photo", "record"])
     .default("boolean"),
   unit: optionalText(30),
   isRequired: z.boolean().default(true),
   criticalControlId: id.nullable().optional(),
   guidance: optionalText(2000),
+  /** "record" points: which register the value goes to. */
+  recordModule: z.enum(["poultry", "pigs", "agriculture"]).nullable().optional(),
+  recordResource: z.string().trim().max(40).nullable().optional(),
 });
-export const itemUpdateBody = itemBody
+const recordLink = (value: { responseType?: string; recordModule?: string | null; recordResource?: string | null }, issue: z.RefinementCtx) => {
+  if (value.responseType === undefined) return;
+  if (value.responseType !== "record") return;
+  const allowed = value.recordModule ? RECORD_RESOURCES[value.recordModule as RecordModule] : null;
+  if (!allowed || !value.recordResource || !allowed.includes(value.recordResource))
+    issue.addIssue({ code: "custom", path: ["recordResource"], message: "Choose which farm record this point asks for" });
+};
+export const itemBody = itemFields.superRefine(recordLink);
+export const itemUpdateBody = itemFields
   .partial()
+  .superRefine(recordLink)
   .refine(
     (value) => Object.keys(value).length > 0,
     "Provide at least one value to change",
   );
+export const presetBody = z.object({
+  preset: z.enum(["poultry_morning", "pigs_morning", "agriculture_day"]),
+  siteId: id,
+});
 
 /**
  * The AI produces a review-only draft. It is validated again before an

@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordSelect } from "@/components/daily-work/record-select";
+import { recordLabel } from "@/lib/farm-records";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClipboardList, Pencil, Plus, Trash2, X } from "lucide-react";
@@ -18,7 +20,9 @@ type Item = {
   id: string;
   position: number;
   prompt: string;
-  responseType: "boolean" | "number" | "text" | "choice" | "photo";
+  responseType: "boolean" | "number" | "text" | "choice" | "photo" | "record";
+  recordModule?: string | null;
+  recordResource?: string | null;
   unit?: string | null;
   isRequired: boolean;
   guidance?: string | null;
@@ -53,7 +57,7 @@ const domains = [
   "inventory",
 ];
 const frequencies = ["per_shift", "daily", "weekly", "monthly", "ad_hoc"];
-const responseTypes = ["boolean", "number", "text", "choice", "photo"];
+const responseTypes = ["boolean", "number", "text", "choice", "photo", "record"];
 const readable = (value: string) =>
   value.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 const text = (form: FormData, key: string) =>
@@ -267,7 +271,7 @@ export function DailyWorkTemplateManager({
                             {item.position}. {item.prompt}
                           </p>
                           <p className="mt-1 text-xs text-ink-secondary">
-                            {readable(item.responseType)}
+                            {item.responseType === "record" ? `Farm record · ${recordLabel(item.recordModule, item.recordResource, false)}` : readable(item.responseType)}
                             {item.isRequired ? " · Required" : " · Optional"}
                           </p>
                         </div>
@@ -504,6 +508,7 @@ function ItemForm({
   busy: boolean;
   onSubmit: (body: Record<string, unknown>) => void;
 }) {
+  const [kind, setKind] = useState<string>(item?.responseType ?? "boolean");
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -511,6 +516,9 @@ function ItemForm({
       position: number(form, "position", Number(template.itemCount || 0) + 1),
       prompt: text(form, "prompt"),
       responseType: text(form, "responseType"),
+      ...(text(form, "responseType") === "record"
+        ? { recordModule: text(form, "record").split(":")[0], recordResource: text(form, "record").split(":")[1] }
+        : {}),
       unit: optional(form, "unit"),
       isRequired: form.get("isRequired") === "on",
       guidance: optional(form, "guidance"),
@@ -532,7 +540,8 @@ function ItemForm({
         <Field label="Response type" htmlFor="manage-item-response">
           <select
             name="responseType"
-            defaultValue={item?.responseType ?? "boolean"}
+            value={kind}
+            onChange={(event) => setKind(event.target.value)}
             className="h-9 w-full rounded-md border border-border-strong bg-surface-1 px-3 text-sm text-ink"
           >
             {responseTypes.map((type) => (
@@ -550,6 +559,11 @@ function ItemForm({
         >
           <Input name="prompt" defaultValue={item?.prompt} required />
         </Field>
+        {kind === "record" ? (
+          <Field label="Farm record" htmlFor="manage-item-record" required className="sm:col-span-2">
+            <RecordSelect id="manage-item-record" fr={false} defaultValue={item?.recordModule ? `${item.recordModule}:${item.recordResource}` : undefined} />
+          </Field>
+        ) : null}
         <Field label="Unit" htmlFor="manage-item-unit">
           <Input
             name="unit"

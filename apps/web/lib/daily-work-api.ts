@@ -38,6 +38,10 @@ export const dailyWorkApi = {
     list<T>(orgSlug: string, query?: DailyWorkQuery) {
       return get<T>(base(orgSlug, `templates${queryString(query)}`));
     },
+    /** Ready-made checklist (tournée du matin volailles / porcs, journée aux champs). */
+    preset<T = unknown>(orgSlug: string, body: { preset: string; siteId: string }) {
+      return post<T>(base(orgSlug, "templates/preset"), body);
+    },
     create<T>(orgSlug: string, body: DailyWorkBody) {
       return post<T>(base(orgSlug, "templates"), body);
     },

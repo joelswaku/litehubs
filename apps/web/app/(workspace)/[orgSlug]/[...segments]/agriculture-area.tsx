@@ -1,5 +1,6 @@
 "use client";
 
+import { recordFromUrl } from "@/lib/farm-records";
 import {
   useEffect,
   useMemo,
@@ -395,6 +396,15 @@ export function AgricultureArea({ orgSlug }: { orgSlug: string }) {
   const [resource, setResource] = useState<AgricultureResource>("farms");
   const [siteId, setSiteId] = useState("");
   const [editor, setEditor] = useState<Editor | null>(null);
+  // Deep link from a daily checklist point (?record=mortality): open that register form.
+  useEffect(() => {
+    const asked = recordFromUrl(Object.values(areaResources).flat());
+    if (!asked) return;
+    const owner = (Object.keys(areaResources) as Area[]).find((key) => areaResources[key].includes(asked as AgricultureResource));
+    if (owner) setArea(owner);
+    setResource(asked as AgricultureResource);
+    setEditor({ resource: asked as AgricultureResource });
+  }, []);
   const [selected, setSelected] = useState<{
     resource: AgricultureResource;
     id: string;

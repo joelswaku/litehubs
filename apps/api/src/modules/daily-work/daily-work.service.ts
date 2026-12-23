@@ -7,6 +7,7 @@ import {
 } from "../../utils/errors";
 import { permissionScope } from "../../utils/permission-scope";
 import { withTenantContext } from "../../utils/tenant-query";
+import { PRESETS, recordsOn, type PresetKey, type RecordModule } from "./farm-records";
 import type {
   ApplyAiChecklistInput,
   DailyWorkQuery,
@@ -382,7 +383,7 @@ export async function createTemplateItem(
     return await withTenantContext(context, async (client) => {
       await assertTemplate(client, context, templateId);
       const result = await client.query<Row>(
-        `INSERT INTO checklist_template_items (organization_id,template_id,position,prompt,response_type,unit,is_required,critical_control_id,guidance) VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7,true),$8,$9) RETURNING *`,
+        `INSERT INTO checklist_template_items (organization_id,template_id,position,prompt,response_type,unit,is_required,critical_control_id,guidance,record_module,record_resource) VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7,true),$8,$9,$10,$11) RETURNING *`,
         [
           context.organizationId,
           templateId,
@@ -393,6 +394,8 @@ export async function createTemplateItem(
           input.isRequired,
           input.criticalControlId ?? null,
           input.guidance ?? null,
+          input.responseType === "record" ? input.recordModule : null,
+          input.responseType === "record" ? input.recordResource : null,
         ],
       );
       return mapRow(result.rows[0]!);
@@ -422,6 +425,8 @@ export async function updateTemplateItem(
       "isRequired",
       "criticalControlId",
       "guidance",
+      "recordModule",
+      "recordResource",
     ];
     const entries = Object.entries(input).filter(
       ([key, value]) => allowed.includes(key) && value !== undefined,
@@ -472,10 +477,31 @@ async function runDetail(
     `SELECT r.*,t.name AS template_name,t.domain,s.name AS site_name,p.name AS province_name,completed_employee.full_name AS completed_by_name,verified_user.full_name AS verified_by_name FROM checklist_runs r JOIN checklist_templates t ON t.organization_id=r.organization_id AND t.id=r.template_id LEFT JOIN sites s ON s.organization_id=r.organization_id AND s.id=r.site_id LEFT JOIN provinces p ON p.organization_id=r.organization_id AND p.id=r.province_id LEFT JOIN employees completed_employee ON completed_employee.organization_id=r.organization_id AND completed_employee.id=r.completed_by LEFT JOIN organization_members verified_member ON verified_member.organization_id=r.organization_id AND verified_member.id=r.verified_by LEFT JOIN users verified_user ON verified_user.id=verified_member.user_id WHERE r.organization_id=$1 AND r.id=$2`,
     [context.organizationId, id],
   );
-  const items = await client.query<Row>(
+  const itemsQuery = () => client.query<Row>(
     `SELECT i.*,x.boolean_value,x.number_value,x.text_value,x.passed,x.comment,x.answered_at,x.alert_id FROM checklist_template_items i LEFT JOIN checklist_responses x ON x.organization_id=i.organization_id AND x.item_id=i.id AND x.run_id=$2 WHERE i.organization_id=$1 AND i.template_id=$3 ORDER BY i.position`,
     [context.organizationId, id, run.template_id],
   );
+  let items = await itemsQuery();
+  // Farm-record points tick themselves once the record is in the register
+  // for this site and day, whoever entered it and wherever (web, app, other list).
+  const waiting = items.rows.filter((item) => item.response_type === "record" && !item.answered_at && item.record_module && item.record_resource);
+  if (waiting.length && run.status === "in_progress" && run.site_id) {
+    const day = (await client.query<{ day: string }>("SELECT work_date::text AS day FROM checklist_runs WHERE organization_id=$1 AND id=$2", [context.organizationId, id])).rows[0]!.day;
+    let filled = 0;
+    for (const item of waiting) {
+      const count = await recordsOn(context, item.record_module as RecordModule, String(item.record_resource), String(run.site_id), day);
+      if (!count) continue;
+      await client.query(
+        `INSERT INTO checklist_responses (organization_id,run_id,item_id,text_value,passed,answered_by,comment) VALUES ($1,$2,$3,$4,true,$5,NULL) ON CONFLICT (organization_id,run_id,item_id) DO NOTHING`,
+        [context.organizationId, id, item.id, `${count} enregistrement(s) dans le registre`, await ownEmployeeId(client, context)],
+      );
+      filled += 1;
+    }
+    if (filled) {
+      await refreshRunCounts(client, context.organizationId, id);
+      items = await itemsQuery();
+    }
+  }
   return { ...mapRow(info.rows[0]!), items: items.rows.map(mapRow) };
 }
 export async function listRuns(
@@ -589,7 +615,7 @@ export async function answerRunItem(
     if (
       (type === "boolean") !== (input.booleanValue !== undefined) ||
       (type === "number") !== (input.numberValue !== undefined) ||
-      ["text", "choice", "photo"].includes(type) !==
+      ["text", "choice", "photo", "record"].includes(type) !==
         (input.textValue !== undefined)
     )
       throw new BadRequestError(
@@ -1187,4 +1213,33 @@ export async function employeeActivity(
       runs: runs.rows.map(mapRow),
     };
   });
+}
+
+/** Ready-made checklist (tournée du matin volailles / porcs, journée aux champs) for a site. */
+export async function createPresetTemplate(
+  context: DailyWorkContext,
+  input: { preset: PresetKey; siteId: string },
+) {
+  try {
+    return await withTenantContext(context, async (client) => {
+      await siteLocation(client, context, input.siteId);
+      if ((await scopeOf(client, context)) === "self")
+        throw new NotFoundError("Checklist template not found");
+      const preset = PRESETS[input.preset];
+      const code = `${input.preset}_${randomUUID().slice(0, 6)}`;
+      const template = await client.query<Row>(
+        `INSERT INTO checklist_templates (organization_id, code, name, description, domain, frequency, site_id, is_active, created_by) VALUES ($1,$2,$3,$4,$5,'daily',$6,true,$7) RETURNING *`,
+        [context.organizationId, code, preset.name, "Modèle prêt : les points « donnée d’élevage » vont directement dans le registre.", preset.domain, input.siteId, context.userId],
+      );
+      const templateId = String(template.rows[0]!.id);
+      for (const [index, item] of preset.items.entries())
+        await client.query(
+          `INSERT INTO checklist_template_items (organization_id,template_id,position,prompt,response_type,is_required,guidance,record_module,record_resource) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+          [context.organizationId, templateId, index + 1, item.prompt, item.responseType, item.required, item.guidance ?? null, item.module ?? null, item.resource ?? null],
+        );
+      return mapRow(template.rows[0]!);
+    });
+  } catch (error) {
+    return conflict(error);
+  }
 }

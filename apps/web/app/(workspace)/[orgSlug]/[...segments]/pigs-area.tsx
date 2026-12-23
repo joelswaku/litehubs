@@ -1,5 +1,6 @@
 "use client";
 
+import { recordFromUrl } from "@/lib/farm-records";
 import {
   useEffect,
   useMemo,
@@ -590,6 +591,15 @@ export function PigsArea({ orgSlug }: { orgSlug: string }) {
   const [resource, setResource] = useState<PigResource>("pens");
   const [siteId, setSiteId] = useState("");
   const [editor, setEditor] = useState<Editor | null>(null);
+  // Deep link from a daily checklist point (?record=mortality): open that register form.
+  useEffect(() => {
+    const asked = recordFromUrl(Object.values(areaResources).flat());
+    if (!asked) return;
+    const owner = (Object.keys(areaResources) as Area[]).find((key) => areaResources[key].includes(asked as PigResource));
+    if (owner) setArea(owner);
+    setResource(asked as PigResource);
+    setEditor({ resource: asked as PigResource });
+  }, []);
   const [isOnline, setIsOnline] = useState(true);
   const [offlinePending, setOfflinePending] = useState(0);
   const [syncingOffline, setSyncingOffline] = useState(false);

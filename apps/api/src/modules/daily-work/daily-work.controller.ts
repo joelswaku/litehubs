@@ -173,3 +173,6 @@ export const downloadActivityReport: RequestHandler = async (req, res) => {
   );
   sendPdf(res, buffer, fileName);
 };
+
+export const createPresetTemplate: RequestHandler = async (req, res) =>
+  res.status(201).json({ template: await service.createPresetTemplate(contextOf(req), req.body) });

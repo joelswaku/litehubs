@@ -44,6 +44,7 @@ import { useLanguage } from "@/providers/language-provider";
 import { useSessionUser } from "@/stores/session-store";
 import { PoultrySetupView } from "./poultry-setup-view";
 import { PoultryRecordCentre, type OperationResource } from "./poultry-record-centre";
+import { recordFromUrl } from "@/lib/farm-records";
 import { PoultryWorkPlanner } from "./poultry-work-planner";
 import { PoultryInsightsView } from "./poultry-insights-view";
 
@@ -296,6 +297,11 @@ export function PoultryArea({ orgSlug }: { orgSlug: string }) {
   /** Production → Registre: one entry form for every record type. */
   const [recordStart, setRecordStart] = useState<{ resource: OperationResource; key: number } | null>(null);
   const openRecord = (resource: OperationResource) => { setRecordStart({ resource, key: Date.now() }); setTab("records"); };
+  useEffect(() => {
+    const asked = recordFromUrl(["daily-records", "mortality", "feed", "water", "weights", "eggs", "health", "vaccinations", "treatments", "sanitation", "biosecurity", "production-targets", "losses"]);
+    if (asked) openRecord(asked as OperationResource);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [reportDate, setReportDate] = useState(day);
   const [provinceId, setProvinceId] = useState("");
   const [productionType, setProductionType] = useState<ProductionType>("");
