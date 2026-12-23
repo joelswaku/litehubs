@@ -43,7 +43,7 @@ import { formatBusinessDay, formatPercent, formatQuantity } from "@/lib/utils";
 import { useLanguage } from "@/providers/language-provider";
 import { useSessionUser } from "@/stores/session-store";
 import { PoultrySetupView } from "./poultry-setup-view";
-import { PoultryRecordCentre } from "./poultry-record-centre";
+import { PoultryRecordCentre, type OperationResource } from "./poultry-record-centre";
 import { PoultryWorkPlanner } from "./poultry-work-planner";
 import { PoultryInsightsView } from "./poultry-insights-view";
 
@@ -293,6 +293,9 @@ export function PoultryArea({ orgSlug }: { orgSlug: string }) {
   const user = useSessionUser();
   const client = useQueryClient();
   const [tab, setTab] = useState<Tab>("overview");
+  /** Production → Registre: one entry form for every record type. */
+  const [recordStart, setRecordStart] = useState<{ resource: OperationResource; key: number } | null>(null);
+  const openRecord = (resource: OperationResource) => { setRecordStart({ resource, key: Date.now() }); setTab("records"); };
   const [reportDate, setReportDate] = useState(day);
   const [provinceId, setProvinceId] = useState("");
   const [productionType, setProductionType] = useState<ProductionType>("");
@@ -935,10 +938,7 @@ export function PoultryArea({ orgSlug }: { orgSlug: string }) {
               <Button
                 variant="secondary"
                 className="border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-                onClick={() => {
-                  setEntryOpen(true);
-                  setTab("production");
-                }}
+                onClick={() => openRecord("daily-records")}
               >
                 <Plus aria-hidden />
                 {copy.record}
@@ -1182,29 +1182,7 @@ export function PoultryArea({ orgSlug }: { orgSlug: string }) {
               </div>
               <Activity className="size-5 text-brand" aria-hidden />
             </div>
-            {entryOpen ? (
-              <EntryForm
-                entry={entry}
-                change={setEntry}
-                date={reportDate}
-                flocks={flocks}
-                feedItems={feedStockItems.data ?? []}
-                feedWarehouses={feedWarehouses.data ?? []}
-                submit={submit}
-                cancel={() => setEntryOpen(false)}
-                loading={save.isPending}
-                copy={copy}
-              />
-            ) : (
-              <Button
-                className="mt-5 w-full"
-                onClick={() => setEntryOpen(true)}
-                disabled={!create("feed")}
-              >
-                <Plus aria-hidden />
-                {copy.record}
-              </Button>
-            )}
+            <QuickRecordGrid fr={fr} eggs={flocks.some((flock) => ["layer", "breeder"].includes(String(flock.productionType ?? flock.birdType ?? "")))} onPick={openRecord} />
           </aside>
         </section>
       ) : null}
@@ -1220,9 +1198,12 @@ export function PoultryArea({ orgSlug }: { orgSlug: string }) {
       {tab === "health" ? <HealthView copy={copy} list={list} /> : null}
       {tab === "records" ? (
         <PoultryRecordCentre
+          key={recordStart?.key ?? "records"}
           orgSlug={orgSlug}
           flocks={flocks}
           houses={list("houses") as House[]}
+          initialResource={recordStart?.resource}
+          openOnMount={Boolean(recordStart)}
         />
       ) : null}
       {tab === "performance" ? (
@@ -4106,5 +4087,49 @@ function SetupView({
         )}
       </Panel>
     </section>
+  );
+}
+
+/** The register's record types, the daily ones first: one form for all of them (Registre). */
+function QuickRecordGrid({ fr, eggs, onPick }: { fr: boolean; eggs: boolean; onPick: (resource: OperationResource) => void }) {
+  const groups: Array<[string, Array<[OperationResource, string]>]> = [
+    [fr ? "Chaque jour" : "Every day", [
+      ["daily-records", fr ? "Comptage et climat" : "Count & climate"],
+      ["mortality", fr ? "Mortalité" : "Mortality"],
+      ["feed", fr ? "Aliment distribué" : "Feed issued"],
+      ["water", fr ? "Eau" : "Water"],
+      ...(eggs ? ([["eggs", fr ? "Collecte des œufs" : "Egg collection"]] as Array<[OperationResource, string]>) : []),
+      ["weights", fr ? "Échantillon de poids" : "Weight sample"],
+    ]],
+    [fr ? "Santé et biosécurité" : "Health & biosecurity", [
+      ["health", fr ? "Événement de santé" : "Health event"],
+      ["vaccinations", fr ? "Vaccination" : "Vaccination"],
+      ["treatments", fr ? "Traitement" : "Treatment"],
+      ["sanitation", fr ? "Assainissement" : "Sanitation"],
+      ["biosecurity", fr ? "Contrôle biosécurité" : "Biosecurity check"],
+    ]],
+    [fr ? "Lot" : "Flock", [
+      ["losses", fr ? "Perte opérationnelle" : "Operational loss"],
+      ["production-targets", fr ? "Objectifs du lot" : "Flock targets"],
+    ]],
+  ];
+  return (
+    <div className="mt-5 space-y-4">
+      {groups.map(([title, items]) => (
+        <div key={title}>
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[.12em] text-ink-muted">{title}</p>
+          <div className="grid grid-cols-2 gap-2">
+            {items.map(([resource, name]) => (
+              <button key={resource} type="button" onClick={() => onPick(resource)}
+                className="flex items-center gap-2 rounded-xl border border-border bg-surface-1 px-3 py-2.5 text-left text-sm font-medium text-ink transition hover:border-brand/40 hover:bg-brand/5">
+                <Plus className="size-4 shrink-0 text-brand" aria-hidden />
+                {name}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+      <p className="text-xs leading-5 text-ink-muted">{fr ? "Même formulaire que le Registre : chaque donnée est saisie une seule fois." : "Same form as the Records tab: every value is entered once."}</p>
+    </div>
   );
 }

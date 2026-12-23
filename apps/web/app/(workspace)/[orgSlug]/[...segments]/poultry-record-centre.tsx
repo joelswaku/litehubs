@@ -43,7 +43,7 @@ type RecordItem = {
   house?: { name?: string | null } | null;
   [key: string]: unknown;
 };
-type OperationResource = Exclude<PoultryResource, "houses" | "flocks">;
+export type OperationResource = Exclude<PoultryResource, "houses" | "flocks">;
 type Editor = { resource: OperationResource; record?: RecordItem } | null;
 
 const OPERATIONS = POULTRY_RESOURCES.filter(
@@ -276,17 +276,20 @@ export function PoultryRecordCentre({
   flocks,
   houses,
   initialResource = "health",
+  openOnMount = false,
 }: {
   orgSlug: string;
   flocks: Flock[];
   houses: House[];
   initialResource?: OperationResource;
+  /** Opens the new-entry form of initialResource straight away (from Production). */
+  openOnMount?: boolean;
 }) {
   const user = useSessionUser();
   const fr = useLanguage().locale === "fr";
   const client = useQueryClient();
   const [resource, setResource] = useState<OperationResource>(initialResource);
-  const [editor, setEditor] = useState<Editor>(null);
+  const [editor, setEditor] = useState<Editor>(openOnMount ? { resource: initialResource } : null);
   const [isOnline, setIsOnline] = useState(true);
   const [offlinePending, setOfflinePending] = useState(0);
   const [syncingOffline, setSyncingOffline] = useState(false);
