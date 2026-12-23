@@ -13,6 +13,7 @@ import { buzz } from "@/lib/device";
 import { recordScan, type MyPatrol, type ScanOutcome } from "@/lib/patrol";
 import { Outcome } from "@/components/patrol-parts";
 import { Button, styles } from "@/components/ui";
+import { useLayout } from "@/lib/layout";
 
 export default function LinkScan() {
   const { code, via } = useLocalSearchParams<{ org: string; code: string; via?: string }>();
@@ -21,6 +22,7 @@ export default function LinkScan() {
   const router = useRouter();
   const [outcome, setOutcome] = useState<ScanOutcome | null>(null);
   const sent = useRef(false);
+  const layout = useLayout();
   useEffect(() => {
     if (sent.current || !user || !code) return;
     sent.current = true;
@@ -36,7 +38,7 @@ export default function LinkScan() {
     })();
   }, [api, org, user, code, via, orgSlug, add]);
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }}>
+    <ScrollView contentContainerStyle={[{ padding: 16, gap: 14 }, layout.content]}>
       {outcome ? <Outcome outcome={outcome} /> : (
         <View style={{ alignItems: "center", gap: 10, paddingVertical: 48 }}>
           <ActivityIndicator color={COLORS.brand} size="large" />

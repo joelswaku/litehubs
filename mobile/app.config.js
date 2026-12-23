@@ -18,7 +18,8 @@ module.exports = ({ config }) => ({
   name: "LiteHubs",
   slug: "litehubs",
   version: "1.0.0",
-  orientation: "portrait",
+  // Phones and tablets, upright or sideways (wall-mounted clock-in tablets).
+  orientation: "default",
   scheme: "litehubs",
   userInterfaceStyle: "light",
   icon: "./assets/icon.png",
@@ -26,7 +27,7 @@ module.exports = ({ config }) => ({
   assetBundlePatterns: ["**/*"],
   ios: {
     bundleIdentifier: "com.litehubs.app",
-    supportsTablet: false,
+    supportsTablet: true,
     infoPlist: {
       NFCReaderUsageDescription: "LiteHubs reads the NFC tags at security checkpoints to record your round.",
       NSLocationWhenInUseUsageDescription: "LiteHubs records where each checkpoint scan is made so your supervisor can verify the round.",

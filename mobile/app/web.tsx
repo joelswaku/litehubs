@@ -59,6 +59,8 @@ export default function WebPage() {
         <WebView
           source={{ uri: url }}
           onNavigationStateChange={onNavigation}
+          // Lets litehubs.com hide its own header inside the app.
+          applicationNameForUserAgent="LiteHubsApp/1.0"
           sharedCookiesEnabled
           thirdPartyCookiesEnabled={false}
           domStorageEnabled

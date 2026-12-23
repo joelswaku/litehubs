@@ -7,6 +7,7 @@ import { cached, useOutbox } from "@/lib/outbox";
 import { COLORS } from "@/lib/config";
 import { EMPLOYEE_PAGES } from "@/lib/pages";
 import { Banner, styles } from "@/components/ui";
+import { useLayout } from "@/lib/layout";
 
 export default function Home() {
   const { user, api, org, can, orgSlug } = useAuth();
@@ -14,6 +15,9 @@ export default function Home() {
   const router = useRouter();
   const [employee, setEmployee] = useState<boolean | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const layout = useLayout();
+  const gap = 10;
+  const tileWidth = `${(100 - (layout.columns - 1) * 2) / layout.columns}%` as const;
 
   const load = useCallback(async () => {
     try {
@@ -33,7 +37,7 @@ export default function Home() {
 
   return (
     <ScrollView
-      contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}
+      contentContainerStyle={[{ padding: 16, gap: 14, paddingBottom: 40 }, layout.content]}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await Promise.all([load(), flush()]); setRefreshing(false); }} />}
     >
       <View>
@@ -66,12 +70,12 @@ export default function Home() {
         </Pressable>
       ) : null}
       <Text style={styles.h2}>Mon travail</Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: "2%", rowGap: gap }}>
         {pages.map((page) => (
           <Pressable
             key={page.path}
-            onPress={() => router.push({ pathname: "/web", params: { path: page.path, title: page.title } })}
-            style={({ pressed }) => [{ width: "48%", backgroundColor: COLORS.card, borderRadius: 16, borderWidth: 1, borderColor: COLORS.line, padding: 14, gap: 8, opacity: pressed ? 0.85 : 1 }]}
+            onPress={() => (page.native ? router.push(page.native as never) : router.push({ pathname: "/web", params: { path: page.path, title: page.title } }))}
+            style={({ pressed }) => [{ width: tileWidth, backgroundColor: COLORS.card, borderRadius: 16, borderWidth: 1, borderColor: COLORS.line, padding: 14, gap: 8, opacity: pressed ? 0.85 : 1 }]}
           >
             <Ionicons name={page.icon as never} size={26} color={COLORS.brand} />
             <Text style={{ fontSize: 15, fontWeight: "700", color: COLORS.ink }}>{page.title}</Text>

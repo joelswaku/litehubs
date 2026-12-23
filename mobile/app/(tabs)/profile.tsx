@@ -4,12 +4,14 @@ import { useAuth } from "@/lib/auth";
 import { useOutbox } from "@/lib/outbox";
 import { COLORS } from "@/lib/config";
 import { Banner, Button, Card, styles } from "@/components/ui";
+import { useLayout } from "@/lib/layout";
 
 export default function Profile() {
   const { user, orgSlug, signOut, switchOrganization } = useAuth();
   const { online, pending, failed, flush, dismiss, lastSync } = useOutbox();
+  const layout = useLayout();
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
+    <ScrollView contentContainerStyle={[{ padding: 16, gap: 14, paddingBottom: 40 }, layout.content]}>
       <Card>
         <Text style={{ fontSize: 20, fontWeight: "800", color: COLORS.ink }}>{user?.fullName}</Text>
         <Text style={styles.soft}>{user?.email}</Text>

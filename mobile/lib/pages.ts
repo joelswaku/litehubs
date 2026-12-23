@@ -7,6 +7,8 @@ export type EmployeePage = {
   employee?: boolean;
   /** Any one of these permissions. */
   permission?: string[];
+  /** Native app screen, when there is one (otherwise the website page). */
+  native?: string;
 };
 
 export const EMPLOYEE_PAGES: EmployeePage[] = [
@@ -17,7 +19,7 @@ export const EMPLOYEE_PAGES: EmployeePage[] = [
   { path: "my-leave", title: "Mes congés", icon: "airplane-outline", employee: true },
   { path: "my-trainings", title: "Mes formations", icon: "school-outline", employee: true },
   { path: "my-fleet", title: "Mon véhicule / engin", icon: "car-outline" },
-  { path: "poultry", title: "Aviculture", icon: "egg-outline", permission: ["poultry.flocks.read", "poultry.daily_records.read"] },
+  { path: "poultry", native: "/poultry", title: "Aviculture", icon: "egg-outline", permission: ["poultry.flocks.read", "poultry.daily_records.read"] },
   { path: "pigs", title: "Porcs", icon: "paw-outline", permission: ["pigs.animals.read"] },
   { path: "agriculture", title: "Agriculture", icon: "leaf-outline", permission: ["agriculture.farms.read"] },
   { path: "my-payslips", title: "Mes fiches de paie", icon: "document-text-outline", employee: true },

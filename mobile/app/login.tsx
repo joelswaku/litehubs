@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ApiError, OfflineError, useAuth } from "@/lib/auth";
 import { COLORS, SITE_URL } from "@/lib/config";
 import { Banner, Button, styles } from "@/components/ui";
+import { useLayout } from "@/lib/layout";
 
 export default function Login() {
   const { signIn } = useAuth();
@@ -11,6 +12,7 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const layout = useLayout();
   const submit = async () => {
     setBusy(true);
     setError(null);
@@ -30,7 +32,7 @@ export default function Login() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.page }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView contentContainerStyle={{ padding: 24, gap: 16, flexGrow: 1, justifyContent: "center" }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[{ padding: 24, gap: 16, flexGrow: 1, justifyContent: "center" }, layout.content, { maxWidth: 460 }]} keyboardShouldPersistTaps="handled">
           <View style={{ alignItems: "center", gap: 10, marginBottom: 12 }}>
             <Image source={require("../assets/icon.png")} style={{ width: 84, height: 84, borderRadius: 20 }} />
             <Text style={styles.h1}>LiteHubs</Text>

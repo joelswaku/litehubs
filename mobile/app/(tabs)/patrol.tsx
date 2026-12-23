@@ -10,6 +10,7 @@ import { buzz, cancelNfc, currentPosition, linkCodeFrom, newId, nfcAvailable, nf
 import { clearOfflineScans, offlineScans, recordScan, type MyPatrol, type Round, type ScanOutcome } from "@/lib/patrol";
 import { Outcome, RoundCard } from "@/components/patrol-parts";
 import { Banner, Button, Card, styles } from "@/components/ui";
+import { useLayout } from "@/lib/layout";
 
 export default function PatrolScreen() {
   const { api, org, user, can, orgSlug } = useAuth();
@@ -26,6 +27,7 @@ export default function PatrolScreen() {
   const [programOpen, setProgramOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const loop = useRef(false);
+  const layout = useLayout();
   const organizationId = user?.activeOrganization?.id ?? "";
   const scansPending = pending.filter((item) => item.kind === "scan").length;
 
@@ -112,7 +114,7 @@ export default function PatrolScreen() {
   }, [data, offlineDone]);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 48 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => { void flush(); void load(); }} />}>
+    <ScrollView contentContainerStyle={[{ padding: 16, gap: 14, paddingBottom: 48 }, layout.content]} refreshControl={<RefreshControl refreshing={false} onRefresh={() => { void flush(); void load(); }} />}>
       {!online || savedAt ? (
         <Banner tone="warn">
           <Text style={{ fontWeight: "700", color: COLORS.warn }}>Hors connexion</Text>
@@ -188,7 +190,7 @@ function QrScanner({ open, onClose, onCode }: { open: boolean; onClose: () => vo
         ) : (
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}><Text style={{ color: "#fff", textAlign: "center" }}>Autorisez l’appareil photo pour scanner le QR code.</Text></View>
         )}
-        <View style={{ position: "absolute", bottom: 40, left: 24, right: 24 }}><Button title="Fermer" variant="secondary" onPress={onClose} /></View>
+        <View style={{ position: "absolute", bottom: 40, left: 24, right: 24, alignItems: "center" }}><View style={{ width: "100%", maxWidth: 420 }}><Button title="Fermer" variant="secondary" onPress={onClose} /></View></View>
       </View>
     </Modal>
   );
@@ -202,6 +204,7 @@ function ReportSheet({ open, onClose, checkpoints, defaultId }: { open: boolean;
   const [description, setDescription] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
+  const layout = useLayout();
   useEffect(() => { if (open) { setCheckpointId(defaultId); setSent(null); setDescription(""); } }, [open, defaultId]);
   const send = async () => {
     setBusy(true);
@@ -222,8 +225,8 @@ function ReportSheet({ open, onClose, checkpoints, defaultId }: { open: boolean;
   };
   return (
     <Modal visible={open} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,.45)", justifyContent: "flex-end" }}>
-        <View style={{ backgroundColor: "#fff", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 12 }}>
+      <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,.45)", justifyContent: layout.tablet ? "center" : "flex-end" }}>
+        <View style={[{ backgroundColor: "#fff", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 12 }, layout.sheet]}>
           <Text style={{ fontSize: 20, fontWeight: "800", color: COLORS.ink }}>Signaler un problème</Text>
           {sent ? (
             <>
@@ -269,6 +272,7 @@ function ProgramSheet({ open, onClose }: { open: boolean; onClose: () => void })
   const [points, setPoints] = useState<Array<{ id: string; name: string; hasTag: boolean; linkCode?: string }>>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const layout = useLayout();
   useEffect(() => {
     if (!open) return;
     setMessage(null);
@@ -295,7 +299,7 @@ function ProgramSheet({ open, onClose }: { open: boolean; onClose: () => void })
   };
   return (
     <Modal visible={open} animationType="slide" onRequestClose={onClose}>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 60, gap: 12 }}>
+      <ScrollView contentContainerStyle={[{ padding: 20, paddingTop: 60, gap: 12 }, layout.content]}>
         <Text style={styles.h1}>Programmer une étiquette</Text>
         <Text style={styles.soft}>Choisissez le point, puis approchez l’étiquette neuve : le téléphone lit son numéro (scans vérifiés) et y écrit le lien du point.</Text>
         {message ? <Banner tone={message.startsWith("✓") ? "good" : "warn"}><Text style={{ color: COLORS.ink }}>{message}</Text></Banner> : null}

@@ -10,7 +10,7 @@ import { ApiError, OfflineError, useAuth } from "./auth";
 
 export type OutboxItem = {
   id: string;
-  kind: "scan" | "report";
+  kind: "scan" | "report" | "record";
   label: string;
   path: string;
   body: Record<string, unknown>;

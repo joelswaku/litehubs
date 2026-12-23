@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
@@ -63,6 +63,12 @@ function WorkspaceChrome({ orgSlug, children }: { orgSlug: string; children: Rea
   const mobileNavOpen = useUiStore((state) => state.mobileNavOpen);
   const setMobileNavOpen = useUiStore((state) => state.setMobileNavOpen);
   const basePath = `/${orgSlug}`;
+  // Inside the LiteHubs phone app the app has its own title bar and menu.
+  const inApp = useSyncExternalStore(
+    () => () => undefined,
+    () => navigator.userAgent.includes("LiteHubsApp"),
+    () => false,
+  );
   // Team chat badge: unread messages in the team room and private threads.
   const chatUnread = useQuery({
     queryKey: ["chat-unread", orgSlug],
@@ -109,7 +115,7 @@ function WorkspaceChrome({ orgSlug, children }: { orgSlug: string; children: Rea
     <Drawer.Root open={mobileNavOpen} onOpenChange={setMobileNavOpen} direction="left">
       <Drawer.Portal><Drawer.Overlay className="fixed inset-0 z-40 bg-black/40" /><Drawer.Content className="fixed inset-y-0 left-0 z-50 w-[16.5rem] outline-none lg:hidden"><Drawer.Title className="sr-only">{t("header.mainNavigation")}</Drawer.Title><Sidebar groups={groups} basePath={basePath} counts={counts} /></Drawer.Content></Drawer.Portal>
     </Drawer.Root>
-    <div className="flex min-w-0 flex-1 flex-col"><Header notificationHref={`${basePath}/notifications`} accountHref={`${basePath}/my-account`} /><main className="scrollbar-thin flex-1 overflow-y-auto">{children}</main></div>
+    <div className="flex min-w-0 flex-1 flex-col">{inApp ? null : <Header notificationHref={`${basePath}/notifications`} accountHref={`${basePath}/my-account`} />}<main className="scrollbar-thin flex-1 overflow-y-auto">{children}</main></div>
     <GlobalSearchPalette orgSlug={orgSlug} groups={groups} />
   </div>;
 }
