@@ -24,11 +24,8 @@ module.exports = ({ config }) => ({
   icon: "./assets/icon.png",
   splash: { image: "./assets/splash.png", resizeMode: "contain", backgroundColor: "#ffffff" },
   assetBundlePatterns: ["**/*"],
-  runtimeVersion: { policy: "appVersion" },
-  ...(PROJECT_ID ? { updates: { url: `https://u.expo.dev/${PROJECT_ID}` } } : {}),
   ios: {
     bundleIdentifier: "com.litehubs.app",
-    buildNumber: "1",
     supportsTablet: false,
     infoPlist: {
       NFCReaderUsageDescription: "LiteHubs reads the NFC tags at security checkpoints to record your round.",
@@ -45,7 +42,6 @@ module.exports = ({ config }) => ({
   },
   android: {
     package: "com.litehubs.app",
-    versionCode: 1,
     adaptiveIcon: { foregroundImage: "./assets/adaptive-icon.png", backgroundColor: "#FFFFFF" },
     permissions: ["NFC", "CAMERA", "VIBRATE", "INTERNET", "ACCESS_NETWORK_STATE", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION"],
     blockedPermissions: ["com.google.android.gms.permission.AD_ID"],
