@@ -58,7 +58,8 @@ export default function NotificationsScreen() {
     if (!target) return;
     const page = EMPLOYEE_PAGES.find((entry) => entry.native && (target === entry.path || target.startsWith(`${entry.path}/`) || target.startsWith(`${entry.path}?`)));
     if (target.startsWith("patrols") || target.startsWith("my-patrol")) router.push("/patrol");
-    else if (page?.native && !target.startsWith("my-trainings/")) router.push(page.native as never);
+    else if (target.startsWith("my-trainings/")) router.push({ pathname: "/me/training/[id]", params: { id: target.split("/")[1]!.split("?")[0]! } });
+    else if (page?.native) router.push(page.native as never);
     else router.push({ pathname: "/web", params: { path: target, title: item.title } });
   };
   const readAll = async () => {

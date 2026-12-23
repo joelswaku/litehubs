@@ -52,6 +52,8 @@ type AuthState = {
   /** Path for the active workspace: org("patrols/me") → organizations/kins/patrols/me */
   org: (path: string) => string;
   can: (permission: string) => boolean;
+  /** Headers for a protected file shown by a native component (image, video). */
+  authHeaders: () => Record<string, string>;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -197,6 +199,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     api,
     org: (path: string) => `organizations/${orgSlug}/${path.replace(/^\//, "")}`,
     can: (permission: string) => Boolean(user?.activeOrganization?.isOwner || user?.permissions.includes(permission)),
+    authHeaders: (): Record<string, string> => (tokens.current ? { Authorization: `Bearer ${tokens.current.accessToken}`, "X-LiteHubs-Client": "app" } : {}),
   }), [status, user, orgSlug, signIn, signOut, switchOrganization, loadUser, api]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

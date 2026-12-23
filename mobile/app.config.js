@@ -69,6 +69,7 @@ module.exports = ({ config }) => ({
     ],
     ["expo-location", { locationWhenInUsePermission: "LiteHubs records where each checkpoint scan is made so your supervisor can verify the round." }],
     ["expo-camera", { cameraPermission: "LiteHubs scans the QR codes at security checkpoints." }],
+    "expo-video",
   ],
   extra: {
     siteUrl: process.env.EXPO_PUBLIC_SITE_URL ?? "https://litehubs.com",

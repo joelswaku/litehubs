@@ -41,7 +41,7 @@ export default function TrainingsScreen() {
     const [label, tone] = late ? ["En retard", "bad" as Tone] : STATUS[item.status] ?? [item.status, "muted" as Tone];
     const pct = Math.max(0, Math.min(100, Math.round(item.progressPercent ?? 0)));
     return (
-      <Pressable key={item.id} onPress={() => router.push({ pathname: "/web", params: { path: `my-trainings/${item.id}`, title: item.course.name } })}
+      <Pressable key={item.id} onPress={() => router.push({ pathname: "/me/training/[id]", params: { id: item.id } })}
         style={({ pressed }) => ({ backgroundColor: pressed ? "#eef2ee" : COLORS.card, borderRadius: 16, borderWidth: 1, borderColor: late ? COLORS.bad : COLORS.line, padding: 14, gap: 8 })}>
         <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
           <Pill tone={tone}>{label}</Pill>
