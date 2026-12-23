@@ -1,7 +1,7 @@
 /** One checklist: answer each point with big buttons, then finish. */
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { OfflineError, useAuth } from "@/lib/auth";
 import { cached, useOutbox } from "@/lib/outbox";
@@ -13,7 +13,7 @@ import { errorText, num } from "@/lib/format";
 import { Banner, Button, Card, styles } from "@/components/ui";
 import { Loading, Pill } from "@/components/form";
 
-type Item = { id: string; position: number; prompt: string; responseType: "boolean" | "number" | "text" | "choice" | "photo"; unit: string | null; isRequired: boolean; guidance?: string | null;
+type Item = { id: string; position: number; prompt: string; responseType: "boolean" | "number" | "text" | "choice" | "photo" | "record"; unit: string | null; isRequired: boolean; guidance?: string | null; recordModule?: "poultry" | "pigs" | "agriculture" | null; recordResource?: string | null;
   booleanValue?: boolean | null; numberValue?: string | number | null; textValue?: string | null; passed?: boolean | null; comment?: string | null };
 type Run = { id: string; templateName?: string; siteName?: string | null; workDate: string; status: string; items?: Item[] };
 
@@ -37,7 +37,7 @@ export default function RunScreen() {
       setError(cause instanceof OfflineError ? "Pas de réseau." : errorText(cause));
     }
   }, [api, org, orgSlug, runId]);
-  useEffect(() => { void load(); }, [load]);
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   const answer = async (item: Item, body: Record<string, unknown>) => {
     setRun((current) => current && { ...current, items: current.items?.map((entry) => (entry.id === item.id ? { ...entry, ...body } as Item : entry)) });
@@ -78,7 +78,9 @@ export default function RunScreen() {
           {message ? <Banner tone="warn"><Text style={{ color: COLORS.ink }}>{message}</Text></Banner> : null}
           {!run && !error ? <Loading /> : null}
           {run && locked ? <Banner tone="good"><Text style={{ color: COLORS.ink, fontWeight: "700" }}>Liste terminée.</Text></Banner> : null}
-          {items.map((item, index) => <ItemCard key={item.id} item={item} index={index + 1} locked={locked} onAnswer={(body) => void answer(item, body)} />)}
+          {items.map((item, index) => item.responseType === "record"
+            ? <RecordItem key={item.id} item={item} index={index + 1} locked={locked} onAnswer={(body) => void answer(item, body)} />
+            : <ItemCard key={item.id} item={item} index={index + 1} locked={locked} onAnswer={(body) => void answer(item, body)} />)}
           {run && !locked ? (
             <>
               <Text style={[styles.soft, { textAlign: "center" }]}>{missing ? `Encore ${missing} point(s) obligatoire(s).` : "Tous les points obligatoires sont faits."}</Text>
@@ -132,6 +134,51 @@ function ItemCard({ item, index, locked, onAnswer }: { item: Item; index: number
         <TextInput editable={!locked} value={comment} onChangeText={setComment} onEndEditing={() => answered && send(Boolean(item.passed))} placeholder="Commentaire (qu’est-ce qui ne va pas ?)" multiline
           style={[styles.input, { minHeight: 70, textAlignVertical: "top", paddingTop: 10, fontSize: 15 }]} />
       ) : null}
+    </Card>
+  );
+}
+
+const RECORD_NAMES: Record<string, string> = {
+  "daily-records": "Comptage", mortality: "Mortalité", feed: "Aliment", water: "Eau", eggs: "Œufs", weights: "Poids", health: "Santé",
+  vaccinations: "Vaccination", treatments: "Traitement", sanitation: "Assainissement", biosecurity: "Biosécurité", losses: "Perte",
+  movements: "Mouvement", breeding: "Reproduction", farrowing: "Mise bas", piglets: "Porcelets", quarantine: "Quarantaine", veterinary: "Vétérinaire",
+  operations: "Travaux", irrigation: "Irrigation", fertilizer: "Fertilisation", pesticides: "Traitement phyto", scouting: "Observation", weather: "Météo", harvest: "Récolte",
+};
+const MODULE_NAMES = { poultry: "Volailles", pigs: "Porcs", agriculture: "Agriculture" } as const;
+
+/** A farm-record point: the value goes to the register; it ticks itself once recorded. */
+function RecordItem({ item, index, locked, onAnswer }: { item: Item; index: number; locked: boolean; onAnswer: (body: Record<string, unknown>) => void }) {
+  const router = useRouter();
+  const done = Boolean(item.textValue);
+  const module = item.recordModule ?? "poultry";
+  const resource = item.recordResource ?? "";
+  const nativePoultry = module === "poultry" && ["mortality", "feed", "water", "eggs"].includes(resource);
+  const open = () => nativePoultry
+    ? router.push("/poultry")
+    : router.push({ pathname: "/web", params: { path: `${module}?record=${resource}`, title: MODULE_NAMES[module] } });
+  return (
+    <Card style={{ gap: 10, borderColor: done ? COLORS.good : COLORS.line }}>
+      <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
+        <Text style={{ fontWeight: "800", color: COLORS.muted }}>{index}.</Text>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ fontSize: 16, fontWeight: "700", color: COLORS.ink }}>{item.prompt}{item.isRequired ? " *" : ""}</Text>
+          <Text style={styles.soft}>Registre {MODULE_NAMES[module]} · {RECORD_NAMES[resource] ?? resource}</Text>
+        </View>
+        {done ? <Pill tone="good">OK</Pill> : null}
+      </View>
+      {item.guidance ? <Text style={styles.soft}>{item.guidance}</Text> : null}
+      {done ? <Text style={{ color: COLORS.good, fontWeight: "700" }}>✓ {item.textValue}</Text> : !locked ? (
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          <Pressable onPress={open} style={{ flex: 1, minHeight: 50, borderRadius: 14, backgroundColor: COLORS.brand, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6 }}>
+            <Ionicons name="create-outline" size={20} color="#fff" />
+            <Text style={{ color: "#fff", fontWeight: "800" }}>Saisir</Text>
+          </Pressable>
+          <Pressable onPress={() => onAnswer({ textValue: "Rien à signaler", passed: true, comment: null })} style={{ flex: 1, minHeight: 50, borderRadius: 14, borderWidth: 1.5, borderColor: COLORS.line, alignItems: "center", justifyContent: "center" }}>
+            <Text style={{ fontWeight: "800", color: COLORS.ink }}>Rien à signaler</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {!done && !locked ? <Text style={styles.soft}>Déjà saisi ailleurs ? Il se coche tout seul en revenant ici.</Text> : null}
     </Card>
   );
 }
