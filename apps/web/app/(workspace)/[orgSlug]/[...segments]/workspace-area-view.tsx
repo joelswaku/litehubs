@@ -16,6 +16,7 @@ import { PoultryArea } from "./poultry-area";
 import { PigsArea } from "./pigs-area";
 import { AlertsArea } from "./alerts-area";
 import { PatrolsArea } from "@/components/patrols/supervisor-area";
+import { DevicesArea } from "@/components/devices/devices-area";
 import { MyPatrolArea, PatrolScanArea } from "@/components/patrols/guard-screens";
 import { ApprovalsControlArea } from "./approvals-control-area";
 import { DailyWorkArea } from "./daily-work-area";
@@ -160,6 +161,7 @@ export function WorkspaceAreaView({
     );
   if (path === "/alerts") return <AlertsArea orgSlug={orgSlug} />;
   if (path === "/patrols") return <PatrolsArea orgSlug={orgSlug} />;
+  if (path === "/devices") return <DevicesArea orgSlug={orgSlug} />;
   if (path === "/my-patrol") return <MyPatrolArea orgSlug={orgSlug} />;
   if (path.startsWith("/patrol-scan/"))
     return <PatrolScanArea orgSlug={orgSlug} code={path.slice("/patrol-scan/".length).split("/")[0] ?? ""} />;

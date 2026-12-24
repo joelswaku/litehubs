@@ -73,6 +73,10 @@ const schema = z
     // temporarily so existing local .env files keep working.
     // Meta (Facebook Page + Instagram): an app created by the company in
     // developers.facebook.com.  Without these the social module stays off.
+    // Android Management API (company phones). The service-account key JSON
+    // (raw or base64) is set in Railway by the owner, never committed.
+    GOOGLE_AMAPI_PROJECT_ID: z.string().trim().min(1).optional(),
+    GOOGLE_AMAPI_SERVICE_ACCOUNT: z.string().trim().min(1).optional(),
     META_APP_ID: z.string().trim().min(1).optional(),
     META_APP_SECRET: z.string().trim().min(1).optional(),
     META_WEBHOOK_VERIFY_TOKEN: z.string().trim().min(8).optional(),
@@ -264,6 +268,11 @@ export const env = {
     imageQuality: config.OPENAI_IMAGE_QUALITY,
     dailyRequestLimit:
       config.AI_DAILY_REQUEST_LIMIT ?? config.AI_DAILY_REQUEST_LIMITE ?? 20,
+  },
+  amapi: {
+    enabled: Boolean(config.GOOGLE_AMAPI_PROJECT_ID && config.GOOGLE_AMAPI_SERVICE_ACCOUNT),
+    projectId: config.GOOGLE_AMAPI_PROJECT_ID,
+    serviceAccount: config.GOOGLE_AMAPI_SERVICE_ACCOUNT,
   },
   meta: {
     enabled: Boolean(config.META_APP_ID && config.META_APP_SECRET && config.META_WEBHOOK_VERIFY_TOKEN),

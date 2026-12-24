@@ -35,6 +35,7 @@ import {
   Settings,
   ShieldCheck,
   Nfc,
+  Smartphone,
   ShoppingCart,
   Share2,
   ShoppingBag,
@@ -501,6 +502,13 @@ export const WORKSPACE_NAV: NavGroup[] = [
         path: "/patrols",
         icon: Nfc,
         permission: "patrols.read",
+      },
+      {
+        label: "Company devices",
+        parentPath: "/security",
+        path: "/devices",
+        icon: Smartphone,
+        permission: ["devices.read", "devices.manage"],
       },
       {
         label: "Documents",
