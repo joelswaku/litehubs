@@ -52,6 +52,10 @@ const nextConfig: NextConfig = {
           // A workspace URL contains a customer's slug; keep it out of
           // third-party referers.
           { key: "X-DNS-Prefetch-Control", value: "off" },
+          // HTTPS only for a year once a browser has seen the site in production.
+          ...(process.env.NODE_ENV === "production"
+            ? [{ key: "Strict-Transport-Security", value: "max-age=31536000" }]
+            : []),
         ],
       },
       {
