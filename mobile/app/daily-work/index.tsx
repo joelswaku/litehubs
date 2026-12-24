@@ -3,9 +3,8 @@ import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { Stack, useFocusEffect, useRouter } from "expo-router";
 import { OfflineError, useAuth } from "@/lib/auth";
-import { cached, readCache, useOutbox, writeCache } from "@/lib/outbox";
+import { cached, useOutbox } from "@/lib/outbox";
 import { keys } from "@/lib/prefetch";
-import * as Crypto from "expo-crypto";
 import { COLORS } from "@/lib/config";
 import { useLayout } from "@/lib/layout";
 import { KeyboardSafe } from "@/lib/keyboard";
@@ -66,27 +65,11 @@ export default function DailyWorkScreen() {
       setPicking(false);
       router.push({ pathname: "/daily-work/[runId]", params: { runId: result.run.id } });
     } catch (cause) {
-      if (cause instanceof OfflineError) { await startOffline(template); return; }
+      if (cause instanceof OfflineError) { setError("Pas de réseau : rien n’a été enregistré. Réessayez quand le réseau revient."); return; }
       setError(errorText(cause));
     } finally {
       setBusy(null);
     }
-  };
-  /** Without network: the list is made on the phone with its own id and sent later, before its answers. */
-  const startOffline = async (template: Template) => {
-    const o = orgSlug ?? "";
-    const dayKey = keys.dailyWork(o, day);
-    const saved = await readCache<{ overview: Overview; runs: Run[]; templates: Template[] }>(dayKey);
-    const already = saved?.runs.find((run) => (run as Run & { templateId?: string }).templateId === template.id || (run.templateName === template.name && run.status === "in_progress"));
-    if (already) { setPicking(false); router.push({ pathname: "/daily-work/[runId]", params: { runId: already.id } }); return; }
-    if (!template.items?.length) { setError("Pas de réseau, et les points de cette liste n’ont pas été téléchargés."); return; }
-    const id = Crypto.randomUUID();
-    await add({ id: newId(), kind: "record", label: `Liste — ${template.name}`, path: org("daily-work/runs"), body: { id, templateId: template.id, workDate: day } });
-    const run = { id, templateId: template.id, templateName: template.name, siteName: template.siteName ?? null, workDate: day, status: "in_progress" as const, itemsTotal: template.items.length, itemsCompleted: 0, itemsFailed: 0, items: template.items };
-    await writeCache(keys.dailyRun(o, id), { run });
-    if (saved) await writeCache(dayKey, { ...saved, runs: [run, ...saved.runs] });
-    setPicking(false);
-    router.push({ pathname: "/daily-work/[runId]", params: { runId: id } });
   };
   const sendReport = async () => {
     const body = { workDate: day, reportLevel: "employee", summary: summary.trim(), workDone: workDone.trim() || null, problems: problems.trim() || null, helpNeeded: helpNeeded.trim() || null, status: "submitted" };
@@ -97,10 +80,7 @@ export default function DailyWorkScreen() {
       setMessage("Rapport envoyé à votre responsable.");
       void load();
     } catch (cause) {
-      if (cause instanceof OfflineError) {
-        await add({ id: sendKey0, kind: "report", label: `Rapport du ${day}`, path: org("daily-work/reports"), body });
-        setMessage("Pas de réseau : rapport gardé sur le téléphone, envoyé au retour du réseau.");
-      } else { setError(errorText(cause)); void buzz.error(); setBusy(null); return; }
+      if (cause instanceof OfflineError) { setError("Pas de réseau : rien n’a été enregistré. Réessayez quand le réseau revient."); return; } else { setError(errorText(cause)); void buzz.error(); setBusy(null); return; }
     }
     void buzz.ok();
     setReporting(false);
@@ -115,11 +95,7 @@ export default function DailyWorkScreen() {
       void buzz.ok();
       void load();
     } catch (cause) {
-      if (cause instanceof OfflineError) {
-        await add({ id: sendKey1, kind: "record", label: "Passation confirmée", path: org(`daily-work/handovers/${handover.id}/acknowledge`), body: {} });
-        void buzz.ok();
-        setMessage("Pas de réseau : la confirmation partira au retour du réseau.");
-      } else setError(errorText(cause));
+      if (cause instanceof OfflineError) { setError("Pas de réseau : rien n’a été enregistré. Réessayez quand le réseau revient."); return; } else setError(errorText(cause));
     } finally {
       setBusy(null);
     }

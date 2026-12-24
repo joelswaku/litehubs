@@ -1,7 +1,6 @@
 /**
- * Files kept on the phone (PDFs, training videos, images, documents) so they
- * open without network. An index in memory answers "is it here?" at once,
- * so screens can pick the local copy while rendering.
+ * Documents opened from the app (PDFs) and the clean-up of anything older
+ * versions kept on the phone. LiteHubs works online only: no file is kept.
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as FileSystem from "expo-file-system/legacy";
@@ -9,53 +8,24 @@ import * as Sharing from "expo-sharing";
 
 const DIR = `${FileSystem.documentDirectory ?? ""}offline/`;
 const INDEX = "lh.files.index";
-type Entry = { uri: string; savedAt: string; mime?: string };
-let index: Record<string, Entry> = {};
-let loaded: Promise<void> | null = null;
-
-export function loadFileIndex() {
-  if (!loaded) loaded = AsyncStorage.getItem(INDEX).then((value) => { index = value ? JSON.parse(value) : {}; }).catch(() => {});
-  return loaded;
-}
-void loadFileIndex();
-const saveIndex = () => AsyncStorage.setItem(INDEX, JSON.stringify(index));
 const safe = (key: string) => key.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(-150);
 
-/** The local copy of a file, if it was downloaded (synchronous). */
-export const localFile = (key: string) => index[key]?.uri ?? null;
+/** Online only: no file is kept for later use. */
+export const localFile = (_key: string): string | null => null;
 
-/** Downloads (or refreshes) a file to the phone; returns its local address. */
-export async function keepOnPhone(url: string, key: string, headers: Record<string, string>, mime?: string) {
-  await loadFileIndex();
-  await FileSystem.makeDirectoryAsync(DIR, { intermediates: true }).catch(() => {});
-  const target = `${DIR}${safe(key)}`;
-  const temporary = `${target}.part`;
-  const result = await FileSystem.downloadAsync(url, temporary, { headers });
-  if (result.status < 200 || result.status >= 300) {
-    await FileSystem.deleteAsync(temporary, { idempotent: true });
-    throw new Error(`Téléchargement impossible (${result.status})`);
-  }
-  await FileSystem.deleteAsync(target, { idempotent: true });
-  await FileSystem.moveAsync({ from: temporary, to: target });
-  index[key] = { uri: target, savedAt: new Date().toISOString(), mime: mime ?? result.headers["Content-Type"] ?? result.headers["content-type"] };
-  await saveIndex();
-  return target;
-}
-
-/** Opens a downloaded file with the phone's viewer (PDF reader, etc.). */
-export async function openOnPhone(key: string) {
-  const entry = index[key];
-  if (!entry) return false;
-  await Sharing.shareAsync(entry.uri, { mimeType: entry.mime ?? "application/pdf", dialogTitle: "Ouvrir le document" });
-  return true;
-}
-
-/** Online: fresh copy then open. Offline: the copy already on the phone. */
+/**
+ * Opens a protected document (PDF…) with the phone's viewer. It is fetched
+ * now (network needed) into a temporary file, never kept for offline use.
+ */
 export async function openDocument(url: string, key: string, headers: Record<string, string>, online: boolean) {
-  if (online) {
-    try { await keepOnPhone(url, key, headers); } catch (cause) { if (!localFile(key)) throw cause; }
+  if (!online) throw new Error("Pas de réseau : le document ne peut pas être ouvert. Réessayez quand le réseau revient.");
+  const target = `${FileSystem.cacheDirectory ?? ""}${safe(key)}`;
+  const result = await FileSystem.downloadAsync(url, target, { headers });
+  if (result.status < 200 || result.status >= 300) {
+    await FileSystem.deleteAsync(target, { idempotent: true });
+    throw new Error(`Ouverture impossible (${result.status})`);
   }
-  if (!(await openOnPhone(key))) throw new Error("Pas de réseau, et ce document n’a pas encore été téléchargé sur ce téléphone.");
+  await Sharing.shareAsync(target, { mimeType: result.headers["Content-Type"] ?? result.headers["content-type"] ?? "application/pdf", dialogTitle: "Ouvrir le document" });
 }
 
 /**
@@ -66,8 +36,7 @@ export async function openDocument(url: string, key: string, headers: Record<str
  */
 export async function wipeOfflineData() {
   const keys = await AsyncStorage.getAllKeys().catch(() => [] as readonly string[]);
-  await AsyncStorage.multiRemove(keys.filter((key) => key.startsWith("lh.cache.") || key.startsWith("lh.warm.") || key === INDEX)).catch(() => {});
-  index = {};
+  await AsyncStorage.multiRemove(keys.filter((key) => key.startsWith("lh.cache.") || key.startsWith("lh.warm.") || key.startsWith("lh.patrol.offline.") || key === INDEX)).catch(() => {});
   await FileSystem.deleteAsync(DIR, { idempotent: true }).catch(() => {});
 }
 const LAST_USER = "lh.offline.user";
@@ -78,13 +47,3 @@ export async function offlineDataFor(userId: string) {
   if (previous !== userId) await AsyncStorage.setItem(LAST_USER, userId).catch(() => {});
 }
 
-/** Space used by downloaded files, for the profile screen. */
-export async function offlineFilesSize() {
-  await loadFileIndex();
-  let total = 0;
-  for (const entry of Object.values(index)) {
-    const info = await FileSystem.getInfoAsync(entry.uri).catch(() => null);
-    if (info?.exists && "size" in info) total += info.size ?? 0;
-  }
-  return { count: Object.keys(index).length, bytes: total };
-}

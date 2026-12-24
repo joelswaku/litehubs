@@ -77,7 +77,10 @@ function writeQueue(orgSlug: string, state: QueueState): void {
 export function isOfflinePoultryResource(
   resource: PoultryResource,
 ): resource is OfflinePoultryResource {
-  return resource === "eggs" || resource === "mortality" || resource === "feed";
+  // LiteHubs works online only: nothing new is queued in the browser.
+  // Entries left by an older version are still sent by the sync below.
+  void resource;
+  return false;
 }
 
 export function newOfflinePoultrySyncKey(): string {

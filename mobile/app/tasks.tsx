@@ -1,4 +1,4 @@
-/** Mes tâches — what I must do, with a one-tap status update (kept offline, sent later). */
+/** Mes tâches — what I must do, with a one-tap status update (network needed). */
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { Stack, useFocusEffect, useRouter } from "expo-router";
@@ -86,11 +86,7 @@ export default function TasksScreen() {
       void buzz.ok();
       void load();
     } catch (cause) {
-      if (cause instanceof OfflineError) {
-        await add({ id: sendKey, kind: "update", method: "PATCH", label: `Tâche — ${task.title}`, path: org(`my-tasks/${task.id}`), body });
-        setTasks((list) => list?.map((item) => (item.id === task.id ? { ...item, ...body, status: status as Task["status"] } : item)) ?? null);
-        setSaved("Pas de réseau : gardé sur le téléphone, envoyé au retour du réseau.");
-      } else { setSaved(null); setError(errorText(cause)); void buzz.error(); }
+      if (cause instanceof OfflineError) { setError("Pas de réseau : rien n’a été enregistré. Réessayez quand le réseau revient."); return; } else { setSaved(null); setError(errorText(cause)); void buzz.error(); }
     } finally {
       setBusy(false);
     }

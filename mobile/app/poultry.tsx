@@ -128,7 +128,7 @@ export default function PoultryScreen() {
         await api("POST", item.path, item.body, { idempotencyKey: sendKey });
         sent += 1;
       } catch (cause) {
-        if (cause instanceof OfflineError) { await add({ id: sendKey, kind: "record", label: item.label, path: item.path, body: item.body }); queued += 1; }
+        if (cause instanceof OfflineError) { problems.push(`${item.label} — Pas de réseau, non enregistré.`); }
         else problems.push(`${item.label} — ${cause instanceof Error ? cause.message : String(cause)}`);
       }
     }
@@ -136,7 +136,7 @@ export default function PoultryScreen() {
     if (problems.length) { void buzz.error(); setError(problems.join("\n")); }
     else { setError(null); void buzz.ok(); }
     if (sent || queued) {
-      setDone(queued ? `Gardé sur le téléphone (${queued}) — envoyé au retour du réseau.` : "Enregistré ✓");
+      setDone("Enregistré ✓");
       reset();
     }
   };
@@ -148,7 +148,7 @@ export default function PoultryScreen() {
       ) : undefined }} />
       <KeyboardSafe>
       <ScrollView contentContainerStyle={[{ padding: 16, gap: 14, paddingBottom: 48 }, layout.content]} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
-        {!online || savedAt ? <Banner tone="warn"><Text style={{ color: COLORS.ink }}><Text style={{ fontWeight: "800" }}>Hors connexion. </Text>La saisie est gardée sur le téléphone{pending.length ? ` (${pending.length} en attente)` : ""}.</Text></Banner> : null}
+        {!online || savedAt ? <Banner tone="warn"><Text style={{ color: COLORS.ink }}><Text style={{ fontWeight: "800" }}>Pas de réseau. </Text>Rien ne peut être enregistré pour l’instant : attendez le retour du réseau.</Text></Banner> : null}
         {error ? <Banner tone="bad"><Text style={{ color: COLORS.bad }}>{error}</Text></Banner> : null}
         {done ? <Banner tone="good"><Text style={{ color: COLORS.ink, fontWeight: "700" }}>{done}</Text></Banner> : null}
 

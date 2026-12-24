@@ -48,10 +48,7 @@ export default function ContractsScreen() {
         void buzz.ok();
         void load();
       } catch (cause) {
-        if (cause instanceof OfflineError) {
-          await add({ id: sendKey, kind: "update", method: "PATCH", label: `Signature — ${contract.title}`, path: org(`my-contracts/${contract.id}/sign`), body: { acknowledged: true } });
-          void buzz.ok();
-        } else setError(errorText(cause));
+        if (cause instanceof OfflineError) { setError("Pas de réseau : rien n’a été enregistré. Réessayez quand le réseau revient."); return; } else setError(errorText(cause));
       } finally {
         setBusy(null);
       }

@@ -164,13 +164,7 @@ function SheetForm({ kind, profile, run, onClose }: { kind: "start" | "return"; 
         onClose("Retour enregistré. Merci !");
       }
     } catch (cause) {
-      if (cause instanceof OfflineError) {
-        if (kind === "start") await add({ id: sendKey0, kind: "record", label: `Départ — ${profile.assetName}`, path: org("my-fleet/runs/start"), body: startBody });
-        else if (run) await add({ id: sendKey1, kind: "update", method: "PATCH", label: `Retour — ${profile.assetName}`, path: org(`my-fleet/runs/${run.id}/return`), body: returnBody });
-        void buzz.ok();
-        onClose("Pas de réseau : la fiche est gardée sur le téléphone et partira toute seule.");
-        return;
-      }
+      if (cause instanceof OfflineError) { setError("Pas de réseau : rien n’a été enregistré. Réessayez quand le réseau revient."); void buzz.error(); return; }
       void buzz.error();
       setError(errorText(cause));
     } finally {

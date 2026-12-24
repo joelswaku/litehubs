@@ -49,8 +49,8 @@ export default function Home() {
       </View>
       {!online ? (
         <Banner tone="warn">
-          <Text style={{ color: COLORS.warn, fontWeight: "700" }}>Hors connexion</Text>
-          <Text style={{ color: COLORS.ink, marginTop: 2 }}>Les rondes et signalements sont gardés sur le téléphone et envoyés au retour du réseau.</Text>
+          <Text style={{ color: COLORS.warn, fontWeight: "700" }}>Pas de réseau</Text>
+          <Text style={{ color: COLORS.ink, marginTop: 2 }}>LiteHubs fonctionne seulement avec du réseau : rien ne peut être enregistré pour l’instant.</Text>
         </Banner>
       ) : null}
       {pending.length || failed.length ? (

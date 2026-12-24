@@ -31,7 +31,8 @@ export default function NotificationsScreen() {
   const { api, org, orgSlug } = useAuth();
   const { add } = useOutbox();
   // Read without network: remembered and sent later.
-  const markLater = (path: string) => (cause: unknown) => { if (cause instanceof OfflineError) void add({ id: newId(), kind: "update", method: "PATCH", label: "Notification lue", path, body: {} }); };
+  // Online only: a failed "read" mark is simply tried again next time.
+  const markLater = (_path: string) => (_cause: unknown) => null;
   const router = useRouter();
   const layout = useLayout();
   const insets = useSafeAreaInsets();

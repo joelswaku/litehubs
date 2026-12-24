@@ -69,7 +69,10 @@ function writeQueue(orgSlug: string, state: QueueState) {
 }
 
 export function isOfflinePigResource(resource: PigResource): resource is OfflinePigResource {
-  return resource === "daily-records" || resource === "mortality" || resource === "feed";
+  // LiteHubs works online only: nothing new is queued in the browser.
+  // Entries left by an older version are still sent by the sync below.
+  void resource;
+  return false;
 }
 
 export function newOfflinePigSyncKey(): string {

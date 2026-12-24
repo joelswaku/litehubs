@@ -4,7 +4,7 @@ import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "re
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { OfflineError, useAuth } from "@/lib/auth";
-import { cached, readCache, useOutbox, writeCache } from "@/lib/outbox";
+import { cached, useOutbox } from "@/lib/outbox";
 import { keys } from "@/lib/prefetch";
 import { COLORS } from "@/lib/config";
 import { useLayout } from "@/lib/layout";
@@ -34,16 +34,7 @@ export default function RunScreen() {
   const load = useCallback(async () => {
     try {
       const result = await cached(keys.dailyRun(orgSlug ?? "", String(runId)), () => api<{ run: Run }>("GET", org(`daily-work/runs/${runId}`)));
-      let current = result.data.run;
-      if (result.offline) {
-        // Answers given offline are still waiting on the phone: show them.
-        const prefix = org(`daily-work/runs/${runId}/items/`);
-        for (const item of pendingRef.current.filter((entry) => entry.path.startsWith(prefix))) {
-          const itemId = item.path.slice(prefix.length).split("/")[0];
-          current = { ...current, items: current.items?.map((entry) => (entry.id === itemId ? { ...entry, ...item.body } as Item : entry)) };
-        }
-        if (pendingRef.current.some((entry) => entry.path === org(`daily-work/runs/${runId}/complete`))) current = { ...current, status: "completed" };
-      }
+      const current = result.data.run;
       setRun(current);
       setError(null);
     } catch (cause) {
@@ -60,10 +51,7 @@ export default function RunScreen() {
       await api("PUT", path, body, { idempotencyKey: sendKey0 });
       void buzz.ok();
     } catch (cause) {
-      if (cause instanceof OfflineError) {
-        await add({ id: sendKey0, kind: "update", method: "PUT", label: `Liste — ${item.prompt.slice(0, 40)}`, path, body });
-        setMessage("Hors connexion : réponses gardées sur le téléphone.");
-      } else { setError(errorText(cause)); void buzz.error(); void load(); }
+      if (cause instanceof OfflineError) { setError("Pas de réseau : rien n’a été enregistré. Réessayez quand le réseau revient."); void load(); return; } else { setError(errorText(cause)); void buzz.error(); void load(); }
     }
   };
   const finish = async () => {
@@ -74,16 +62,7 @@ export default function RunScreen() {
       void buzz.ok();
       router.back();
     } catch (cause) {
-      if (cause instanceof OfflineError) {
-        // Sent after the answers (same queue, same order).
-        await add({ id: sendKey1, kind: "record", label: `Liste terminée — ${run?.templateName ?? ""}`, path: org(`daily-work/runs/${runId}/complete`), body: {} });
-        const key = keys.dailyRun(orgSlug ?? "", String(runId));
-        const saved = await readCache<{ run: Run }>(key);
-        if (saved) await writeCache(key, { run: { ...saved.run, status: "completed" } });
-        void buzz.ok();
-        router.back();
-        return;
-      }
+      if (cause instanceof OfflineError) { setError("Pas de réseau : rien n’a été enregistré. Réessayez quand le réseau revient."); void buzz.error(); return; }
       setError(errorText(cause));
       void buzz.error();
     } finally {

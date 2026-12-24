@@ -119,8 +119,8 @@ export default function PatrolScreen() {
     <ScrollView contentContainerStyle={[{ padding: 16, gap: 14, paddingBottom: 48 }, layout.content]} refreshControl={<RefreshControl refreshing={false} onRefresh={() => { void flush(); void load(); }} />}>
       {!online || savedAt ? (
         <Banner tone="warn">
-          <Text style={{ fontWeight: "700", color: COLORS.warn }}>Hors connexion</Text>
-          <Text style={{ color: COLORS.ink }}>Les scans sont gardés sur le téléphone{scansPending ? ` (${scansPending} en attente)` : ""} et envoyés au retour du réseau.</Text>
+          <Text style={{ fontWeight: "700", color: COLORS.warn }}>Pas de réseau</Text>
+          <Text style={{ color: COLORS.ink }}>Les scans ne peuvent pas être enregistrés sans réseau. Attendez le retour du réseau.</Text>
         </Banner>
       ) : scansPending ? <Banner tone="info"><Text style={{ color: COLORS.ink }}>{scansPending} scan(s) en cours d’envoi…</Text></Banner> : null}
       {error ? <Banner tone="bad"><Text style={{ color: COLORS.bad }}>{error}</Text></Banner> : null}
@@ -219,10 +219,7 @@ function ReportSheet({ open, onClose, checkpoints, defaultId }: { open: boolean;
       await api("POST", org("patrols/reports"), body, { idempotencyKey: sendKey });
       setSent(severity === "info" ? "Enregistré." : "Envoyé : votre responsable est prévenu.");
     } catch (cause) {
-      if (cause instanceof OfflineError) {
-        await add({ id: sendKey, kind: "report", label: `Signalement — ${description.trim().slice(0, 40)}`, path: org("patrols/reports"), body });
-        setSent("Pas de réseau : gardé sur le téléphone, envoyé au retour du réseau.");
-      } else Alert.alert("Erreur", cause instanceof ApiError ? cause.message : String(cause));
+      if (cause instanceof OfflineError) { Alert.alert("Pas de réseau", "Rien n’a été envoyé. Réessayez quand le réseau revient."); return; } else Alert.alert("Erreur", cause instanceof ApiError ? cause.message : String(cause));
     } finally {
       setBusy(false);
       void buzz.ok();

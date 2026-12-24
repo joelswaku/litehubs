@@ -63,13 +63,7 @@ export default function AccountScreen() {
       setMessage("Règlement signé. Merci !");
       void buzz.ok();
     } catch (cause) {
-      if (cause instanceof OfflineError) {
-        await add({ id: sendKey, kind: "record", label: "Signature du règlement intérieur", path: org("company-rules/my-acknowledgement"), body });
-        setRules({ ...rules, acknowledgement: { method: "electronic", signedName: name.trim(), signedAt: new Date().toISOString() } });
-        setReading(false);
-        setMessage("Pas de réseau : votre signature est gardée sur le téléphone et partira toute seule.");
-        void buzz.ok();
-      } else {
+      if (cause instanceof OfflineError) { setProblem("Pas de réseau : rien n’a été enregistré. Réessayez quand le réseau revient."); void buzz.error(); return; } else {
         setProblem(errorText(cause));
         void buzz.error();
       }

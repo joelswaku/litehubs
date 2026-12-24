@@ -1,4 +1,4 @@
-/** Mes présences — clock in / out in one tap (kept offline), and my history. */
+/** Mes présences — clock in / out in one tap (network needed), and my history. */
 import { useState } from "react";
 import { RefreshControl, ScrollView, Text, View } from "react-native";
 import { Stack } from "expo-router";
@@ -48,11 +48,7 @@ export default function AttendanceScreen() {
       void buzz.ok();
       void reload();
     } catch (cause) {
-      if (cause instanceof OfflineError) {
-        await add({ id: sendKey, kind: "record", label: direction === "in" ? "Pointage arrivée" : "Pointage départ", path, body });
-        setMessage(`Pas de réseau : pointage de ${hour(occurredAt)} gardé sur le téléphone, envoyé au retour du réseau.`);
-        void buzz.ok();
-      } else { setProblem(errorText(cause)); void buzz.error(); setBusy(false); return; }
+      if (cause instanceof OfflineError) { setProblem("Pas de réseau : rien n’a été enregistré. Réessayez quand le réseau revient."); void buzz.error(); return; } else { setProblem(errorText(cause)); void buzz.error(); setBusy(false); return; }
     }
     setLocal((current) => ({ ...current, [direction]: occurredAt }));
     setBusy(false);

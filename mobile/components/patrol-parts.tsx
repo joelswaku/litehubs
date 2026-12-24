@@ -24,7 +24,7 @@ export function Outcome({ outcome }: { outcome: ScanOutcome | null }) {
           <Ionicons name="cloud-offline" size={26} color="#3730a3" />
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 18, fontWeight: "800", color: COLORS.ink }}>{outcome.checkpoint?.name ?? "Point scanné"}</Text>
-            <Text style={styles.soft}>Gardé sur le téléphone à {time(outcome.at)} — envoyé au retour du réseau.</Text>
+            <Text style={styles.soft}>Scan du {time(outcome.at)}.</Text>
           </View>
         </View>
       </Banner>

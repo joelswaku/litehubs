@@ -16,7 +16,7 @@ import { buzz, newId } from "@/lib/device";
 import { errorText, shortDay } from "@/lib/format";
 import { Banner, Button, styles } from "@/components/ui";
 import { Loading, Pill } from "@/components/form";
-import { localFile, openDocument } from "@/lib/offline-files";
+import { openDocument } from "@/lib/offline-files";
 import { trainingMediaKey } from "@/lib/prefetch";
 import { blockDone, LessonBlock, type Block, type Ctx, type QuizResult } from "@/components/training/blocks";
 
@@ -105,10 +105,7 @@ export default function TrainingPlayer() {
       reloadSoon();
       return result;
     } catch (cause) {
-      if (cause instanceof OfflineError && body.action !== "interaction") {
-        await add({ id: sendKey0, kind: "update", method: "PATCH", label: `Formation — ${block.title ?? block.type}`, path, body });
-        return null;
-      }
+      if (cause instanceof OfflineError && body.action !== "interaction") { setError("Pas de réseau : votre avancement n’a pas été enregistré. Réessayez avec du réseau."); return null; }
       if (!(cause instanceof OfflineError)) setError(errorText(cause));
       return null;
     }
@@ -123,8 +120,7 @@ export default function TrainingPlayer() {
     media: (block, documentId) => {
       if (!documentId && !block.documentId) return null;
       // The copy downloaded on the phone first: works without network.
-      return localFile(trainingMediaKey(orgSlug ?? "", String(id), block.id, documentId ?? null))
-        ?? `${API_URL}/${org(`${base}/blocks/${block.id}/content`)}${documentId ? `?documentId=${encodeURIComponent(documentId)}` : ""}`;
+      return `${API_URL}/${org(`${base}/blocks/${block.id}/content`)}${documentId ? `?documentId=${encodeURIComponent(documentId)}` : ""}`;
     },
     progress,
     quiz: async (block, answers) => {
@@ -135,10 +131,7 @@ export default function TrainingPlayer() {
         reloadSoon();
         return result;
       } catch (cause) {
-        if (cause instanceof OfflineError) {
-          await add({ id: sendKey1, kind: "record", label: `Évaluation — ${block.title ?? "quiz"}`, path: org(`${base}/blocks/${block.id}/quiz-attempts`), body: { answers } });
-          setError("Pas de réseau : vos réponses sont gardées. La note arrivera au retour du réseau.");
-        } else setError(errorText(cause));
+        if (cause instanceof OfflineError) { setError("Pas de réseau : rien n’a été enregistré. Réessayez quand le réseau revient."); return null; } else setError(errorText(cause));
         return null;
       }
     },

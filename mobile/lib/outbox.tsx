@@ -1,13 +1,14 @@
 /**
- * Work done without network is kept on the phone and sent as soon as the
- * network is back (patrol scans, reports). Each item keeps the moment it was
- * made; the server records it once even if it is sent twice.
+ * LiteHubs works online only: nothing new is kept on the phone.
+ * This provider only (1) sends entries that older versions of the app had kept
+ * before the update, then forgets them, and (2) clears every saved page and
+ * file left by those versions. `add` refuses: there is no offline queue any more.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
 import { ApiError, OfflineError, useAuth } from "./auth";
-import { getDeviceMode } from "./device-mode";
+import { wipeOfflineData } from "./offline-files";
 
 export type OutboxItem = {
   id: string;
@@ -84,9 +85,12 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(timer);
   }, [flush]);
 
-  const add = useCallback(async (item: Omit<OutboxItem, "createdAt">) => {
-    await save([...itemsRef.current, { ...item, createdAt: new Date().toISOString() }]);
-  }, [save]);
+  // No offline queue: an action without network is refused on the screen.
+  const add = useCallback(async (_item: Omit<OutboxItem, "createdAt">) => {
+    throw new OfflineError("offline");
+  }, []);
+  // Pages and files saved by older versions are removed once.
+  useEffect(() => { void wipeOfflineData(); }, []);
   const dismiss = useCallback(async (id: string) => { await save(itemsRef.current.filter((item) => item.id !== id)); }, [save]);
 
   const value = useMemo<Outbox>(() => ({
@@ -107,42 +111,8 @@ export function useOutbox() {
   return value;
 }
 
-/**
- * Personal pages (pay, contracts, chat, notifications, trainings…) are never
- * kept on a company phone or tablet: they belong on the employee's own phone.
- */
-const PERSONAL = ["my-contracts.", "my-performance.", "my-rules.", "my-trainings.", "training.", "leave-form.", "chat.", "chat-thread.", "notifications."];
-const isPersonal = (key: string) => PERSONAL.some((prefix) => key.startsWith(prefix));
-/** On a company device, only what the work screens need from "my account" (name, number, schedule). */
-function forThisDevice(key: string, data: unknown): unknown {
-  if (getDeviceMode() !== "service" || !key.startsWith("my-account.")) return data;
-  const value = data as { account?: Record<string, unknown> } | null;
-  if (!value?.account) return data;
-  return { ...value, account: { ...value.account, payslips: [], leave: { balances: [], requests: [] } } };
-}
-
-/** Last good answer of a GET, kept on the phone to show without network. */
-export async function cached<T>(key: string, load: () => Promise<T>): Promise<{ data: T; offline: boolean; savedAt: string | null }> {
-  const keep = !(getDeviceMode() === "service" && isPersonal(key));
-  try {
-    const data = await load();
-    if (keep) await AsyncStorage.setItem(`lh.cache.${key}`, JSON.stringify({ data: forThisDevice(key, data), savedAt: new Date().toISOString() }));
-    return { data, offline: false, savedAt: null };
-  } catch (error) {
-    if (!(error instanceof OfflineError) || !keep) throw error;
-    const saved = await AsyncStorage.getItem(`lh.cache.${key}`);
-    if (!saved) throw error;
-    const parsed = JSON.parse(saved) as { data: T; savedAt: string };
-    return { data: parsed.data, offline: true, savedAt: parsed.savedAt };
-  }
-}
-
-/** Reads what a screen kept on the phone (null if nothing). */
-export async function readCache<T>(key: string): Promise<T | null> {
-  const saved = await AsyncStorage.getItem(`lh.cache.${key}`);
-  return saved ? (JSON.parse(saved) as { data: T }).data : null;
-}
-/** Writes data made on the phone (e.g. a list started offline) so screens find it. */
-export async function writeCache<T>(key: string, data: T) {
-  await AsyncStorage.setItem(`lh.cache.${key}`, JSON.stringify({ data, savedAt: new Date().toISOString() }));
+/** Online only: loads the data, keeps nothing on the phone (name kept for the screens). */
+export async function cached<T>(_key: string, load: () => Promise<T>): Promise<{ data: T; offline: boolean; savedAt: string | null }> {
+  const data = await load();
+  return { data, offline: false, savedAt: null };
 }

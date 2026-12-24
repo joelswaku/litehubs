@@ -72,20 +72,7 @@ export async function recordScan(options: {
           : error instanceof Error ? error.message : String(error),
       };
     }
-    // No network: recognise the point from the saved fingerprints and keep the scan.
-    let match: Fingerprint | null = null;
-    if (options.tagUid) {
-      const hash = await fingerprint(options.organizationId, options.tagUid);
-      match = options.fingerprints.find((item) => item.tag === hash) ?? null;
-    }
-    if (!match && options.linkCode) {
-      const hash = await fingerprint(options.organizationId, options.linkCode);
-      match = options.fingerprints.find((item) => item.link === hash) ?? null;
-    }
-    if (!match && options.fingerprints.length)
-      return { kind: "error", message: "Étiquette inconnue : ce n’est pas un point de contrôle de l’entreprise." };
-    await options.queue({ id: clientId, kind: "scan", label: `Scan — ${match?.name ?? "point"} à ${new Date(scannedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`, path: options.orgPath("patrols/scan"), body });
-    if (match) await rememberOfflineScan(options.userId, match.checkpointId, scannedAt);
-    return { kind: "offline", checkpoint: match, at: scannedAt };
+    // Online only: nothing is kept on the phone.
+    return { kind: "error", message: "Pas de réseau : le scan n’a pas été enregistré. Réessayez quand le réseau revient." };
   }
 }

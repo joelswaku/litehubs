@@ -81,11 +81,7 @@ export default function Conversation() {
       setText("");
       await load(true);
     } catch (cause) {
-      if (cause instanceof OfflineError) {
-        // Kept on the phone and sent by itself when the network is back.
-        await add({ id: sendKey, kind: "record", label: `Message — ${body.slice(0, 40)}`, path: org(`chat/conversations/${id}/messages`), body: { body } });
-        setText("");
-      } else setError(cause instanceof Error ? cause.message : String(cause));
+      if (cause instanceof OfflineError) { setError("Pas de réseau : message non envoyé. Réessayez quand le réseau revient."); return; } else setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setSending(false);
     }

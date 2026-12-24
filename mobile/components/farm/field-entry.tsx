@@ -47,7 +47,7 @@ export type FieldModule = {
   placeIcon: string;
   placeTitle: (place: Place) => string;
   placeSubtitle: (place: Place) => string;
-  /** Extra list kept offline (plantings for harvest). */
+  /** Extra list (plantings for harvest). */
   plantingsPath?: string;
   types: RecordType[];
 };
@@ -122,13 +122,7 @@ export function FieldEntryScreen({ config }: { config: FieldModule }) {
       setValues({});
       setTypeKey(null);
     } catch (cause) {
-      if (cause instanceof OfflineError) {
-        await add({ id: String(body.offlineSyncKey), kind: "record", label, path, body });
-        void buzz.ok();
-        setDone("Gardé sur le téléphone — envoyé au retour du réseau.");
-        setValues({});
-        setTypeKey(null);
-      } else {
+      if (cause instanceof OfflineError) { void buzz.error(); setError("Pas de réseau : rien n’a été enregistré. Réessayez quand le réseau revient."); return; } else {
         void buzz.error();
         setError(cause instanceof Error ? cause.message : String(cause));
       }
@@ -145,7 +139,7 @@ export function FieldEntryScreen({ config }: { config: FieldModule }) {
       ) : undefined }} />
       <KeyboardSafe>
         <ScrollView contentContainerStyle={[{ padding: 16, gap: 14, paddingBottom: 48 }, layout.content]} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
-          {!online || offline ? <Banner tone="warn"><Text style={{ color: COLORS.ink }}><Text style={{ fontWeight: "800" }}>Hors connexion. </Text>La saisie est gardée sur le téléphone{pending.length ? ` (${pending.length} en attente)` : ""}.</Text></Banner> : null}
+          {!online || offline ? <Banner tone="warn"><Text style={{ color: COLORS.ink }}><Text style={{ fontWeight: "800" }}>Pas de réseau. </Text>Rien ne peut être enregistré pour l’instant : attendez le retour du réseau.</Text></Banner> : null}
           {error ? <Banner tone="bad"><Text style={{ color: COLORS.bad }}>{error}</Text></Banner> : null}
           {done ? <Banner tone="good"><Text style={{ color: COLORS.ink, fontWeight: "700" }}>{done}</Text></Banner> : null}
 
