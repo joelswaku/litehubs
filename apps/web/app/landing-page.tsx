@@ -137,12 +137,12 @@ const english: LandingCopy = {
   contact: "Contact",
   appointment: "Request a demo",
   eyebrow: "BUSINESS MANAGEMENT PLATFORM",
-  title: "LiteHubs: one platform, à-la-carte services to run your business.",
+  title: "LiteHubs: one platform to run your business, with only the services you need.",
   description:
-    "Teams and HR, attendance, appointments, security patrols, company phones, livestock and crops: turn on only the services you need. For farms, restaurants, garages, security companies and every team in the field.",
+    "Teams and HR, attendance, appointments, security patrols, company phones, livestock and crops: switch on only the services you need. Built for farms, restaurants, garages, security companies and any business with staff in the field.",
   primary: "Sign in to LiteHubs",
   secondary: "Explore the platform",
-  proof: ["À-la-carte services", "Role-based access", "Data separated by company"],
+  proof: ["Pick only what you need", "Role-based access", "Each company’s data kept separate"],
   dashboard: "Operational view",
   today: "Today",
   onTrack: "Activity under control",
@@ -155,44 +155,44 @@ const english: LandingCopy = {
   featureEyebrow: "FOR FARMS AND LIVESTOCK",
   featureTitle: "Industry modules for poultry, pigs and crops.",
   featureDescription:
-    "Follow flocks, animals, crops, feed, health, teams and decisions without losing what is happening in the field.",
+    "Track flocks, animals, crops, feed, health and teams, with a clear view of what is happening on the ground.",
   features: [
     {
       title: "Poultry farm management",
       description:
-        "Run flocks, houses, feed, mortality, health, eggs, performance and daily work.",
+        "Manage flocks, poultry houses, feed, mortality, health, egg production, performance and daily work.",
     },
     {
       title: "Pig farm management",
       description:
-        "Follow pens, groups, breeding, treatments, movements, weights and pig operations.",
+        "Track pens, groups, breeding, treatments, movements, weights and daily pig operations.",
     },
     {
       title: "Agriculture management",
       description:
-        "Organize farms, fields, crops, inputs, work, observations, harvests and sales.",
+        "Organize farms, fields, crops, inputs, field work, observations, harvests and sales.",
     },
   ],
   processEyebrow: "A SIMPLE RHYTHM",
-  processTitle: "From field fact to decision, without duplicate work.",
+  processTitle: "From the field to the decision, with no double entry.",
   processDescription:
-    "Daily work becomes reliable information, then a clear action for the right person.",
+    "Daily work turns into reliable information, then into a clear action for the right person.",
   steps: [
     {
       title: "Organize",
-      description: "Structure your provinces, sites and teams.",
+      description: "Set up your regions, sites and teams.",
     },
     {
       title: "Operate",
       description:
-        "Teams record work, incidents and results where they belong.",
+        "Teams record their work, incidents and results in the right place.",
     },
     {
       title: "Decide",
-      description: "Leaders see priorities, approve and act quickly.",
+      description: "Managers see priorities, approve and act quickly.",
     },
   ],
-  footer: "A secure operational platform for organizations that move forward.",
+  footer: "A secure operations platform for growing businesses.",
   opening: "Opening your workspace",
   loginEyebrow: "TEAM ACCESS",
   loginTitle: "Sign in to your workspace",
@@ -233,7 +233,7 @@ export function LandingPage() {
 
   const teamPoints = fr
     ? ["Dossiers, rôles et accès par site", "Recrutement et Espace candidat", "Formations, présences et congés", "Paie et bulletins en PDF", "Messages par e-mail, SMS ou notification"]
-    : ["Records, roles and site access", "Recruitment and candidate space", "Training, attendance and leave", "Payroll and PDF payslips", "Messages by e-mail, SMS or notification"];
+    : ["Records, roles and site access", "Recruitment and candidate portal", "Training, attendance and leave", "Payroll and PDF payslips", "Messages by email, SMS or notification"];
   const securityPoints = fr
     ? [
         { title: "Accès par rôle", text: "Chaque personne ne voit que son site, ses équipes et ses tâches." },
@@ -241,8 +241,8 @@ export function LandingPage() {
         { title: "Journal d’audit", text: "Connexions et actions importantes sont tracées." },
       ]
     : [
-        { title: "Role-based access", text: "Everyone only sees their own site, teams and tasks." },
-        { title: "Separated data", text: "Each company’s data is isolated in the database." },
+        { title: "Role-based access", text: "Each person sees only their own site, teams and tasks." },
+        { title: "Separated data", text: "Each company’s data is kept isolated in the database." },
         { title: "Audit log", text: "Sign-ins and important actions are recorded." },
       ];
 
@@ -322,7 +322,7 @@ export function LandingPage() {
                   <div className="lh-bob flex flex-col justify-between rounded-3xl bg-[linear-gradient(145deg,#0b1220,#13305a)] p-4 text-white shadow-xl sm:p-5">
                     <p className="text-[11px] font-bold uppercase tracking-[0.14em] opacity-70">{text.today}</p>
                     <div>
-                      <p className="text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">98,4 %</p>
+                      <p className="text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">{fr ? "98,4 %" : "98.4%"}</p>
                       <p className="mt-1 text-xs opacity-70">{fr ? "Tâches du jour terminées" : "Today’s tasks completed"}</p>
                     </div>
                   </div>
@@ -356,14 +356,14 @@ export function LandingPage() {
         {/* Services à la carte */}
         <section id="services" className="mx-auto max-w-7xl px-5 pt-20 sm:px-8 lg:px-10 lg:pt-28">
           <Reveal className="mx-auto max-w-2xl text-center">
-            <p className="text-xs font-bold tracking-[0.14em] text-brand">{fr ? "SERVICES À LA CARTE" : "À-LA-CARTE SERVICES"}</p>
+            <p className="text-xs font-bold tracking-[0.14em] text-brand">{fr ? "SERVICES À LA CARTE" : "MODULAR SERVICES"}</p>
             <h2 className="mt-4 text-3xl font-semibold tracking-[-0.045em] text-ink sm:text-4xl">
               {fr ? "Utilisez un seul service ou toute la plateforme." : "Use one service or the whole platform."}
             </h2>
             <p className="mt-4 text-base leading-7 text-ink-secondary">
               {fr
                 ? "Chaque service fonctionne seul. Un restaurant peut utiliser seulement les équipes et les horaires, un garage les rendez-vous, une ferme tous les modules."
-                : "Each service works on its own. A restaurant can use only teams and schedules, a garage appointments, a farm every module."}
+                : "Each service works on its own: a restaurant can use only teams and schedules, a garage only appointments, and a farm every module."}
             </p>
           </Reveal>
           <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -377,10 +377,10 @@ export function LandingPage() {
                   { Icon: Globe, title: "Site web et messages", text: "Site de l’entreprise, demandes de contact et messages clients.", href: "/contact?sujet=demo" },
                 ]
               : [
-                  { Icon: Users, title: "Teams and HR", text: "Records, roles, recruitment, training, leave and payroll.", href: "/logiciel/equipes-rh" },
+                  { Icon: Users, title: "Teams and HR", text: "Employee records, roles, recruitment, training, leave and payroll.", href: "/logiciel/equipes-rh" },
                   { Icon: Clock, title: "Attendance and schedules", text: "Clock-in, weekly schedules, late arrivals and hours worked.", href: "/logiciel/equipes-rh" },
-                  { Icon: CalendarClock, title: "Appointments", text: "Customers book online, your team follows the calendar.", href: "/contact?sujet=demo" },
-                  { Icon: ScanLine, title: "Security patrols", text: "NFC or QR checkpoints, patrols followed in real time.", href: "/contact?sujet=demo" },
+                  { Icon: CalendarClock, title: "Appointments", text: "Customers book online and your team follows the schedule.", href: "/contact?sujet=demo" },
+                  { Icon: ScanLine, title: "Security patrols", text: "NFC or QR checkpoints, with patrols tracked in real time.", href: "/contact?sujet=demo" },
                   { Icon: Smartphone, title: "Company phones", text: "Managed Android phones, kiosk mode, remote lock and wipe.", href: "/logiciel/telephones-entreprise" },
                   { Icon: Globe, title: "Website and messages", text: "Company website, contact requests and customer messages.", href: "/contact?sujet=demo" },
                 ]
@@ -539,10 +539,10 @@ export function LandingPage() {
                     { title: "Inventaire par employé", text: "Modèle, version Android, dernier contact et personne qui l’utilise." },
                   ]
                 : [
-                    { title: "QR code enrollment", text: "A reset phone becomes a company device in a few minutes." },
-                    { title: "LiteHubs kiosk mode", text: "Only the LiteHubs app on shared farm tablets and guard phones." },
+                    { title: "QR code enrollment", text: "A factory-reset phone becomes a company device in minutes." },
+                    { title: "LiteHubs kiosk mode", text: "Shared farm tablets and guard phones run only the LiteHubs app." },
                     { title: "Remote lock and wipe", text: "A lost or stolen phone does not put your data at risk." },
-                    { title: "Inventory by employee", text: "Model, Android version, last check-in and who uses it." },
+                    { title: "Inventory by employee", text: "Model, Android version, last check-in and who is using it." },
                   ]
               ).map((point) => (
                 <li key={point.title} className="flex gap-3">
@@ -594,12 +594,12 @@ export function LandingPage() {
           <div className="absolute inset-0 -z-10 bg-[linear-gradient(110deg,rgba(11,18,32,.92),rgba(11,18,32,.65))]" aria-hidden />
           <Reveal className="mx-auto max-w-7xl px-5 py-20 text-white sm:px-8 lg:px-10 lg:py-28">
             <h2 className="max-w-2xl text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">
-              {fr ? "Prêt à piloter votre exploitation avec des chiffres fiables ?" : "Ready to run your operation on reliable numbers?"}
+              {fr ? "Prêt à piloter votre exploitation avec des chiffres fiables ?" : "Ready to run your business on reliable numbers?"}
             </h2>
             <p className="mt-4 max-w-xl text-base leading-7 text-white/80">
               {fr
                 ? "Présentez-nous votre activité : nous vous montrons LiteHubs avec vos propres sites et équipes."
-                : "Tell us about your operation: we will show you LiteHubs with your own sites and teams."}
+                : "Tell us about your business and we will show you LiteHubs with your own sites and teams."}
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link

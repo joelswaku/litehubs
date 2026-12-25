@@ -38,7 +38,13 @@ export function SiteHeader() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const links = [...productLinks(fr), { href: "/contact", label: "Contact" }];
+  const links = [
+    { href: "/#services", label: tr(fr, "Services", "Services") },
+    { href: "/logiciel/equipes-rh", label: tr(fr, "Équipes et RH", "Teams and HR") },
+    { href: "/#features", label: tr(fr, "Fermes et élevages", "Farms") },
+    { href: "/logiciel/telephones-entreprise", label: tr(fr, "Téléphones", "Company phones") },
+    { href: "/contact", label: "Contact" },
+  ];
 
   return (
     <>
@@ -196,7 +202,7 @@ export function SiteFooter() {
             {tr(
               fr,
               "La plateforme de gestion d’entreprise à la carte : équipes, présences, rendez-vous, rondes, téléphones, élevage et agriculture.",
-              "The à-la-carte business management platform: teams, attendance, appointments, patrols, phones, livestock and crops.",
+              "The modular business management platform: teams, attendance, appointments, patrols, company phones, livestock and crops.",
             )}
           </p>
           <p className="mt-4 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
