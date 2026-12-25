@@ -195,8 +195,8 @@ export function SiteFooter() {
           <p className="mt-4 max-w-xs text-sm leading-6 text-slate-400">
             {tr(
               fr,
-              "Le logiciel de gestion avicole, porcine et agricole pour les entreprises qui avancent.",
-              "Poultry, pig and farm management software for businesses that move forward.",
+              "La plateforme de gestion d’entreprise à la carte : équipes, présences, rendez-vous, rondes, téléphones, élevage et agriculture.",
+              "The à-la-carte business management platform: teams, attendance, appointments, patrols, phones, livestock and crops.",
             )}
           </p>
           <p className="mt-4 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">

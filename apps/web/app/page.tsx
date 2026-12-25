@@ -3,7 +3,7 @@ import { APP_NAME } from "@/lib/constants";
 import { INDEXABLE, publicUrl, serializeJsonLd } from "@/lib/seo";
 import { LandingPage } from "./landing-page";
 
-const TAGLINE = "Logiciel de gestion avicole, porcine et agricole";
+const TAGLINE = "Plateforme de gestion d’entreprise : équipes, rendez-vous, élevage et agriculture";
 
 export const metadata: Metadata = {
   /**
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
    */
   title: { absolute: `${APP_NAME} — ${TAGLINE}` },
   description:
-    "LiteHubs est un logiciel de gestion pour élevages avicoles et porcins, fermes agricoles, équipes, stocks, santé animale, récoltes et décisions opérationnelles.",
+    "LiteHubs est une plateforme de gestion d’entreprise à la carte : équipes et RH, présences, rendez-vous, rondes de sécurité, téléphones de l’entreprise, élevages avicoles et porcins, fermes agricoles.",
   keywords: [
     "logiciel gestion avicole",
     "poultry farm management software",
@@ -28,6 +28,9 @@ export const metadata: Metadata = {
     "logiciel gestion agricole",
     "farm management software",
     "gestion ferme Congo",
+    "logiciel RH",
+    "logiciel de rendez-vous",
+    "gestion des présences",
     "LiteHubs",
   ],
   openGraph: {
@@ -37,13 +40,13 @@ export const metadata: Metadata = {
     siteName: APP_NAME,
     title: `${APP_NAME} — ${TAGLINE}`,
     description:
-      "Pilotez vos élevages, cultures, équipes et opérations depuis une seule plateforme sécurisée.",
+      "Équipes, présences, rendez-vous, rondes, téléphones, élevage et agriculture : des services à la carte sur une seule plateforme sécurisée.",
     images: [
       {
         url: publicUrl("/opengraph-image"),
         width: 1200,
         height: 630,
-        alt: "LiteHubs — gestion agricole, avicole et porcine",
+        alt: "LiteHubs — plateforme de gestion d’entreprise",
       },
     ],
   },
@@ -51,7 +54,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: `${APP_NAME} — ${TAGLINE}`,
     description:
-      "Pilotez vos élevages, cultures, équipes et opérations depuis une seule plateforme sécurisée.",
+      "Équipes, présences, rendez-vous, rondes, téléphones, élevage et agriculture : des services à la carte sur une seule plateforme sécurisée.",
     images: [publicUrl("/opengraph-image")],
   },
   alternates: { canonical: "/" },
@@ -85,7 +88,7 @@ const structuredData = {
       },
       image: publicUrl("/opengraph-image"),
       description:
-        "Éditeur du logiciel de gestion avicole, porcine et agricole LiteHubs.",
+        "Éditeur de LiteHubs, plateforme de gestion d’entreprise à la carte.",
       contactPoint: {
         "@type": "ContactPoint",
         contactType: "customer support",
@@ -110,8 +113,13 @@ const structuredData = {
       url: publicUrl("/"),
       publisher: { "@id": publicUrl("/#organization") },
       description:
-        "Logiciel de gestion avicole, porcine et agricole pour les opérations, équipes, santé, stocks, récoltes et décisions.",
+        "Plateforme de gestion d’entreprise à la carte : équipes et RH, présences, rendez-vous, rondes de sécurité, téléphones de l’entreprise, élevage et agriculture.",
       featureList: [
+        "Workforce and HR management",
+        "Attendance and scheduling",
+        "Appointments",
+        "Security patrols",
+        "Company Android device management",
         "Poultry farm management",
         "Pig farm management",
         "Agriculture management",

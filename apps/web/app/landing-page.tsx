@@ -5,6 +5,11 @@ import Link from "next/link";
 import {
   ArrowRight,
   Bird,
+  CalendarClock,
+  Clock,
+  Globe,
+  ScanLine,
+  Users,
   CheckCircle2,
   PiggyBank,
   KeyRound,
@@ -57,13 +62,13 @@ const french: LandingCopy = {
   signIn: "Se connecter",
   contact: "Contact",
   appointment: "Demander une démonstration",
-  eyebrow: "LOGICIEL DE GESTION AGRICOLE",
-  title: "LiteHubs, le logiciel de gestion de vos élevages et de vos fermes.",
+  eyebrow: "PLATEFORME DE GESTION D’ENTREPRISE",
+  title: "LiteHubs, une plateforme et des services à la carte pour gérer votre entreprise.",
   description:
-    "LiteHubs relie le terrain, les équipes, les projets et les décisions pour que chaque responsable sache quoi faire ensuite.",
+    "Équipes et RH, présences, rendez-vous, rondes de sécurité, téléphones de l’entreprise, élevage et agriculture : activez seulement les services dont vous avez besoin. Pour les fermes, restaurants, garages, sociétés de sécurité et toutes les équipes de terrain.",
   primary: "Se connecter à LiteHubs",
   secondary: "Découvrir la plateforme",
-  proof: ["Accès par rôle", "Données par site", "Suivi en temps réel"],
+  proof: ["Services à la carte", "Accès par rôle", "Données séparées par entreprise"],
   dashboard: "Vue opérationnelle",
   today: "Aujourd’hui",
   onTrack: "Activité maîtrisée",
@@ -73,8 +78,8 @@ const french: LandingCopy = {
     { label: "Équipe présente", value: "36" },
     { label: "Budget suivi", value: "84%" },
   ],
-  featureEyebrow: "LOGICIELS POUR EXPLOITATIONS AGRICOLES",
-  featureTitle: "Pilotez l’aviculture, les porcs et l’agriculture depuis un seul logiciel.",
+  featureEyebrow: "POUR LES FERMES ET LES ÉLEVAGES",
+  featureTitle: "Des modules métier pour l’aviculture, les porcs et l’agriculture.",
   featureDescription:
     "Suivez les lots, animaux, récoltes, alimentation, santé, équipes et décisions sans perdre la réalité du terrain.",
   features: [
@@ -131,13 +136,13 @@ const english: LandingCopy = {
   signIn: "Sign in",
   contact: "Contact",
   appointment: "Request a demo",
-  eyebrow: "FARM MANAGEMENT SOFTWARE",
-  title: "LiteHubs, the management software for your livestock and farms.",
+  eyebrow: "BUSINESS MANAGEMENT PLATFORM",
+  title: "LiteHubs: one platform, à-la-carte services to run your business.",
   description:
-    "LiteHubs connects field work, teams, projects and decisions so every leader knows what to do next.",
+    "Teams and HR, attendance, appointments, security patrols, company phones, livestock and crops: turn on only the services you need. For farms, restaurants, garages, security companies and every team in the field.",
   primary: "Sign in to LiteHubs",
   secondary: "Explore the platform",
-  proof: ["Role-based access", "Site-level data", "Real-time follow-up"],
+  proof: ["À-la-carte services", "Role-based access", "Data separated by company"],
   dashboard: "Operational view",
   today: "Today",
   onTrack: "Activity under control",
@@ -147,8 +152,8 @@ const english: LandingCopy = {
     { label: "Team present", value: "36" },
     { label: "Budget tracked", value: "84%" },
   ],
-  featureEyebrow: "SOFTWARE FOR FARM OPERATIONS",
-  featureTitle: "Run poultry, pig and agriculture operations from one platform.",
+  featureEyebrow: "FOR FARMS AND LIVESTOCK",
+  featureTitle: "Industry modules for poultry, pigs and crops.",
   featureDescription:
     "Follow flocks, animals, crops, feed, health, teams and decisions without losing what is happening in the field.",
   features: [
@@ -318,7 +323,7 @@ export function LandingPage() {
                     <p className="text-[11px] font-bold uppercase tracking-[0.14em] opacity-70">{text.today}</p>
                     <div>
                       <p className="text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">98,4 %</p>
-                      <p className="mt-1 text-xs opacity-70">{fr ? "Taux de survie du lot" : "Flock survival rate"}</p>
+                      <p className="mt-1 text-xs opacity-70">{fr ? "Tâches du jour terminées" : "Today’s tasks completed"}</p>
                     </div>
                   </div>
                 </div>
@@ -342,11 +347,56 @@ export function LandingPage() {
           <Ticker
             items={
               fr
-                ? ["Lots et bâtiments", "Mortalité et santé", "Provenderie", "Ponte", "Truies et portées", "Cultures et récoltes", "Stocks et achats", "Ventes", "Employés et accès", "Recrutement", "Paie", "Messenger et Instagram", "Rapports par site"]
-                : ["Flocks and houses", "Mortality and health", "Feed mill", "Egg laying", "Sows and litters", "Crops and harvests", "Stock and purchasing", "Sales", "Employees and access", "Recruitment", "Payroll", "Messenger and Instagram", "Reports by site"]
+                ? ["Équipes et RH", "Présences et horaires", "Rendez-vous", "Rondes de sécurité", "Téléphones de l’entreprise", "Lots et bâtiments", "Mortalité et santé", "Provenderie", "Ponte", "Truies et portées", "Cultures et récoltes", "Stocks et achats", "Ventes", "Employés et accès", "Recrutement", "Paie", "Messenger et Instagram", "Rapports par site"]
+                : ["Teams and HR", "Attendance and schedules", "Appointments", "Security patrols", "Company phones", "Flocks and houses", "Mortality and health", "Feed mill", "Egg laying", "Sows and litters", "Crops and harvests", "Stock and purchasing", "Sales", "Employees and access", "Recruitment", "Payroll", "Messenger and Instagram", "Reports by site"]
             }
           />
         </div>
+
+        {/* Services à la carte */}
+        <section id="services" className="mx-auto max-w-7xl px-5 pt-20 sm:px-8 lg:px-10 lg:pt-28">
+          <Reveal className="mx-auto max-w-2xl text-center">
+            <p className="text-xs font-bold tracking-[0.14em] text-brand">{fr ? "SERVICES À LA CARTE" : "À-LA-CARTE SERVICES"}</p>
+            <h2 className="mt-4 text-3xl font-semibold tracking-[-0.045em] text-ink sm:text-4xl">
+              {fr ? "Utilisez un seul service ou toute la plateforme." : "Use one service or the whole platform."}
+            </h2>
+            <p className="mt-4 text-base leading-7 text-ink-secondary">
+              {fr
+                ? "Chaque service fonctionne seul. Un restaurant peut utiliser seulement les équipes et les horaires, un garage les rendez-vous, une ferme tous les modules."
+                : "Each service works on its own. A restaurant can use only teams and schedules, a garage appointments, a farm every module."}
+            </p>
+          </Reveal>
+          <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {(fr
+              ? [
+                  { Icon: Users, title: "Équipes et RH", text: "Dossiers, rôles, recrutement, formations, congés et paie.", href: "/logiciel/equipes-rh" },
+                  { Icon: Clock, title: "Présences et horaires", text: "Pointage, plannings de la semaine, retards et heures travaillées.", href: "/logiciel/equipes-rh" },
+                  { Icon: CalendarClock, title: "Rendez-vous", text: "Vos clients réservent en ligne, votre équipe suit l’agenda.", href: "/contact?sujet=demo" },
+                  { Icon: ScanLine, title: "Rondes de sécurité", text: "Points de contrôle NFC ou QR, rondes suivies en temps réel.", href: "/contact?sujet=demo" },
+                  { Icon: Smartphone, title: "Téléphones de l’entreprise", text: "Téléphones Android gérés, kiosque, verrouillage et effacement à distance.", href: "/logiciel/telephones-entreprise" },
+                  { Icon: Globe, title: "Site web et messages", text: "Site de l’entreprise, demandes de contact et messages clients.", href: "/contact?sujet=demo" },
+                ]
+              : [
+                  { Icon: Users, title: "Teams and HR", text: "Records, roles, recruitment, training, leave and payroll.", href: "/logiciel/equipes-rh" },
+                  { Icon: Clock, title: "Attendance and schedules", text: "Clock-in, weekly schedules, late arrivals and hours worked.", href: "/logiciel/equipes-rh" },
+                  { Icon: CalendarClock, title: "Appointments", text: "Customers book online, your team follows the calendar.", href: "/contact?sujet=demo" },
+                  { Icon: ScanLine, title: "Security patrols", text: "NFC or QR checkpoints, patrols followed in real time.", href: "/contact?sujet=demo" },
+                  { Icon: Smartphone, title: "Company phones", text: "Managed Android phones, kiosk mode, remote lock and wipe.", href: "/logiciel/telephones-entreprise" },
+                  { Icon: Globe, title: "Website and messages", text: "Company website, contact requests and customer messages.", href: "/contact?sujet=demo" },
+                ]
+            ).map(({ Icon, title, text: body, href }, index) => (
+              <Reveal as="li" key={title} delay={index * 80}>
+                <SpotlightCard as={Link} href={href} className="group block h-full rounded-2xl p-6">
+                  <span className="grid size-10 place-items-center rounded-xl bg-brand/10 text-brand">
+                    <Icon className="size-5" aria-hidden />
+                  </span>
+                  <h3 className="mt-4 text-lg font-semibold tracking-[-0.025em] text-ink">{title}</h3>
+                  <p className="mt-2 text-sm leading-6 text-ink-secondary">{body}</p>
+                </SpotlightCard>
+              </Reveal>
+            ))}
+          </ul>
+        </section>
 
         {/* Modules */}
         <section id="features" className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:px-10 lg:py-28">

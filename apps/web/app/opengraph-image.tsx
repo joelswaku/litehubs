@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 
 export const runtime = "edge";
-export const alt = "LiteHubs — logiciel de gestion avicole, porcine et agricole";
+export const alt = "LiteHubs — plateforme de gestion d’entreprise";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -17,12 +17,12 @@ export default function OpenGraphImage() {
             <div style={{ fontSize: "38px", fontWeight: 800, letterSpacing: "1px" }}>LITEHUBS</div>
           </div>
           <div style={{ display: "flex", flexDirection: "column", maxWidth: "930px" }}>
-            <div style={{ color: "#a7f3d0", fontSize: "22px", fontWeight: 700, letterSpacing: "4px", marginBottom: "18px" }}>GESTION OPÉRATIONNELLE</div>
-            <div style={{ fontSize: "66px", fontWeight: 800, letterSpacing: "-2.5px", lineHeight: 1.08 }}>Aviculture, porcs et agriculture. Une seule vue.</div>
-            <div style={{ color: "#d5eee2", fontSize: "27px", lineHeight: 1.35, marginTop: "22px" }}>Équipes, productions, santé, stocks et décisions, reliés au terrain.</div>
+            <div style={{ color: "#a7f3d0", fontSize: "22px", fontWeight: 700, letterSpacing: "4px", marginBottom: "18px" }}>GESTION D’ENTREPRISE</div>
+            <div style={{ fontSize: "66px", fontWeight: 800, letterSpacing: "-2.5px", lineHeight: 1.08 }}>Une plateforme, des services à la carte.</div>
+            <div style={{ color: "#d5eee2", fontSize: "27px", lineHeight: 1.35, marginTop: "22px" }}>Équipes, présences, rendez-vous, rondes, téléphones, élevage et agriculture.</div>
           </div>
           <div style={{ display: "flex", gap: "14px" }}>
-            {["Aviculture", "Élevage porcin", "Agriculture", "Équipes"].map((label) => <div key={label} style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.22)", borderRadius: "999px", fontSize: "19px", fontWeight: 700, padding: "11px 20px" }}>{label}</div>)}
+            {["Équipes et RH", "Rendez-vous", "Rondes", "Élevage", "Agriculture"].map((label) => <div key={label} style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.22)", borderRadius: "999px", fontSize: "19px", fontWeight: 700, padding: "11px 20px" }}>{label}</div>)}
           </div>
         </div>
       </div>
