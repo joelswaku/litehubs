@@ -16,6 +16,7 @@ import { useLayout } from "@/lib/layout";
 import { KeyboardSafe } from "@/lib/keyboard";
 import { today, uuid } from "@/lib/format";
 import { Chips, NumberField, Section } from "@/components/form";
+import { dateLocale, tr, useT } from "@/lib/i18n";
 
 type Flock = {
   id: string;
@@ -29,18 +30,19 @@ type Flock = {
   currentBirdCount: number | null;
 };
 
-const CAUSES: Array<[string, string]> = [
-  ["unknown", "Inconnue"], ["disease", "Maladie"], ["heat_stress", "Chaleur"], ["cold_stress", "Froid"],
-  ["injury", "Blessure"], ["predation", "Prédateur"], ["other", "Autre"],
+const causes = (): Array<[string, string]> => [
+  ["unknown", tr("Inconnue", "Unknown")], ["disease", tr("Maladie", "Disease")], ["heat_stress", tr("Chaleur", "Heat")], ["cold_stress", tr("Froid", "Cold")],
+  ["injury", tr("Blessure", "Injury")], ["predation", tr("Prédateur", "Predator")], ["other", tr("Autre", "Other")],
 ];
-const STAGES: Array<[string, string]> = [["starter", "Démarrage"], ["grower", "Croissance"], ["finisher", "Finition"], ["layer", "Ponte"], ["other", "Autre"]];
-const typeLabel = (flock: Flock) => ({ broiler: "Chair", layer: "Pondeuses", breeder: "Reproducteurs" } as Record<string, string>)[flock.productionType ?? flock.birdType] ?? flock.birdType;
+const stages = (): Array<[string, string]> => [["starter", tr("Démarrage", "Starter")], ["grower", tr("Croissance", "Grower")], ["finisher", tr("Finition", "Finisher")], ["layer", tr("Ponte", "Layer")], ["other", tr("Autre", "Other")]];
+const typeLabel = (flock: Flock) => ({ broiler: tr("Chair", "Broilers"), layer: tr("Pondeuses", "Layers"), breeder: tr("Reproducteurs", "Breeders") } as Record<string, string>)[flock.productionType ?? flock.birdType] ?? flock.birdType;
 const laysEggs = (flock: Flock) => ["layer", "breeder"].includes(flock.productionType ?? flock.birdType);
 
 export default function PoultryScreen() {
   const { api, org, orgSlug } = useAuth();
   const { add, online, pending } = useOutbox();
   const router = useRouter();
+  const { t } = useT();
   const [flocks, setFlocks] = useState<Flock[] | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -77,9 +79,9 @@ export default function PoultryScreen() {
       const liters = drink.records.reduce((sum, row) => sum + Number(row.volumeLiters ?? 0), 0);
       if (kg) { setFeedKg(String(kg)); if (feed.records[0]?.feedName) setFeedName(String(feed.records[0].feedName)); if (feed.records[0]?.feedStage) setStage(String(feed.records[0].feedStage)); }
       if (liters) setWater(String(liters));
-      setDone(kg || liters ? "Valeurs d’hier reprises : ajustez si besoin." : "Rien d’enregistré hier pour ce lot.");
+      setDone(kg || liters ? t("Valeurs d’hier reprises : ajustez si besoin.", "Yesterday’s values copied: adjust if needed.") : t("Rien d’enregistré hier pour ce lot.", "Nothing recorded yesterday for this flock."));
     } catch (cause) {
-      setError(cause instanceof OfflineError ? "Pas de réseau, et les valeurs d’hier n’ont pas été téléchargées." : cause instanceof Error ? cause.message : String(cause));
+      setError(cause instanceof OfflineError ? t("Pas de réseau, et les valeurs d’hier n’ont pas été téléchargées.", "No network, and yesterday’s values were not downloaded.") : cause instanceof Error ? cause.message : String(cause));
     } finally {
       setCopying(false);
     }
@@ -96,8 +98,8 @@ export default function PoultryScreen() {
         .catch(() => setLowFeed([]));
       setError(null);
     } catch (cause) {
-      setError(cause instanceof OfflineError ? "Pas de réseau et aucun lot enregistré sur ce téléphone. Ouvrez cet écran une fois avec le réseau."
-        : cause instanceof ApiError && cause.status === 403 ? "Votre rôle ne permet pas la saisie avicole." : cause instanceof Error ? cause.message : String(cause));
+      setError(cause instanceof OfflineError ? t("Pas de réseau et aucun lot enregistré sur ce téléphone. Ouvrez cet écran une fois avec le réseau.", "No network and no flock saved on this phone. Open this screen once with the network.")
+        : cause instanceof ApiError && cause.status === 403 ? t("Votre rôle ne permet pas la saisie avicole.", "Your role does not allow poultry entries.") : cause instanceof Error ? cause.message : String(cause));
     }
   }, [api, org, orgSlug]);
   useEffect(() => { void load(); }, [load]);
@@ -114,10 +116,10 @@ export default function PoultryScreen() {
     const date = today();
     const note = notes.trim() || null;
     const items: Array<{ label: string; path: string; body: Record<string, unknown> }> = [];
-    if (num(deaths)) items.push({ label: `Mortalité ${flock.name}: ${num(deaths)}`, path: org("poultry/mortality"), body: { flockId: flock.id, mortalityDate: date, deathCount: Math.round(num(deaths)), causeCategory: cause, notes: note, offlineSyncKey: uuid() } });
-    if (num(eggs) && laysEggs(flock)) items.push({ label: `Œufs ${flock.name}: ${num(eggs)}`, path: org("poultry/eggs"), body: { flockId: flock.id, recordDate: date, totalEggs: Math.round(num(eggs)), crackedEggs: Math.round(num(cracked)), notes: note, offlineSyncKey: uuid() } });
-    if (num(feedKg)) items.push({ label: `Aliment ${flock.name}: ${num(feedKg)} kg`, path: org("poultry/feed"), body: { flockId: flock.id, feedDate: date, feedName: feedName.trim() || "Aliment", feedStage: stage, quantityKg: num(feedKg), notes: note, offlineSyncKey: uuid() } });
-    if (num(water)) items.push({ label: `Eau ${flock.name}: ${num(water)} L`, path: org("poultry/water"), body: { flockId: flock.id, waterDate: date, volumeLiters: num(water), notes: note } });
+    if (num(deaths)) items.push({ label: `${t("Mortalité", "Mortality")} ${flock.name}: ${num(deaths)}`, path: org("poultry/mortality"), body: { flockId: flock.id, mortalityDate: date, deathCount: Math.round(num(deaths)), causeCategory: cause, notes: note, offlineSyncKey: uuid() } });
+    if (num(eggs) && laysEggs(flock)) items.push({ label: `${t("Œufs", "Eggs")} ${flock.name}: ${num(eggs)}`, path: org("poultry/eggs"), body: { flockId: flock.id, recordDate: date, totalEggs: Math.round(num(eggs)), crackedEggs: Math.round(num(cracked)), notes: note, offlineSyncKey: uuid() } });
+    if (num(feedKg)) items.push({ label: `${t("Aliment", "Feed")} ${flock.name}: ${num(feedKg)} kg`, path: org("poultry/feed"), body: { flockId: flock.id, feedDate: date, feedName: feedName.trim() || t("Aliment", "Feed"), feedStage: stage, quantityKg: num(feedKg), notes: note, offlineSyncKey: uuid() } });
+    if (num(water)) items.push({ label: `${t("Eau", "Water")} ${flock.name}: ${num(water)} L`, path: org("poultry/water"), body: { flockId: flock.id, waterDate: date, volumeLiters: num(water), notes: note } });
     let sent = 0;
     let queued = 0;
     const problems: string[] = [];
@@ -128,7 +130,7 @@ export default function PoultryScreen() {
         await api("POST", item.path, item.body, { idempotencyKey: sendKey });
         sent += 1;
       } catch (cause) {
-        if (cause instanceof OfflineError) { problems.push(`${item.label} — Pas de réseau, non enregistré.`); }
+        if (cause instanceof OfflineError) { problems.push(`${item.label} — ${t("Pas de réseau, non enregistré.", "No network, not saved.")}`); }
         else problems.push(`${item.label} — ${cause instanceof Error ? cause.message : String(cause)}`);
       }
     }
@@ -136,19 +138,19 @@ export default function PoultryScreen() {
     if (problems.length) { void buzz.error(); setError(problems.join("\n")); }
     else { setError(null); void buzz.ok(); }
     if (sent || queued) {
-      setDone("Enregistré ✓");
+      setDone(t("Enregistré ✓", "Saved ✓"));
       reset();
     }
   };
 
   return (
     <>
-      <Stack.Screen options={{ title: flock ? flock.name : "Aviculture", headerLeft: flock ? () => (
+      <Stack.Screen options={{ title: flock ? flock.name : t("Aviculture", "Poultry"), headerLeft: flock ? () => (
         <Pressable onPress={() => { setFlockId(null); setDone(null); }} style={{ paddingRight: 12 }}><Ionicons name="arrow-back" size={24} color={COLORS.brand} /></Pressable>
       ) : undefined }} />
       <KeyboardSafe>
       <ScrollView contentContainerStyle={[{ padding: 16, gap: 14, paddingBottom: 48 }, layout.content]} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
-        {!online || savedAt ? <Banner tone="warn"><Text style={{ color: COLORS.ink }}><Text style={{ fontWeight: "800" }}>Pas de réseau. </Text>Rien ne peut être enregistré pour l’instant : attendez le retour du réseau.</Text></Banner> : null}
+        {!online || savedAt ? <Banner tone="warn"><Text style={{ color: COLORS.ink }}><Text style={{ fontWeight: "800" }}>{t("Pas de réseau. ", "No network. ")}</Text>{t("Rien ne peut être enregistré pour l’instant : attendez le retour du réseau.", "Nothing can be saved right now: wait for the network to come back.")}</Text></Banner> : null}
         {error ? <Banner tone="bad"><Text style={{ color: COLORS.bad }}>{error}</Text></Banner> : null}
         {done ? <Banner tone="good"><Text style={{ color: COLORS.ink, fontWeight: "700" }}>{done}</Text></Banner> : null}
 
@@ -156,12 +158,12 @@ export default function PoultryScreen() {
           <>
             {lowFeed.map((row) => (
               <Banner key={`${row.itemName}-${row.warehouseName}`} tone={row.status === "critical" ? "bad" : "warn"}>
-                <Text style={{ color: COLORS.ink, fontWeight: "700" }}>Plus que {row.days ?? "?"} jour(s) de {row.itemName}</Text>
-                <Text style={{ color: COLORS.inkSoft }}>{row.warehouseName} · prévenez le responsable du stock.</Text>
+                <Text style={{ color: COLORS.ink, fontWeight: "700" }}>{t(`Plus que ${row.days ?? "?"} jour(s) de ${row.itemName}`, `Only ${row.days ?? "?"} day(s) of ${row.itemName} left`)}</Text>
+                <Text style={{ color: COLORS.inkSoft }}>{row.warehouseName} · {t("prévenez le responsable du stock.", "tell the stock manager.")}</Text>
               </Banner>
             ))}
-            <Text style={styles.h2}>Choisissez le lot</Text>
-            {flocks && !flocks.length ? <Text style={styles.soft}>Aucun lot actif.</Text> : null}
+            <Text style={styles.h2}>{t("Choisissez le lot", "Choose the flock")}</Text>
+            {flocks && !flocks.length ? <Text style={styles.soft}>{t("Aucun lot actif.", "No active flock.")}</Text> : null}
             {(flocks ?? []).map((item) => (
               <Pressable key={item.id} onPress={() => { setFlockId(item.id); setStage(laysEggs(item) ? "layer" : "other"); }} style={({ pressed }) => [{ backgroundColor: COLORS.card, borderRadius: 18, borderWidth: 1, borderColor: COLORS.line, padding: 16, flexDirection: "row", alignItems: "center", gap: 14, opacity: pressed ? 0.85 : 1 }]}>
                 <View style={{ width: 48, height: 48, borderRadius: 14, backgroundColor: COLORS.goodBg, alignItems: "center", justifyContent: "center" }}><Ionicons name="egg-outline" size={26} color={COLORS.brand} /></View>
@@ -171,40 +173,40 @@ export default function PoultryScreen() {
                 </View>
                 <View style={{ alignItems: "flex-end" }}>
                   <Text style={{ fontSize: 20, fontWeight: "900", color: COLORS.brand }}>{item.currentBirdCount ?? "—"}</Text>
-                  <Text style={[styles.soft, { fontSize: 12 }]}>oiseaux</Text>
+                  <Text style={[styles.soft, { fontSize: 12 }]}>{t("oiseaux", "birds")}</Text>
                 </View>
               </Pressable>
             ))}
-            <Button title="Tout l’aviculture (site complet)" variant="ghost" onPress={() => router.push({ pathname: "/web", params: { path: "poultry", title: "Aviculture" } })} />
+            <Button title={t("Tout l’aviculture (site complet)", "All poultry (full website)")} variant="ghost" onPress={() => router.push({ pathname: "/web", params: { path: "poultry", title: t("Aviculture", "Poultry") } })} />
           </>
         ) : (
           <>
-            <Text style={styles.soft}>Saisie du {new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })} · {flock.currentBirdCount ?? "—"} oiseaux</Text>
-            <Button title={copying ? "…" : "↺ Reprendre l’aliment et l’eau d’hier"} variant="secondary" onPress={() => void copyYesterday()} />
-            <Section icon="skull-outline" title="Mortalité">
-              <NumberField label="Oiseaux morts" value={deaths} onChange={setDeaths} big />
-              {num(deaths) ? <Chips options={CAUSES} value={cause} onChange={setCause} /> : null}
+            <Text style={styles.soft}>{t("Saisie du", "Entry for")} {new Date().toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long" })} · {flock.currentBirdCount ?? "—"} {t("oiseaux", "birds")}</Text>
+            <Button title={copying ? "…" : t("↺ Reprendre l’aliment et l’eau d’hier", "↺ Copy yesterday’s feed and water")} variant="secondary" onPress={() => void copyYesterday()} />
+            <Section icon="skull-outline" title={t("Mortalité", "Mortality")}>
+              <NumberField label={t("Oiseaux morts", "Dead birds")} value={deaths} onChange={setDeaths} big />
+              {num(deaths) ? <Chips options={causes()} value={cause} onChange={setCause} /> : null}
             </Section>
             {laysEggs(flock) ? (
-              <Section icon="egg-outline" title="Œufs">
-                <NumberField label="Œufs ramassés" value={eggs} onChange={setEggs} big />
-                {num(eggs) ? <NumberField label="Dont cassés" value={cracked} onChange={setCracked} /> : null}
+              <Section icon="egg-outline" title={t("Œufs", "Eggs")}>
+                <NumberField label={t("Œufs ramassés", "Eggs collected")} value={eggs} onChange={setEggs} big />
+                {num(eggs) ? <NumberField label={t("Dont cassés", "Of which cracked")} value={cracked} onChange={setCracked} /> : null}
               </Section>
             ) : null}
-            <Section icon="nutrition-outline" title="Aliment">
-              <NumberField label="Quantité donnée" value={feedKg} onChange={setFeedKg} unit="kg" />
+            <Section icon="nutrition-outline" title={t("Aliment", "Feed")}>
+              <NumberField label={t("Quantité donnée", "Quantity given")} value={feedKg} onChange={setFeedKg} unit="kg" />
               {num(feedKg) ? (
                 <>
-                  <TextInput value={feedName} onChangeText={setFeedName} placeholder="Nom de l’aliment (facultatif)" style={styles.input} />
-                  <Chips options={STAGES} value={stage} onChange={setStage} />
+                  <TextInput value={feedName} onChangeText={setFeedName} placeholder={t("Nom de l’aliment (facultatif)", "Feed name (optional)")} style={styles.input} />
+                  <Chips options={stages()} value={stage} onChange={setStage} />
                 </>
               ) : null}
             </Section>
-            <Section icon="water-outline" title="Eau">
-              <NumberField label="Eau consommée" value={water} onChange={setWater} unit="L" />
+            <Section icon="water-outline" title={t("Eau", "Water")}>
+              <NumberField label={t("Eau consommée", "Water used")} value={water} onChange={setWater} unit="L" />
             </Section>
-            <TextInput value={notes} onChangeText={setNotes} placeholder="Remarque (facultatif)" multiline style={[styles.input, { minHeight: 80, textAlignVertical: "top", paddingTop: 12 }]} />
-            <Button title="Enregistrer" big onPress={() => void save()} loading={busy} disabled={nothing} icon={<Ionicons name="checkmark-circle" size={22} color="#fff" />} />
+            <TextInput value={notes} onChangeText={setNotes} placeholder={t("Remarque (facultatif)", "Note (optional)")} multiline style={[styles.input, { minHeight: 80, textAlignVertical: "top", paddingTop: 12 }]} />
+            <Button title={t("Enregistrer", "Save")} big onPress={() => void save()} loading={busy} disabled={nothing} icon={<Ionicons name="checkmark-circle" size={22} color="#fff" />} />
           </>
         )}
       </ScrollView>

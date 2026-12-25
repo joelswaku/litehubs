@@ -9,12 +9,14 @@ import { EMPLOYEE_PAGES } from "@/lib/pages";
 import { useDeviceMode } from "@/lib/device-mode";
 import { Banner, styles } from "@/components/ui";
 import { useLayout } from "@/lib/layout";
+import { useT } from "@/lib/i18n";
 
 export default function Home() {
   const { user, api, org, can, orgSlug } = useAuth();
   const { online, pending, failed, flush } = useOutbox();
   const router = useRouter();
   const { mode } = useDeviceMode();
+  const { t, fr } = useT();
   const [employee, setEmployee] = useState<boolean | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const layout = useLayout();
@@ -44,20 +46,20 @@ export default function Home() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await Promise.all([load(), flush()]); setRefreshing(false); }} />}
     >
       <View>
-        <Text style={styles.h1}>Bonjour {firstName}</Text>
+        <Text style={styles.h1}>{t("Bonjour", "Hello")} {firstName}</Text>
         <Text style={styles.soft}>{user?.activeOrganization?.displayName}</Text>
       </View>
       {!online ? (
         <Banner tone="warn">
-          <Text style={{ color: COLORS.warn, fontWeight: "700" }}>Pas de réseau</Text>
-          <Text style={{ color: COLORS.ink, marginTop: 2 }}>LiteHubs fonctionne seulement avec du réseau : rien ne peut être enregistré pour l’instant.</Text>
+          <Text style={{ color: COLORS.warn, fontWeight: "700" }}>{t("Pas de réseau", "No network")}</Text>
+          <Text style={{ color: COLORS.ink, marginTop: 2 }}>{t("LiteHubs fonctionne seulement avec du réseau : rien ne peut être enregistré pour l’instant.", "LiteHubs only works with a network connection: nothing can be saved right now.")}</Text>
         </Banner>
       ) : null}
       {pending.length || failed.length ? (
         <Pressable onPress={() => router.push("/profile")}>
           <Banner tone={failed.length ? "bad" : "info"}>
             <Text style={{ fontWeight: "700", color: COLORS.ink }}>
-              {pending.length ? `${pending.length} élément(s) en attente d’envoi` : ""}{pending.length && failed.length ? " · " : ""}{failed.length ? `${failed.length} refusé(s)` : ""}
+              {pending.length ? t(`${pending.length} élément(s) en attente d’envoi`, `${pending.length} item(s) waiting to be sent`) : ""}{pending.length && failed.length ? " · " : ""}{failed.length ? t(`${failed.length} refusé(s)`, `${failed.length} rejected`) : ""}
             </Text>
           </Banner>
         </Pressable>
@@ -66,26 +68,26 @@ export default function Home() {
         <Pressable onPress={() => router.push("/patrol")} style={({ pressed }) => [{ backgroundColor: COLORS.brand, borderRadius: 20, padding: 18, flexDirection: "row", alignItems: "center", gap: 14, opacity: pressed ? 0.9 : 1 }]}>
           <Ionicons name="shield-checkmark" size={34} color="#fff" />
           <View style={{ flex: 1 }}>
-            <Text style={{ color: "#fff", fontSize: 19, fontWeight: "800" }}>Ma ronde</Text>
-            <Text style={{ color: "#e5f3e9" }}>Scanner les points de contrôle</Text>
+            <Text style={{ color: "#fff", fontSize: 19, fontWeight: "800" }}>{t("Ma ronde", "My patrol")}</Text>
+            <Text style={{ color: "#e5f3e9" }}>{t("Scanner les points de contrôle", "Scan the checkpoints")}</Text>
           </View>
           <Ionicons name="chevron-forward" size={22} color="#fff" />
         </Pressable>
       ) : null}
-      <Text style={styles.h2}>{mode === "service" ? "Travail" : "Mon espace"}</Text>
+      <Text style={styles.h2}>{mode === "service" ? t("Travail", "Work") : t("Mon espace", "My space")}</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: "2%", rowGap: gap }}>
         {pages.map((page) => (
           <Pressable
             key={page.path}
-            onPress={() => (page.native ? router.push(page.native as never) : router.push({ pathname: "/web", params: { path: page.path, title: page.title } }))}
+            onPress={() => (page.native ? router.push(page.native as never) : router.push({ pathname: "/web", params: { path: page.path, title: fr ? page.title : page.titleEn } }))}
             style={({ pressed }) => [{ width: tileWidth, backgroundColor: COLORS.card, borderRadius: 16, borderWidth: 1, borderColor: COLORS.line, padding: 14, gap: 8, opacity: pressed ? 0.85 : 1 }]}
           >
             <Ionicons name={page.icon as never} size={26} color={COLORS.brand} />
-            <Text style={{ fontSize: 15, fontWeight: "700", color: COLORS.ink }}>{page.title}</Text>
+            <Text style={{ fontSize: 15, fontWeight: "700", color: COLORS.ink }}>{fr ? page.title : page.titleEn}</Text>
           </Pressable>
         ))}
       </View>
-      <Text style={[styles.soft, { fontSize: 12 }]}>{mode === "service" ? "Appareil de l’entreprise : outils de travail." : "Mon téléphone : mes informations personnelles."} Changer dans Profil.</Text>
+      <Text style={[styles.soft, { fontSize: 12 }]}>{mode === "service" ? t("Appareil de l’entreprise : outils de travail.", "Company device: work tools.") : t("Mon téléphone : mes informations personnelles.", "My phone: my personal information.")} {t("Changer dans Profil.", "Change it in Profile.")}</Text>
     </ScrollView>
   );
 }

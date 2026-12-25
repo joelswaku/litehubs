@@ -10,6 +10,7 @@ import { WebView, type WebViewNavigation } from "react-native-webview";
 import { OfflineError, useAuth } from "@/lib/auth";
 import { COLORS, SITE_URL } from "@/lib/config";
 import { Banner, Button } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 let browserSignedIn = false;
 
@@ -19,6 +20,7 @@ export default function WebPage() {
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const retried = useRef(false);
+  const { t } = useT();
   const target = `/${orgSlug}/${String(path ?? "dashboard").replace(/^\//, "")}`;
 
   const signInBrowser = async () => {
@@ -28,7 +30,7 @@ export default function WebPage() {
       browserSignedIn = true;
       setUrl(`${SITE_URL}/api/v1/auth/handoff/${code}?next=${encodeURIComponent(target)}`);
     } catch (cause) {
-      setError(cause instanceof OfflineError ? "Cette page demande le réseau. Réessayez quand vous êtes connecté." : cause instanceof Error ? cause.message : String(cause));
+      setError(cause instanceof OfflineError ? t("Cette page demande le réseau. Réessayez quand vous êtes connecté.", "This page needs the network. Try again when you are connected.") : cause instanceof Error ? cause.message : String(cause));
     }
   };
   useEffect(() => {
@@ -53,7 +55,7 @@ export default function WebPage() {
       {error ? (
         <View style={{ padding: 16, gap: 12 }}>
           <Banner tone="warn"><Text style={{ color: COLORS.ink }}>{error}</Text></Banner>
-          <Button title="Réessayer" onPress={() => void signInBrowser()} />
+          <Button title={t("Réessayer", "Try again")} onPress={() => void signInBrowser()} />
         </View>
       ) : url ? (
         <WebView
@@ -71,7 +73,7 @@ export default function WebPage() {
           renderLoading={() => <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}><ActivityIndicator color={COLORS.brand} size="large" /></View>}
           renderError={() => (
             <View style={{ padding: 16, gap: 12 }}>
-              <Banner tone="warn"><Text style={{ color: COLORS.ink }}>Page indisponible sans réseau.</Text></Banner>
+              <Banner tone="warn"><Text style={{ color: COLORS.ink }}>{t("Page indisponible sans réseau.", "Page unavailable without network.")}</Text></Banner>
             </View>
           )}
           originWhitelist={[SITE_URL, "https://*"]}

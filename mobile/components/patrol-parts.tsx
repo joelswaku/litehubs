@@ -3,8 +3,9 @@ import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "@/lib/config";
 import type { Round, ScanOutcome } from "@/lib/patrol";
 import { Banner, Card, styles } from "./ui";
+import { dateLocale, tr } from "@/lib/i18n";
 
-const time = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+const time = (iso: string) => new Date(iso).toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
 
 export function Outcome({ outcome }: { outcome: ScanOutcome | null }) {
   if (!outcome) return null;
@@ -23,8 +24,8 @@ export function Outcome({ outcome }: { outcome: ScanOutcome | null }) {
         <View style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
           <Ionicons name="cloud-offline" size={26} color="#3730a3" />
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 18, fontWeight: "800", color: COLORS.ink }}>{outcome.checkpoint?.name ?? "Point scanné"}</Text>
-            <Text style={styles.soft}>Scan du {time(outcome.at)}.</Text>
+            <Text style={{ fontSize: 18, fontWeight: "800", color: COLORS.ink }}>{outcome.checkpoint?.name ?? tr("Point scanné", "Checkpoint scanned")}</Text>
+            <Text style={styles.soft}>{tr("Scan du", "Scan at")} {time(outcome.at)}.</Text>
           </View>
         </View>
       </Banner>
@@ -38,13 +39,13 @@ export function Outcome({ outcome }: { outcome: ScanOutcome | null }) {
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ fontSize: 18, fontWeight: "800", color: COLORS.ink }}>{result.checkpoint.name}</Text>
           <Text style={styles.soft}>
-            {result.duplicate ? "Déjà enregistré il y a un instant." : `Enregistré à ${time(result.scan.scannedAt)}`}
-            {result.scan.verified ? " · étiquette vérifiée" : ""}
+            {result.duplicate ? tr("Déjà enregistré il y a un instant.", "Already saved a moment ago.") : `${tr("Enregistré à", "Saved at")} ${time(result.scan.scannedAt)}`}
+            {result.scan.verified ? tr(" · étiquette vérifiée", " · tag verified") : ""}
           </Text>
-          {result.roundStarted ? <Text style={{ color: COLORS.good, fontWeight: "700" }}>Ronde commencée.</Text> : null}
-          {result.scan.outOfRange ? <Text style={{ fontWeight: "700", color: COLORS.warn }}>Votre position est loin de ce point.</Text> : null}
-          {result.scan.outOfOrder ? <Text style={{ fontWeight: "700", color: COLORS.warn }}>Ce point n’était pas le suivant du parcours.</Text> : null}
-          {result.round?.status === "completed" ? <Text style={{ fontWeight: "800", color: COLORS.good }}>Ronde terminée. Bravo !</Text> : null}
+          {result.roundStarted ? <Text style={{ color: COLORS.good, fontWeight: "700" }}>{tr("Ronde commencée.", "Patrol started.")}</Text> : null}
+          {result.scan.outOfRange ? <Text style={{ fontWeight: "700", color: COLORS.warn }}>{tr("Votre position est loin de ce point.", "You are far from this checkpoint.")}</Text> : null}
+          {result.scan.outOfOrder ? <Text style={{ fontWeight: "700", color: COLORS.warn }}>{tr("Ce point n’était pas le suivant du parcours.", "This was not the next checkpoint on the route.")}</Text> : null}
+          {result.round?.status === "completed" ? <Text style={{ fontWeight: "800", color: COLORS.good }}>{tr("Ronde terminée. Bravo !", "Patrol completed. Well done!")}</Text> : null}
         </View>
       </View>
     </Banner>
@@ -59,7 +60,7 @@ export function RoundCard({ round, offlineDone }: { round: Round; offlineDone: S
     <Card style={{ gap: 10 }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
         <View>
-          <Text style={styles.h2}>Ronde en cours</Text>
+          <Text style={styles.h2}>{tr("Ronde en cours", "Patrol in progress")}</Text>
           <Text style={{ fontSize: 19, fontWeight: "800", color: COLORS.ink }}>{round.routeName}</Text>
         </View>
         <Text style={{ fontSize: 28, fontWeight: "900", color: COLORS.brand }}>{done}/{round.total}</Text>
@@ -76,7 +77,7 @@ export function RoundCard({ round, offlineDone }: { round: Round; offlineDone: S
               <Text style={{ fontWeight: "700", color: COLORS.ink }}>{point.position}. {point.name}</Text>
               {point.zone ? <Text style={[styles.soft, { fontSize: 12 }]}>{point.zone}</Text> : null}
             </View>
-            <Text style={styles.soft}>{point.scan ? time(point.scan.scannedAt) : offlineDone.has(point.id) ? "hors ligne" : point.id === next?.id ? "Suivant" : ""}</Text>
+            <Text style={styles.soft}>{point.scan ? time(point.scan.scannedAt) : offlineDone.has(point.id) ? tr("hors ligne", "offline") : point.id === next?.id ? tr("Suivant", "Next") : ""}</Text>
           </View>
         );
       })}

@@ -12,6 +12,7 @@ import { clock, dayLabel } from "@/lib/time";
 import { newId } from "@/lib/device";
 import { cached, useOutbox } from "@/lib/outbox";
 import { keys } from "@/lib/prefetch";
+import { useT } from "@/lib/i18n";
 
 type Message = {
   id: string;
@@ -32,6 +33,7 @@ export default function Conversation() {
   const [offline, setOffline] = useState(false);
   const layout = useLayout();
   const insets = useSafeAreaInsets();
+  const { t } = useT();
   const keyboard = useKeyboardHeight();
   const bottom = keyboard > 0 ? keyboard : insets.bottom;
   const [messages, setMessages] = useState<Message[] | null>(null);
@@ -62,7 +64,7 @@ export default function Conversation() {
       merge(result.messages);
       setError(null);
     } catch (cause) {
-      if (!newer) setError(cause instanceof OfflineError ? "Pas de réseau." : cause instanceof Error ? cause.message : String(cause));
+      if (!newer) setError(cause instanceof OfflineError ? t("Pas de réseau.", "No network.") : cause instanceof Error ? cause.message : String(cause));
     }
   }, [api, org, orgSlug, id]);
   useEffect(() => {
@@ -81,7 +83,7 @@ export default function Conversation() {
       setText("");
       await load(true);
     } catch (cause) {
-      if (cause instanceof OfflineError) { setError("Pas de réseau : message non envoyé. Réessayez quand le réseau revient."); return; } else setError(cause instanceof Error ? cause.message : String(cause));
+      if (cause instanceof OfflineError) { setError(t("Pas de réseau : message non envoyé. Réessayez quand le réseau revient.", "No network: message not sent. Try again when the network is back.")); return; } else setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setSending(false);
     }
@@ -93,7 +95,7 @@ export default function Conversation() {
   const list = [...(messages ?? []), ...waiting].reverse();
   return (
     <View style={{ flex: 1, backgroundColor: "#efeae2", paddingBottom: bottom }}>
-      <Stack.Screen options={{ title: String(title ?? "Discussion") }} />
+      <Stack.Screen options={{ title: String(title ?? t("Discussion", "Conversation")) }} />
       {messages === null && !error ? <ActivityIndicator style={{ marginTop: 40 }} color={COLORS.brand} /> : null}
       <FlatList
         inverted
@@ -110,17 +112,17 @@ export default function Conversation() {
               <View style={{ alignSelf: item.mine ? "flex-end" : "flex-start", maxWidth: "82%", backgroundColor: item.isAnnouncement ? "#fef3c7" : item.mine ? "#d9fdd3" : "#fff", borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, marginTop: sameAuthor ? 0 : 4 }}>
                 {!item.mine && !sameAuthor && item.author ? <Text style={{ fontSize: 13, fontWeight: "800", color: COLORS.brand, marginBottom: 2 }}>{item.author.name}</Text> : null}
                 {item.isAnnouncement ? <Text style={{ fontSize: 12, fontWeight: "800", color: COLORS.warn }}>📣 Annonce</Text> : null}
-                {item.deleted ? <Text style={{ fontStyle: "italic", color: COLORS.muted }}>Message supprimé</Text> : null}
+                {item.deleted ? <Text style={{ fontStyle: "italic", color: COLORS.muted }}>{t("Message supprimé", "Message deleted")}</Text> : null}
                 {item.body ? <Text style={{ fontSize: 16, color: COLORS.ink }}>{item.body}</Text> : null}
                 {item.file ? <Text style={{ fontSize: 14, color: COLORS.inkSoft, marginTop: 2 }}>📎 {item.file.name}</Text> : null}
-                <Text style={{ fontSize: 11, color: COLORS.muted, alignSelf: "flex-end", marginTop: 2 }}>{clock(item.createdAt)}{item.id.startsWith("pending-") ? " · ⏳ en attente de réseau" : ""}</Text>
+                <Text style={{ fontSize: 11, color: COLORS.muted, alignSelf: "flex-end", marginTop: 2 }}>{clock(item.createdAt)}{item.id.startsWith("pending-") ? t(" · ⏳ en attente de réseau", " · ⏳ waiting for network") : ""}</Text>
               </View>
             </View>
           );
         }}
-        ListFooterComponent={messages && !messages.length ? <Text style={{ textAlign: "center", color: COLORS.inkSoft, marginVertical: 24 }}>Aucun message. Écrivez le premier.</Text> : null}
+        ListFooterComponent={messages && !messages.length ? <Text style={{ textAlign: "center", color: COLORS.inkSoft, marginVertical: 24 }}>{t("Aucun message. Écrivez le premier.", "No messages. Write the first one.")}</Text> : null}
       />
-      {offline ? <Text style={{ color: COLORS.inkSoft, textAlign: "center", padding: 6, backgroundColor: "#fef3c7" }}>Hors connexion : derniers messages enregistrés. Vos messages partiront au retour du réseau.</Text> : null}
+      {offline ? <Text style={{ color: COLORS.inkSoft, textAlign: "center", padding: 6, backgroundColor: "#fef3c7" }}>{t("Hors connexion : derniers messages enregistrés. Vos messages partiront au retour du réseau.", "Offline: last saved messages. Your messages will be sent when the network is back.")}</Text> : null}
       {error ? <Text style={{ color: COLORS.bad, textAlign: "center", padding: 6 }}>{error}</Text> : null}
       {canWrite ? (
         <View style={[{ flexDirection: "row", alignItems: "flex-end", gap: 8, padding: 8, paddingBottom: 8 }, layout.content]}>
@@ -130,7 +132,7 @@ export default function Conversation() {
           </Pressable>
         </View>
       ) : (
-        <Text style={{ textAlign: "center", padding: 14, paddingBottom: 14, color: COLORS.inkSoft, backgroundColor: "#fff" }}>Seule la direction peut écrire ici.</Text>
+        <Text style={{ textAlign: "center", padding: 14, paddingBottom: 14, color: COLORS.inkSoft, backgroundColor: "#fff" }}>{t("Seule la direction peut écrire ici.", "Only management can write here.")}</Text>
       )}
     </View>
   );

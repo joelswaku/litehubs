@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "@/lib/config";
 import { addDays, longDay, today } from "@/lib/format";
 import { Card, styles } from "./ui";
+import { tr } from "@/lib/i18n";
 
 export function NumberField({ label, value, onChange, unit, big, hint }: { label: string; value: string; onChange: (value: string) => void; unit?: string; big?: boolean; hint?: string }) {
   const number = Number(value.replace(",", ".")) || 0;
@@ -62,7 +63,7 @@ export function DateField({ label, value, onChange, max }: { label: string; valu
         <Pressable disabled={Boolean(max && next > max)} onPress={() => onChange(next)} style={[stepper, max && next > max ? { opacity: 0.35 } : null]}><Ionicons name="chevron-forward" size={22} color={COLORS.ink} /></Pressable>
       </View>
       <View style={{ flexDirection: "row", gap: 8 }}>
-        <Pressable onPress={() => onChange(today())}><Text style={{ color: COLORS.brand, fontWeight: "700" }}>Aujourd’hui</Text></Pressable>
+        <Pressable onPress={() => onChange(today())}><Text style={{ color: COLORS.brand, fontWeight: "700" }}>{tr("Aujourd’hui", "Today")}</Text></Pressable>
         {!max || today(1) <= max ? <Pressable onPress={() => onChange(today(1))}><Text style={{ color: COLORS.brand, fontWeight: "700" }}>· Demain</Text></Pressable> : null}
       </View>
     </View>

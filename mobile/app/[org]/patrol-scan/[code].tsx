@@ -14,6 +14,7 @@ import { recordScan, type MyPatrol, type ScanOutcome } from "@/lib/patrol";
 import { Outcome } from "@/components/patrol-parts";
 import { Button, styles } from "@/components/ui";
 import { useLayout } from "@/lib/layout";
+import { useT } from "@/lib/i18n";
 
 export default function LinkScan() {
   const { code, via } = useLocalSearchParams<{ org: string; code: string; via?: string }>();
@@ -23,6 +24,7 @@ export default function LinkScan() {
   const [outcome, setOutcome] = useState<ScanOutcome | null>(null);
   const sent = useRef(false);
   const layout = useLayout();
+  const { t } = useT();
   useEffect(() => {
     if (sent.current || !user || !code) return;
     sent.current = true;
@@ -42,10 +44,10 @@ export default function LinkScan() {
       {outcome ? <Outcome outcome={outcome} /> : (
         <View style={{ alignItems: "center", gap: 10, paddingVertical: 48 }}>
           <ActivityIndicator color={COLORS.brand} size="large" />
-          <Text style={styles.soft}>Enregistrement…</Text>
+          <Text style={styles.soft}>{t("Enregistrement…", "Saving…")}</Text>
         </View>
       )}
-      <Button title="Ouvrir ma ronde" onPress={() => router.replace("/patrol")} />
+      <Button title={t("Ouvrir ma ronde", "Open my patrol")} onPress={() => router.replace("/patrol")} />
     </ScrollView>
   );
 }

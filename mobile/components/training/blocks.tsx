@@ -10,6 +10,7 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import { COLORS } from "@/lib/config";
 import { styles } from "@/components/ui";
 import { RichText } from "./rich-text";
+import { tr } from "@/lib/i18n";
 
 export type Block = {
   id: string;
@@ -55,7 +56,8 @@ export const blockDone = (block: Block, courseQuizPassed: boolean) =>
 function Title({ children }: { children?: string | null }) {
   return children ? <Text style={{ fontSize: 21, fontWeight: "800", color: COLORS.ink, marginBottom: 10 }}>{children}</Text> : null;
 }
-function Done({ text = "Terminé" }: { text?: string }) {
+function Done({ text }: { text?: string }) {
+  text = text ?? tr("Terminé", "Done");
   return <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 10 }}><Ionicons name="checkmark-circle" size={20} color={COLORS.good} /><Text style={{ color: COLORS.good, fontWeight: "800" }}>{text}</Text></View>;
 }
 function Action({ title, onPress, color, disabled, busy, icon = "checkmark" }: { title: string; onPress: () => void; color: string; disabled?: boolean; busy?: boolean; icon?: string }) {
@@ -83,8 +85,8 @@ function SeenAll({ block, seen, total, ctx, verb }: { block: Block; seen: number
   if (block.progress.completedAt) return <Done />;
   return (
     <View style={{ marginTop: 10 }}>
-      <Text style={styles.soft}>{verb} : {Math.min(seen, total)}/{total}{seen < total ? " · ouvrez tout pour continuer" : ""}</Text>
-      <Action title="J’ai compris" color={ctx.primary} disabled={seen < total || ctx.readOnly} busy={busy} onPress={async () => { setBusy(true); await ctx.progress(block, { action: "confirm" }); setBusy(false); }} />
+      <Text style={styles.soft}>{verb}{tr(" : ", ": ")}{Math.min(seen, total)}/{total}{seen < total ? tr(" · ouvrez tout pour continuer", " · open everything to continue") : ""}</Text>
+      <Action title={tr("J’ai compris", "I understand")} color={ctx.primary} disabled={seen < total || ctx.readOnly} busy={busy} onPress={async () => { setBusy(true); await ctx.progress(block, { action: "confirm" }); setBusy(false); }} />
     </View>
   );
 }
@@ -215,7 +217,7 @@ function Flashcards({ block, ctx }: { block: Block; ctx: Ctx }) {
   return (
     <View>
       <Title>{block.title}</Title>
-      <Text style={[styles.h2, { marginBottom: 8 }]}>Touchez une carte pour la retourner</Text>
+      <Text style={[styles.h2, { marginBottom: 8 }]}>{tr("Touchez une carte pour la retourner", "Tap a card to flip it")}</Text>
       <View style={{ gap: 10 }}>
         {cards.map((card, index) => {
           const id = str(card.id) || String(index);
@@ -229,7 +231,7 @@ function Flashcards({ block, ctx }: { block: Block; ctx: Ctx }) {
           );
         })}
       </View>
-      <SeenAll block={block} seen={seen.size} total={cards.length} ctx={ctx} verb="Cartes retournées" />
+      <SeenAll block={block} seen={seen.size} total={cards.length} ctx={ctx} verb={tr("Cartes retournées", "Cards flipped")} />
     </View>
   );
 }
@@ -264,7 +266,7 @@ function Hotspot({ block, ctx }: { block: Block; ctx: Ctx }) {
           {str(current.body) ? <Text style={{ marginTop: 4, fontSize: 15, lineHeight: 22, color: COLORS.inkSoft }}>{str(current.body)}</Text> : null}
         </View>
       ) : null}
-      <SeenAll block={block} seen={seen.size} total={spots.length} ctx={ctx} verb="Points ouverts" />
+      <SeenAll block={block} seen={seen.size} total={spots.length} ctx={ctx} verb={tr("Points ouverts", "Spots opened")} />
     </View>
   );
 }
@@ -307,7 +309,7 @@ function Verdict({ result }: { result: Interaction }) {
   return (
     <View style={{ marginTop: 12, flexDirection: "row", gap: 8, alignItems: "center", padding: 12, borderRadius: 12, backgroundColor: result.correct ? COLORS.goodBg : COLORS.badBg }}>
       <Ionicons name={result.correct ? "checkmark-circle" : "close-circle"} size={20} color={result.correct ? COLORS.good : COLORS.bad} />
-      <Text style={{ flex: 1, fontWeight: "700", color: result.correct ? COLORS.good : COLORS.bad }}>{result.correct ? "Correct, bravo." : "Pas tout à fait. Corrigez les éléments en rouge et réessayez."}</Text>
+      <Text style={{ flex: 1, fontWeight: "700", color: result.correct ? COLORS.good : COLORS.bad }}>{result.correct ? tr("Correct, bravo.", "Correct, well done.") : tr("Pas tout à fait. Corrigez les éléments en rouge et réessayez.", "Not quite. Fix the items in red and try again.")}</Text>
     </View>
   );
 }
@@ -326,7 +328,7 @@ function Matching({ block, ctx }: { block: Block; ctx: Ctx }) {
   return (
     <View>
       <Title>{block.title}</Title>
-      <Text style={[styles.body, { marginBottom: 10, color: COLORS.inkSoft }]}>{str(block.content.instructions) || "Associez chaque élément à sa paire."}</Text>
+      <Text style={[styles.body, { marginBottom: 10, color: COLORS.inkSoft }]}>{str(block.content.instructions) || tr("Associez chaque élément à sa paire.", "Match each item with its pair.")}</Text>
       {prompts.map((prompt) => {
         const id = str(prompt.id);
         const state = result && !result.correct ? result.details[id] : undefined;
@@ -348,7 +350,7 @@ function Matching({ block, ctx }: { block: Block; ctx: Ctx }) {
       {done ? <Verdict result={{ correct: true, details: {} }} /> : (
         <>
           {result ? <Verdict result={result} /> : null}
-          <Action title="Vérifier" color={ctx.primary} busy={busy} disabled={ctx.readOnly || Object.keys(answer).length < prompts.length}
+          <Action title={tr("Vérifier", "Check")} color={ctx.primary} busy={busy} disabled={ctx.readOnly || Object.keys(answer).length < prompts.length}
             onPress={async () => { setBusy(true); const response = await ctx.progress(block, { action: "interaction", interaction: { pairs: answer } }); setResult(response?.interaction ?? null); setBusy(false); }} />
         </>
       )}
@@ -371,7 +373,7 @@ function Sorting({ block, ctx }: { block: Block; ctx: Ctx }) {
   return (
     <View>
       <Title>{block.title}</Title>
-      <Text style={[styles.body, { marginBottom: 10, color: COLORS.inkSoft }]}>{str(block.content.instructions) || "Remettez ces étapes dans le bon ordre."}</Text>
+      <Text style={[styles.body, { marginBottom: 10, color: COLORS.inkSoft }]}>{str(block.content.instructions) || tr("Remettez ces étapes dans le bon ordre.", "Put these steps in the right order.")}</Text>
       {order.map((item, index) => {
         const state = result && !result.correct ? result.details[String(index)] : undefined;
         return (
@@ -390,7 +392,7 @@ function Sorting({ block, ctx }: { block: Block; ctx: Ctx }) {
       {done ? <Verdict result={{ correct: true, details: {} }} /> : (
         <>
           {result ? <Verdict result={result} /> : null}
-          <Action title="Vérifier" color={ctx.primary} busy={busy} disabled={ctx.readOnly}
+          <Action title={tr("Vérifier", "Check")} color={ctx.primary} busy={busy} disabled={ctx.readOnly}
             onPress={async () => { setBusy(true); const response = await ctx.progress(block, { action: "interaction", interaction: { order: order.map((item) => str(item.id)) } }); setResult(response?.interaction ?? null); setBusy(false); }} />
         </>
       )}
@@ -429,7 +431,7 @@ function Scenario({ block, ctx }: { block: Block; ctx: Ctx }) {
       <Title>{block.title}</Title>
       <View style={{ borderRadius: 18, overflow: "hidden", borderWidth: 1, borderColor: COLORS.line, backgroundColor: "#fff" }}>
         <Text style={{ paddingHorizontal: 16, paddingVertical: 10, color: "#fff", fontWeight: "900", fontSize: 12, letterSpacing: 2, backgroundColor: ended ? (success ? COLORS.good : COLORS.bad) : ctx.primary }}>
-          {ended ? (success ? "BONNE DÉCISION" : "CONSÉQUENCE") : `SITUATION · ${path.length + 1}`}
+          {ended ? (success ? tr("BONNE DÉCISION", "GOOD DECISION") : tr("CONSÉQUENCE", "CONSEQUENCE")) : `SITUATION · ${path.length + 1}`}
         </Text>
         <View style={{ padding: 16, gap: 10 }}>
           {feedback ? <Text style={{ fontStyle: "italic", color: COLORS.inkSoft, backgroundColor: "#f3f4f6", padding: 10, borderRadius: 10 }}>{feedback}</Text> : null}
@@ -441,9 +443,9 @@ function Scenario({ block, ctx }: { block: Block; ctx: Ctx }) {
             </Pressable>
           )) : (
             <>
-              {saving ? <Text style={styles.soft}>Enregistrement…</Text> : null}
-              {success && (block.progress.completedAt || saved?.correct) ? <Done text="Mise en situation réussie" /> : null}
-              {!success ? <Action title="Recommencer" icon="refresh" color={ctx.primary} onPress={() => { setPath([]); setNodeId(startId); setFeedback(null); setSaved(null); }} /> : null}
+              {saving ? <Text style={styles.soft}>{tr("Enregistrement…", "Saving…")}</Text> : null}
+              {success && (block.progress.completedAt || saved?.correct) ? <Done text={tr("Mise en situation réussie", "Scenario passed")} /> : null}
+              {!success ? <Action title={tr("Recommencer", "Start over")} icon="refresh" color={ctx.primary} onPress={() => { setPath([]); setNodeId(startId); setFeedback(null); setSaved(null); }} /> : null}
             </>
           )}
         </View>
@@ -475,11 +477,11 @@ function Checklist({ block, ctx }: { block: Block; ctx: Ctx }) {
         return (
           <Pressable key={id} onPress={() => toggle(id)} style={{ flexDirection: "row", gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: COLORS.line, alignItems: "flex-start" }}>
             <Ionicons name={on ? "checkbox" : "square-outline"} size={26} color={on ? ctx.primary : COLORS.muted} />
-            <Text style={{ flex: 1, fontSize: 17, lineHeight: 25, color: COLORS.ink, textDecorationLine: on ? "line-through" : "none" }}>{str(item.label ?? item.text ?? item.title) || `Étape ${index + 1}`}</Text>
+            <Text style={{ flex: 1, fontSize: 17, lineHeight: 25, color: COLORS.ink, textDecorationLine: on ? "line-through" : "none" }}>{str(item.label ?? item.text ?? item.title) || `${tr("Étape", "Step")} ${index + 1}`}</Text>
           </Pressable>
         );
       })}
-      {complete ? <Done /> : <Text style={[styles.soft, { marginTop: 8 }]}>Cochés : {checked.length}/{items.length} · cochez chaque élément requis.</Text>}
+      {complete ? <Done /> : <Text style={[styles.soft, { marginTop: 8 }]}>{tr("Cochés : ", "Checked: ")}{checked.length}/{items.length}{tr(" · cochez chaque élément requis.", " · tick every required item.")}</Text>}
     </View>
   );
 }
@@ -489,7 +491,7 @@ function Procedure({ block, ctx }: { block: Block; ctx: Ctx }) {
   const [busy, setBusy] = useState(false);
   const complete = Boolean(block.progress.completedAt);
   const last = items.length - 1;
-  const text = (index: number) => str(items[index]?.label ?? items[index]?.text ?? items[index]?.title) || `Étape ${index + 1}`;
+  const text = (index: number) => str(items[index]?.label ?? items[index]?.text ?? items[index]?.title) || `${tr("Étape", "Step")} ${index + 1}`;
   return (
     <View>
       <Title>{block.title}</Title>
@@ -497,17 +499,17 @@ function Procedure({ block, ctx }: { block: Block; ctx: Ctx }) {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ backgroundColor: "#f3f4f6" }}>
           {items.map((_, index) => (
             <Pressable key={index} onPress={() => setStep(index)} style={{ paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 3, borderBottomColor: index === step ? ctx.primary : "transparent" }}>
-              <Text style={{ fontWeight: "800", fontSize: 12, letterSpacing: 1, color: index === step ? ctx.primary : index < step || complete ? COLORS.good : COLORS.muted }}>ÉTAPE {index + 1}</Text>
+              <Text style={{ fontWeight: "800", fontSize: 12, letterSpacing: 1, color: index === step ? ctx.primary : index < step || complete ? COLORS.good : COLORS.muted }}>{tr("ÉTAPE", "STEP")} {index + 1}</Text>
             </Pressable>
           ))}
         </ScrollView>
         <Text style={{ padding: 24, minHeight: 130, fontSize: 19, lineHeight: 28, fontWeight: "600", color: COLORS.ink, textAlign: "center" }}>{text(step)}</Text>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 12, borderTopWidth: 1, borderTopColor: COLORS.line }}>
-          <Pressable disabled={step === 0} onPress={() => setStep(step - 1)} style={{ padding: 10, opacity: step === 0 ? 0.3 : 1 }}><Text style={{ fontWeight: "800", color: COLORS.ink }}>‹ Précédent</Text></Pressable>
+          <Pressable disabled={step === 0} onPress={() => setStep(step - 1)} style={{ padding: 10, opacity: step === 0 ? 0.3 : 1 }}><Text style={{ fontWeight: "800", color: COLORS.ink }}>{tr("‹ Précédent", "‹ Previous")}</Text></Pressable>
           <Text style={styles.soft}>{step + 1} / {items.length}</Text>
-          {step < last ? <Pressable onPress={() => setStep(step + 1)} style={{ padding: 10 }}><Text style={{ fontWeight: "800", color: ctx.primary }}>Suivant ›</Text></Pressable>
-            : complete ? <Text style={{ color: COLORS.good, fontWeight: "800", padding: 10 }}>Terminé</Text>
-            : <Pressable disabled={ctx.readOnly || busy} onPress={async () => { setBusy(true); await ctx.progress(block, { action: "checklist", checklistItemIds: items.map((item, index) => str(item.id) || String(index)) }); setBusy(false); }} style={{ padding: 10 }}><Text style={{ fontWeight: "800", color: ctx.primary }}>{busy ? "…" : "J’ai compris ✓"}</Text></Pressable>}
+          {step < last ? <Pressable onPress={() => setStep(step + 1)} style={{ padding: 10 }}><Text style={{ fontWeight: "800", color: ctx.primary }}>{tr("Suivant ›", "Next ›")}</Text></Pressable>
+            : complete ? <Text style={{ color: COLORS.good, fontWeight: "800", padding: 10 }}>{tr("Terminé", "Done")}</Text>
+            : <Pressable disabled={ctx.readOnly || busy} onPress={async () => { setBusy(true); await ctx.progress(block, { action: "checklist", checklistItemIds: items.map((item, index) => str(item.id) || String(index)) }); setBusy(false); }} style={{ padding: 10 }}><Text style={{ fontWeight: "800", color: ctx.primary }}>{busy ? "…" : tr("J’ai compris ✓", "I understand ✓")}</Text></Pressable>}
         </View>
       </View>
     </View>
@@ -524,8 +526,8 @@ function Acknowledgment({ block, ctx }: { block: Block; ctx: Ctx }) {
         style={{ marginTop: 12, flexDirection: "row", gap: 12, padding: 14, borderRadius: 14, borderWidth: 1.5, borderColor: ctx.primary, backgroundColor: done ? COLORS.goodBg : "#fff" }}>
         <Ionicons name={done ? "checkbox" : "square-outline"} size={26} color={ctx.primary} />
         <View style={{ flex: 1 }}>
-          <Text style={{ fontWeight: "800", fontSize: 16, color: COLORS.ink }}>{busy ? "…" : "J’ai lu et compris"}</Text>
-          <Text style={styles.soft}>Cet accusé de lecture est conservé avec vos preuves de formation.</Text>
+          <Text style={{ fontWeight: "800", fontSize: 16, color: COLORS.ink }}>{busy ? "…" : tr("J’ai lu et compris", "I have read and understood")}</Text>
+          <Text style={styles.soft}>{tr("Cet accusé de lecture est conservé avec vos preuves de formation.", "This read acknowledgement is kept with your training records.")}</Text>
         </View>
       </Pressable>
     </View>
@@ -540,9 +542,9 @@ function Response({ block, ctx }: { block: Block; ctx: Ctx }) {
     <View>
       <Title>{block.title}</Title>
       {prompt ? <RichText text={prompt} /> : null}
-      <TextInput value={text} onChangeText={setText} editable={!complete && !ctx.readOnly} multiline placeholder="Écrivez votre réponse…"
+      <TextInput value={text} onChangeText={setText} editable={!complete && !ctx.readOnly} multiline placeholder={tr("Écrivez votre réponse…", "Write your answer…")}
         style={[styles.input, { marginTop: 10, minHeight: 110, textAlignVertical: "top", paddingTop: 12 }]} />
-      {complete ? <Done text="Réponse enregistrée" /> : <Action title="Enregistrer la réponse" color={ctx.primary} busy={busy} disabled={!text.trim() || ctx.readOnly}
+      {complete ? <Done text={tr("Réponse enregistrée", "Answer saved")} /> : <Action title={tr("Enregistrer la réponse", "Save the answer")} color={ctx.primary} busy={busy} disabled={!text.trim() || ctx.readOnly}
         onPress={async () => { setBusy(true); await ctx.progress(block, { action: "response", responseText: text.trim() }); setBusy(false); }} />}
     </View>
   );
@@ -560,12 +562,12 @@ function Quiz({ block, ctx }: { block: Block; ctx: Ctx }) {
   });
   return (
     <View>
-      <Text style={{ fontSize: 21, fontWeight: "800", color: COLORS.ink }}>{block.title || "Évaluation des acquis"}</Text>
+      <Text style={{ fontSize: 21, fontWeight: "800", color: COLORS.ink }}>{block.title || tr("Évaluation des acquis", "Knowledge check")}</Text>
       <Text style={styles.soft}>Note requise : {str(block.content.passingScore ?? 70)} %</Text>
       {complete ? (
         <View style={{ marginTop: 12, padding: 14, borderRadius: 14, backgroundColor: COLORS.goodBg, flexDirection: "row", gap: 8 }}>
           <Ionicons name="trophy" size={22} color={COLORS.good} />
-          <Text style={{ flex: 1, color: COLORS.ink, fontWeight: "700" }}>Évaluation réussie.</Text>
+          <Text style={{ flex: 1, color: COLORS.ink, fontWeight: "700" }}>{tr("Évaluation réussie.", "Assessment passed.")}</Text>
         </View>
       ) : (
         <>
@@ -576,7 +578,7 @@ function Quiz({ block, ctx }: { block: Block; ctx: Ctx }) {
             return (
               <View key={id} style={{ marginTop: 16, gap: 8 }}>
                 <Text style={{ fontSize: 17, fontWeight: "800", color: COLORS.ink }}>{index + 1}. {str(question.question ?? question.prompt)}</Text>
-                {multiple ? <Text style={styles.soft}>Plusieurs réponses possibles</Text> : null}
+                {multiple ? <Text style={styles.soft}>{tr("Plusieurs réponses possibles", "Several answers possible")}</Text> : null}
                 {options.length ? options.map((option, optionIndex) => {
                   const current = answers[id];
                   const on = multiple ? Array.isArray(current) && current.includes(optionIndex) : current === optionIndex;
@@ -592,20 +594,20 @@ function Quiz({ block, ctx }: { block: Block; ctx: Ctx }) {
                     </Pressable>
                   );
                 }) : (
-                  <TextInput value={str(answers[id])} onChangeText={(value) => setAnswers({ ...answers, [id]: value })} placeholder="Votre réponse" style={styles.input} />
+                  <TextInput value={str(answers[id])} onChangeText={(value) => setAnswers({ ...answers, [id]: value })} placeholder={tr("Votre réponse", "Your answer")} style={styles.input} />
                 )}
               </View>
             );
           })}
           {result && !result.awaitingGrading ? (
             <View style={{ marginTop: 14, padding: 14, borderRadius: 14, backgroundColor: result.passed ? COLORS.goodBg : COLORS.warnBg }}>
-              <Text style={{ fontWeight: "800", color: COLORS.ink }}>{result.passed ? `Réussi — score ${Number(result.score ?? 0)} %.` : `Score ${Number(result.score ?? 0)} % — ${Number(result.passingScore ?? 70)} % est requis. Relisez la leçon puis réessayez s’il reste une tentative.`}</Text>
+              <Text style={{ fontWeight: "800", color: COLORS.ink }}>{result.passed ? tr(`Réussi — score ${Number(result.score ?? 0)} %.`, `Passed — score ${Number(result.score ?? 0)}%.`) : tr(`Score ${Number(result.score ?? 0)} % — ${Number(result.passingScore ?? 70)} % est requis. Relisez la leçon puis réessayez s’il reste une tentative.`, `Score ${Number(result.score ?? 0)}% — ${Number(result.passingScore ?? 70)}% is required. Read the lesson again, then try again if you have an attempt left.`)}</Text>
             </View>
           ) : null}
-          {result?.awaitingGrading ? <Text style={[styles.soft, { marginTop: 10 }]}>Réponses envoyées : en attente de correction.</Text> : null}
-          <Action title="Envoyer l’évaluation" icon="shield-checkmark" color={ctx.primary} busy={busy} disabled={missing || ctx.readOnly}
+          {result?.awaitingGrading ? <Text style={[styles.soft, { marginTop: 10 }]}>{tr("Réponses envoyées : en attente de correction.", "Answers sent: waiting to be graded.")}</Text> : null}
+          <Action title={tr("Envoyer l’évaluation", "Submit the assessment")} icon="shield-checkmark" color={ctx.primary} busy={busy} disabled={missing || ctx.readOnly}
             onPress={async () => { setBusy(true); setResult(await ctx.quiz(block, questions.map((question, index) => answers[key(question, index)] ?? null))); setBusy(false); }} />
-          {missing ? <Text style={[styles.soft, { marginTop: 6 }]}>Répondez à chaque question avant d’envoyer.</Text> : null}
+          {missing ? <Text style={[styles.soft, { marginTop: 6 }]}>{tr("Répondez à chaque question avant d’envoyer.", "Answer every question before submitting.")}</Text> : null}
         </>
       )}
     </View>
@@ -650,7 +652,7 @@ function Media({ block, ctx, audio }: { block: Block; ctx: Ctx; audio?: boolean 
         style={{ width: "100%", aspectRatio: audio ? undefined : 16 / 9, height: audio ? 70 : undefined, borderRadius: 14, backgroundColor: "#000" }} />
       {complete ? <Done /> : (
         <View style={{ marginTop: 8, gap: 6 }}>
-          <Text style={styles.soft}>{audio ? "Écoutez" : "Regardez"} au moins {required} % à vitesse normale.{duration ? ` Fait : ${percent} %.` : ""}</Text>
+          <Text style={styles.soft}>{audio ? tr("Écoutez", "Listen to") : tr("Regardez", "Watch")} {tr("au moins", "at least")} {required} % {tr("à vitesse normale.", "at normal speed.")}{duration ? ` ${tr("Fait :", "Done:")} ${percent} %.` : ""}</Text>
           <View style={{ height: 6, borderRadius: 3, backgroundColor: COLORS.line, overflow: "hidden" }}><View style={{ height: 6, width: `${Math.min(100, (percent / required) * 100)}%`, backgroundColor: ctx.primary }} /></View>
         </View>
       )}
@@ -710,7 +712,7 @@ export function LessonBlock({ block, ctx }: { block: Block; ctx: Ctx }) {
         <View>
           <Title>{block.title}</Title>
           {body ? <RichText text={body} /> : null}
-          {block.documentId ? <Action title="Ouvrir le document" icon="document-text-outline" color={ctx.primary} onPress={() => ctx.openFile(block)} /> : null}
+          {block.documentId ? <Action title={tr("Ouvrir le document", "Open the document")} icon="document-text-outline" color={ctx.primary} onPress={() => ctx.openFile(block)} /> : null}
         </View>
       );
     case "link":
@@ -718,7 +720,7 @@ export function LessonBlock({ block, ctx }: { block: Block; ctx: Ctx }) {
         <View>
           <Title>{block.title}</Title>
           {body ? <RichText text={body} /> : null}
-          {block.externalUrl ? <Action title="Ouvrir le lien" icon="open-outline" color={ctx.primary} onPress={() => { void Linking.openURL(block.externalUrl!); void ctx.progress(block, { action: "open" }); }} /> : null}
+          {block.externalUrl ? <Action title={tr("Ouvrir le lien", "Open the link")} icon="open-outline" color={ctx.primary} onPress={() => { void Linking.openURL(block.externalUrl!); void ctx.progress(block, { action: "open" }); }} /> : null}
         </View>
       );
     case "supervisor_verification":
@@ -726,9 +728,9 @@ export function LessonBlock({ block, ctx }: { block: Block; ctx: Ctx }) {
         <View>
           <Title>{block.title}</Title>
           {body ? <RichText text={body} /> : null}
-          {block.progress.completedAt ? <Done text="Vérifié par le responsable" /> : (
+          {block.progress.completedAt ? <Done text={tr("Vérifié par le responsable", "Verified by the manager")} /> : (
             <View style={{ marginTop: 10, padding: 14, borderRadius: 14, backgroundColor: COLORS.warnBg }}>
-              <Text style={{ color: COLORS.ink }}>Cette étape attend la vérification d’un responsable après l’observation de votre travail.</Text>
+              <Text style={{ color: COLORS.ink }}>{tr("Cette étape attend la vérification d’un responsable après l’observation de votre travail.", "This step is waiting for a manager to check it after observing your work.")}</Text>
             </View>
           )}
         </View>

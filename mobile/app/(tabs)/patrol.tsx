@@ -13,6 +13,7 @@ import { Banner, Button, Card, styles } from "@/components/ui";
 import { useLayout } from "@/lib/layout";
 import { useBottomSpace } from "@/lib/keyboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { tr, useT } from "@/lib/i18n";
 
 export default function PatrolScreen() {
   const { api, org, user, can, orgSlug } = useAuth();
@@ -29,6 +30,7 @@ export default function PatrolScreen() {
   const [programOpen, setProgramOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const loop = useRef(false);
+  useT(); // re-render when the language changes
   const layout = useLayout();
   const organizationId = user?.activeOrganization?.id ?? "";
   const scansPending = pending.filter((item) => item.kind === "scan").length;
@@ -40,7 +42,7 @@ export default function PatrolScreen() {
       setSavedAt(result.offline ? result.savedAt : null);
       setError(null);
     } catch (cause) {
-      setError(cause instanceof OfflineError ? "Pas de réseau et aucune ronde enregistrée sur ce téléphone. Ouvrez cet écran une fois avec le réseau." : cause instanceof Error ? cause.message : String(cause));
+      setError(cause instanceof OfflineError ? tr("Pas de réseau et aucune ronde enregistrée sur ce téléphone. Ouvrez cet écran une fois avec le réseau.", "No network and no patrol saved on this phone. Open this screen once with the network.") : cause instanceof Error ? cause.message : String(cause));
     }
     if (user) {
       // Points scanned offline are shown until the server has them.
@@ -68,7 +70,7 @@ export default function PatrolScreen() {
 
   const scanNfc = async () => {
     if (!(await nfcEnabled())) {
-      Alert.alert("NFC désactivé", "Activez le NFC dans les réglages du téléphone.", [{ text: "Annuler", style: "cancel" }, { text: "Réglages", onPress: () => void openNfcSettings() }]);
+      Alert.alert(tr("NFC désactivé", "NFC is off"), tr("Activez le NFC dans les réglages du téléphone.", "Turn on NFC in the phone settings."), [{ text: tr("Annuler", "Cancel"), style: "cancel" }, { text: tr("Réglages", "Settings"), onPress: () => void openNfcSettings() }]);
       return;
     }
     setScanning(true);
@@ -76,10 +78,10 @@ export default function PatrolScreen() {
     loop.current = Platform.OS === "android";
     do {
       try {
-        const tag = await readTag("Approchez le haut du téléphone de l’étiquette");
+        const tag = await readTag(tr("Approchez le haut du téléphone de l’étiquette", "Hold the top of the phone near the tag"));
         await handle("nfc", tag.serialNumber, tag.url);
       } catch (cause) {
-        if (!nfcCancelled(cause)) setOutcome({ kind: "error", message: "Lecture de l’étiquette impossible. Réessayez en tenant le téléphone immobile." });
+        if (!nfcCancelled(cause)) setOutcome({ kind: "error", message: tr("Lecture de l’étiquette impossible. Réessayez en tenant le téléphone immobile.", "Could not read the tag. Try again holding the phone still.") });
         loop.current = false;
       }
       if (loop.current) await new Promise((resolve) => setTimeout(resolve, 900));
@@ -91,7 +93,7 @@ export default function PatrolScreen() {
   const startRound = async (routeId: string) => {
     setBusy(true);
     try { await api("POST", org("patrols/rounds"), { routeId }); await load(); }
-    catch (cause) { Alert.alert("Impossible", cause instanceof OfflineError ? "Pas de réseau : scannez directement le premier point, la ronde commencera toute seule." : cause instanceof Error ? cause.message : String(cause)); }
+    catch (cause) { Alert.alert(tr("Impossible", "Not possible"), cause instanceof OfflineError ? tr("Pas de réseau : scannez directement le premier point, la ronde commencera toute seule.", "No network: scan the first checkpoint directly, the patrol will start by itself.") : cause instanceof Error ? cause.message : String(cause)); }
     finally { setBusy(false); }
   };
   const finishRound = (round: Round) => {
@@ -99,10 +101,10 @@ export default function PatrolScreen() {
     const finish = async () => {
       setBusy(true);
       try { stop(); await flush(); await api("POST", org(`patrols/rounds/${round.id}/finish`), {}); setOutcome(null); await load(); }
-      catch (cause) { Alert.alert("Impossible", cause instanceof OfflineError ? "Pas de réseau : la ronde sera fermée quand vous serez connecté." : cause instanceof Error ? cause.message : String(cause)); }
+      catch (cause) { Alert.alert(tr("Impossible", "Not possible"), cause instanceof OfflineError ? tr("Pas de réseau : la ronde sera fermée quand vous serez connecté.", "No network: the patrol will be closed when you are connected.") : cause instanceof Error ? cause.message : String(cause)); }
       finally { setBusy(false); }
     };
-    if (missing > 0) Alert.alert("Terminer la ronde ?", `${missing} point(s) non scanné(s).`, [{ text: "Annuler", style: "cancel" }, { text: "Terminer", style: "destructive", onPress: () => void finish() }]);
+    if (missing > 0) Alert.alert(tr("Terminer la ronde ?", "Finish the patrol?"), tr(`${missing} point(s) non scanné(s).`, `${missing} checkpoint(s) not scanned.`), [{ text: tr("Annuler", "Cancel"), style: "cancel" }, { text: tr("Terminer", "Finish"), style: "destructive", onPress: () => void finish() }]);
     else void finish();
   };
 
@@ -119,26 +121,26 @@ export default function PatrolScreen() {
     <ScrollView contentContainerStyle={[{ padding: 16, gap: 14, paddingBottom: 48 }, layout.content]} refreshControl={<RefreshControl refreshing={false} onRefresh={() => { void flush(); void load(); }} />}>
       {!online || savedAt ? (
         <Banner tone="warn">
-          <Text style={{ fontWeight: "700", color: COLORS.warn }}>Pas de réseau</Text>
-          <Text style={{ color: COLORS.ink }}>Les scans ne peuvent pas être enregistrés sans réseau. Attendez le retour du réseau.</Text>
+          <Text style={{ fontWeight: "700", color: COLORS.warn }}>{tr("Pas de réseau", "No network")}</Text>
+          <Text style={{ color: COLORS.ink }}>{tr("Les scans ne peuvent pas être enregistrés sans réseau. Attendez le retour du réseau.", "Scans cannot be saved without network. Wait for the network to come back.")}</Text>
         </Banner>
-      ) : scansPending ? <Banner tone="info"><Text style={{ color: COLORS.ink }}>{scansPending} scan(s) en cours d’envoi…</Text></Banner> : null}
+      ) : scansPending ? <Banner tone="info"><Text style={{ color: COLORS.ink }}>{tr(`${scansPending} scan(s) en cours d’envoi…`, `${scansPending} scan(s) being sent…`)}</Text></Banner> : null}
       {error ? <Banner tone="bad"><Text style={{ color: COLORS.bad }}>{error}</Text></Banner> : null}
 
       <Card style={{ gap: 12 }}>
         {hasNfc === false ? (
-          <Text style={styles.soft}>Ce téléphone n’a pas de NFC : utilisez le QR code.</Text>
+          <Text style={styles.soft}>{tr("Ce téléphone n’a pas de NFC : utilisez le QR code.", "This phone has no NFC: use the QR code.")}</Text>
         ) : scanning && Platform.OS === "android" ? (
           <View style={{ alignItems: "center", gap: 10 }}>
             <Ionicons name="radio-outline" size={56} color={COLORS.brand} />
-            <Text style={{ fontSize: 18, fontWeight: "800", color: COLORS.ink, textAlign: "center" }}>Approchez le téléphone de l’étiquette</Text>
-            <Text style={styles.soft}>Le scan reste actif : allez au point suivant.</Text>
-            <Button title="Arrêter le scan" variant="secondary" onPress={stop} />
+            <Text style={{ fontSize: 18, fontWeight: "800", color: COLORS.ink, textAlign: "center" }}>{tr("Approchez le téléphone de l’étiquette", "Hold the phone near the tag")}</Text>
+            <Text style={styles.soft}>{tr("Le scan reste actif : allez au point suivant.", "Scanning stays on: go to the next checkpoint.")}</Text>
+            <Button title={tr("Arrêter le scan", "Stop scanning")} variant="secondary" onPress={stop} />
           </View>
         ) : (
-          <Button title="Scanner une étiquette" big onPress={() => void scanNfc()} disabled={!hasNfc || !user} icon={<Ionicons name="radio-outline" size={24} color="#fff" />} />
+          <Button title={tr("Scanner une étiquette", "Scan a tag")} big onPress={() => void scanNfc()} disabled={!hasNfc || !user} icon={<Ionicons name="radio-outline" size={24} color="#fff" />} />
         )}
-        <Button title="Scanner un QR code" variant="secondary" onPress={() => setQrOpen(true)} icon={<Ionicons name="qr-code-outline" size={20} color={COLORS.ink} />} />
+        <Button title={tr("Scanner un QR code", "Scan a QR code")} variant="secondary" onPress={() => setQrOpen(true)} icon={<Ionicons name="qr-code-outline" size={20} color={COLORS.ink} />} />
       </Card>
 
       <Outcome outcome={outcome} />
@@ -147,29 +149,29 @@ export default function PatrolScreen() {
         <>
           <RoundCard round={round} offlineDone={offlineDone} />
           <View style={{ flexDirection: "row", gap: 10 }}>
-            <Button style={{ flex: 1 }} title="Signaler" variant="secondary" onPress={() => setReportOpen(true)} icon={<Ionicons name="flag-outline" size={18} color={COLORS.ink} />} />
-            {round.id ? <Button style={{ flex: 1 }} title="Terminer" variant="secondary" loading={busy} onPress={() => finishRound(round)} /> : null}
+            <Button style={{ flex: 1 }} title={tr("Signaler", "Report")} variant="secondary" onPress={() => setReportOpen(true)} icon={<Ionicons name="flag-outline" size={18} color={COLORS.ink} />} />
+            {round.id ? <Button style={{ flex: 1 }} title={tr("Terminer", "Finish")} variant="secondary" loading={busy} onPress={() => finishRound(round)} /> : null}
           </View>
         </>
       ) : (
         <View style={{ gap: 10 }}>
-          <Text style={styles.h2}>Commencer une ronde</Text>
+          <Text style={styles.h2}>{tr("Commencer une ronde", "Start a patrol")}</Text>
           {data?.routes.length ? data.routes.map((route) => (
             <Card key={route.id} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 16, fontWeight: "800", color: COLORS.ink }}>{route.name}</Text>
-                <Text style={styles.soft}>{route.checkpoints.length} points · {route.startTime}–{route.endTime}{route.onDuty ? " · en service" : ""}</Text>
+                <Text style={styles.soft}>{route.checkpoints.length} {tr("points", "checkpoints")} · {route.startTime}–{route.endTime}{route.onDuty ? ` · ${tr("en service", "on duty")}` : ""}</Text>
               </View>
-              <Button title="Commencer" onPress={() => void startRound(route.id)} loading={busy} />
+              <Button title={tr("Commencer", "Start")} onPress={() => void startRound(route.id)} loading={busy} />
             </Card>
-          )) : data ? <Text style={styles.soft}>Aucun parcours. Votre responsable les crée sur litehubs.com.</Text> : null}
-          <Text style={[styles.soft, { fontSize: 13 }]}>Vous pouvez aussi scanner directement le premier point : la ronde commence toute seule.</Text>
-          <Button title="Signaler un problème" variant="secondary" onPress={() => setReportOpen(true)} icon={<Ionicons name="flag-outline" size={18} color={COLORS.ink} />} />
+          )) : data ? <Text style={styles.soft}>{tr("Aucun parcours. Votre responsable les crée sur litehubs.com.", "No routes. Your manager creates them on litehubs.com.")}</Text> : null}
+          <Text style={[styles.soft, { fontSize: 13 }]}>{tr("Vous pouvez aussi scanner directement le premier point : la ronde commence toute seule.", "You can also scan the first checkpoint directly: the patrol starts by itself.")}</Text>
+          <Button title={tr("Signaler un problème", "Report a problem")} variant="secondary" onPress={() => setReportOpen(true)} icon={<Ionicons name="flag-outline" size={18} color={COLORS.ink} />} />
         </View>
       )}
 
       {can("patrols.manage") ? (
-        <Button title="Programmer une étiquette (responsable)" variant="ghost" onPress={() => setProgramOpen(true)} icon={<Ionicons name="construct-outline" size={18} color={COLORS.inkSoft} />} />
+        <Button title={tr("Programmer une étiquette (responsable)", "Program a tag (manager)")} variant="ghost" onPress={() => setProgramOpen(true)} icon={<Ionicons name="construct-outline" size={18} color={COLORS.inkSoft} />} />
       ) : null}
 
       <QrScanner open={qrOpen} onClose={() => setQrOpen(false)} onCode={(url) => { setQrOpen(false); void handle(viaQr(url) ? "qr" : "link", null, url); }} />
@@ -191,9 +193,9 @@ function QrScanner({ open, onClose, onCode }: { open: boolean; onClose: () => vo
           <CameraView style={{ flex: 1 }} barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
             onBarcodeScanned={({ data }) => { if (done.current || !linkCodeFrom(data)) return; done.current = true; onCode(data); }} />
         ) : (
-          <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}><Text style={{ color: "#fff", textAlign: "center" }}>Autorisez l’appareil photo pour scanner le QR code.</Text></View>
+          <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}><Text style={{ color: "#fff", textAlign: "center" }}>{tr("Autorisez l’appareil photo pour scanner le QR code.", "Allow the camera to scan the QR code.")}</Text></View>
         )}
-        <View style={{ position: "absolute", bottom: insets.bottom + 24, left: 24, right: 24, alignItems: "center" }}><View style={{ width: "100%", maxWidth: 420 }}><Button title="Fermer" variant="secondary" onPress={onClose} /></View></View>
+        <View style={{ position: "absolute", bottom: insets.bottom + 24, left: 24, right: 24, alignItems: "center" }}><View style={{ width: "100%", maxWidth: 420 }}><Button title={tr("Fermer", "Close")} variant="secondary" onPress={onClose} /></View></View>
       </View>
     </Modal>
   );
@@ -217,9 +219,9 @@ function ReportSheet({ open, onClose, checkpoints, defaultId }: { open: boolean;
     const sendKey = newId();
     try {
       await api("POST", org("patrols/reports"), body, { idempotencyKey: sendKey });
-      setSent(severity === "info" ? "Enregistré." : "Envoyé : votre responsable est prévenu.");
+      setSent(severity === "info" ? tr("Enregistré.", "Saved.") : tr("Envoyé : votre responsable est prévenu.", "Sent: your manager has been notified."));
     } catch (cause) {
-      if (cause instanceof OfflineError) { Alert.alert("Pas de réseau", "Rien n’a été envoyé. Réessayez quand le réseau revient."); return; } else Alert.alert("Erreur", cause instanceof ApiError ? cause.message : String(cause));
+      if (cause instanceof OfflineError) { Alert.alert(tr("Pas de réseau", "No network"), tr("Rien n’a été envoyé. Réessayez quand le réseau revient.", "Nothing was sent. Try again when the network is back.")); return; } else Alert.alert(tr("Erreur", "Error"), cause instanceof ApiError ? cause.message : String(cause));
     } finally {
       setBusy(false);
       void buzz.ok();
@@ -229,11 +231,11 @@ function ReportSheet({ open, onClose, checkpoints, defaultId }: { open: boolean;
     <Modal visible={open} animationType="slide" transparent onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,.45)", justifyContent: layout.tablet ? "center" : "flex-end" }}>
         <View style={[{ backgroundColor: "#fff", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: layout.tablet ? 20 : bottom, gap: 12 }, layout.sheet, layout.tablet && bottom > 40 ? { marginBottom: bottom } : null]}>
-          <Text style={{ fontSize: 20, fontWeight: "800", color: COLORS.ink }}>Signaler un problème</Text>
+          <Text style={{ fontSize: 20, fontWeight: "800", color: COLORS.ink }}>{tr("Signaler un problème", "Report a problem")}</Text>
           {sent ? (
             <>
               <Banner tone="good"><Text style={{ color: COLORS.ink }}>{sent}</Text></Banner>
-              <Button title="Fermer" onPress={onClose} />
+              <Button title={tr("Fermer", "Close")} onPress={onClose} />
             </>
           ) : (
             <>
@@ -242,7 +244,7 @@ function ReportSheet({ open, onClose, checkpoints, defaultId }: { open: boolean;
                   <Pressable key={level} onPress={() => setSeverity(level)} style={{ flex: 1, padding: 12, borderRadius: 12, borderWidth: 2, alignItems: "center",
                     borderColor: severity === level ? (level === "urgent" ? COLORS.bad : level === "warning" ? COLORS.warn : COLORS.brand) : COLORS.line,
                     backgroundColor: severity === level ? (level === "urgent" ? COLORS.badBg : level === "warning" ? COLORS.warnBg : COLORS.goodBg) : "#fff" }}>
-                    <Text style={{ fontWeight: "800", color: COLORS.ink }}>{level === "info" ? "Note" : level === "warning" ? "Problème" : "Urgent"}</Text>
+                    <Text style={{ fontWeight: "800", color: COLORS.ink }}>{level === "info" ? tr("Note", "Note") : level === "warning" ? tr("Problème", "Problem") : tr("Urgent", "Urgent")}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -255,10 +257,10 @@ function ReportSheet({ open, onClose, checkpoints, defaultId }: { open: boolean;
                   ))}
                 </ScrollView>
               ) : null}
-              <TextInput style={[styles.input, { minHeight: 110, textAlignVertical: "top", paddingTop: 12 }]} multiline placeholder="Qu’avez-vous vu ? ex. portail ouvert, lampe cassée…" value={description} onChangeText={setDescription} />
+              <TextInput style={[styles.input, { minHeight: 110, textAlignVertical: "top", paddingTop: 12 }]} multiline placeholder={tr("Qu’avez-vous vu ? ex. portail ouvert, lampe cassée…", "What did you see? e.g. gate open, broken lamp…")} value={description} onChangeText={setDescription} />
               <View style={{ flexDirection: "row", gap: 10 }}>
-                <Button style={{ flex: 1 }} title="Annuler" variant="secondary" onPress={onClose} />
-                <Button style={{ flex: 1 }} title="Envoyer" onPress={() => void send()} loading={busy} disabled={!description.trim()} />
+                <Button style={{ flex: 1 }} title={tr("Annuler", "Cancel")} variant="secondary" onPress={onClose} />
+                <Button style={{ flex: 1 }} title={tr("Envoyer", "Send")} onPress={() => void send()} loading={busy} disabled={!description.trim()} />
               </View>
             </>
           )}
@@ -281,18 +283,18 @@ function ProgramSheet({ open, onClose }: { open: boolean; onClose: () => void })
     setMessage(null);
     api<{ checkpoints: Array<{ id: string; name: string; hasTag: boolean; linkCode?: string; isActive: boolean }> }>("GET", org("patrols/checkpoints"))
       .then((result) => setPoints(result.checkpoints.filter((point) => point.isActive)))
-      .catch((cause) => setMessage(cause instanceof OfflineError ? "Le réseau est nécessaire pour programmer une étiquette." : String(cause)));
+      .catch((cause) => setMessage(cause instanceof OfflineError ? tr("Le réseau est nécessaire pour programmer une étiquette.", "A network connection is needed to program a tag.") : String(cause)));
   }, [open, api, org]);
   const program = async (point: { id: string; name: string; linkCode?: string }) => {
     if (!point.linkCode) return;
     setBusy(point.id);
     setMessage(null);
     try {
-      const serial = await programTag(`${SITE_URL}/${orgSlug}/patrol-scan/${point.linkCode}`, `Approchez l’étiquette pour « ${point.name} »`);
-      if (!serial) throw new Error("Numéro de l’étiquette illisible : utilisez des NTAG213/215.");
+      const serial = await programTag(`${SITE_URL}/${orgSlug}/patrol-scan/${point.linkCode}`, tr(`Approchez l’étiquette pour « ${point.name} »`, `Hold the tag near the phone for “${point.name}”`));
+      if (!serial) throw new Error(tr("Numéro de l’étiquette illisible : utilisez des NTAG213/215.", "Tag number unreadable: use NTAG213/215 tags."));
       await api("PATCH", org(`patrols/checkpoints/${point.id}`), { tagUid: serial });
       void buzz.ok();
-      setMessage(`✓ « ${point.name} » : étiquette associée et programmée.`);
+      setMessage(tr(`✓ « ${point.name} » : étiquette associée et programmée.`, `✓ “${point.name}”: tag linked and programmed.`));
       setPoints((list) => list.map((item) => (item.id === point.id ? { ...item, hasTag: true } : item)));
     } catch (cause) {
       if (!nfcCancelled(cause)) { void buzz.error(); setMessage(cause instanceof Error ? cause.message : String(cause)); }
@@ -303,19 +305,19 @@ function ProgramSheet({ open, onClose }: { open: boolean; onClose: () => void })
   return (
     <Modal visible={open} animationType="slide" onRequestClose={onClose}>
       <ScrollView contentContainerStyle={[{ padding: 20, paddingTop: insets.top + 20, paddingBottom: insets.bottom + 20, gap: 12 }, layout.content]}>
-        <Text style={styles.h1}>Programmer une étiquette</Text>
-        <Text style={styles.soft}>Choisissez le point, puis approchez l’étiquette neuve : le téléphone lit son numéro (scans vérifiés) et y écrit le lien du point.</Text>
+        <Text style={styles.h1}>{tr("Programmer une étiquette", "Program a tag")}</Text>
+        <Text style={styles.soft}>{tr("Choisissez le point, puis approchez l’étiquette neuve : le téléphone lit son numéro (scans vérifiés) et y écrit le lien du point.", "Choose the checkpoint, then hold the new tag near the phone: the phone reads its number (verified scans) and writes the checkpoint link on it.")}</Text>
         {message ? <Banner tone={message.startsWith("✓") ? "good" : "warn"}><Text style={{ color: COLORS.ink }}>{message}</Text></Banner> : null}
         {points.map((point) => (
           <Card key={point.id} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
             <View style={{ flex: 1 }}>
               <Text style={{ fontWeight: "800", color: COLORS.ink }}>{point.name}</Text>
-              <Text style={styles.soft}>{point.hasTag ? "Étiquette associée" : "Pas d’étiquette"}</Text>
+              <Text style={styles.soft}>{point.hasTag ? tr("Étiquette associée", "Tag linked") : tr("Pas d’étiquette", "No tag")}</Text>
             </View>
-            <Button title={point.hasTag ? "Remplacer" : "Programmer"} variant={point.hasTag ? "secondary" : "primary"} loading={busy === point.id} onPress={() => void program(point)} />
+            <Button title={point.hasTag ? tr("Remplacer", "Replace") : tr("Programmer", "Program")} variant={point.hasTag ? "secondary" : "primary"} loading={busy === point.id} onPress={() => void program(point)} />
           </Card>
         ))}
-        <Button title="Fermer" variant="secondary" onPress={onClose} />
+        <Button title={tr("Fermer", "Close")} variant="secondary" onPress={onClose} />
       </ScrollView>
     </Modal>
   );

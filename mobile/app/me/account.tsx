@@ -15,6 +15,7 @@ import { openDocument } from "@/lib/offline-files";
 import { errorText, shortDay } from "@/lib/format";
 import { Banner, Button, Card, styles } from "@/components/ui";
 import { Loading, Pill, Section } from "@/components/form";
+import { useT } from "@/lib/i18n";
 
 type Rules = {
   version: { id: string; number: number; title: string; content: string; publishedAt: string } | null;
@@ -30,6 +31,7 @@ export default function AccountScreen() {
   const { add, online } = useOutbox();
   const layout = useLayout();
   const insets = useSafeAreaInsets();
+  const { t } = useT();
   const [rules, setRules] = useState<Rules | null>(null);
   const [reading, setReading] = useState(false);
   const [readToEnd, setReadToEnd] = useState(false);
@@ -60,10 +62,10 @@ export default function AccountScreen() {
       const result = await api<Rules>("POST", org("company-rules/my-acknowledgement"), body, { idempotencyKey: sendKey });
       setRules(result?.version ? result : { ...rules, acknowledgement: { method: "electronic", signedName: name.trim(), signedAt: new Date().toISOString() } });
       setReading(false);
-      setMessage("Règlement signé. Merci !");
+      setMessage(t("Règlement signé. Merci !", "Company rules signed. Thank you!"));
       void buzz.ok();
     } catch (cause) {
-      if (cause instanceof OfflineError) { setProblem("Pas de réseau : rien n’a été enregistré. Réessayez quand le réseau revient."); void buzz.error(); return; } else {
+      if (cause instanceof OfflineError) { setProblem(t("Pas de réseau : rien n’a été enregistré. Réessayez quand le réseau revient.", "No network: nothing was saved. Try again when the network is back.")); void buzz.error(); return; } else {
         setProblem(errorText(cause));
         void buzz.error();
       }
@@ -86,9 +88,9 @@ export default function AccountScreen() {
     try {
       await api("POST", "auth/change-password", { currentPassword: current, newPassword: next });
       void buzz.ok();
-      Alert.alert("Mot de passe changé", "Reconnectez-vous avec le nouveau mot de passe.", [{ text: "OK", onPress: () => void signOut() }]);
+      Alert.alert(t("Mot de passe changé", "Password changed"), t("Reconnectez-vous avec le nouveau mot de passe.", "Sign in again with the new password."), [{ text: "OK", onPress: () => void signOut() }]);
     } catch (cause) {
-      setProblem(cause instanceof OfflineError ? "Le réseau est nécessaire." : errorText(cause));
+      setProblem(cause instanceof OfflineError ? t("Le réseau est nécessaire.", "A network connection is needed.") : errorText(cause));
       void buzz.error();
     } finally { setBusy(null); }
   };
@@ -97,11 +99,11 @@ export default function AccountScreen() {
   const signed = rules?.acknowledgement;
   return (
     <>
-      <Stack.Screen options={{ title: "Mon compte" }} />
+      <Stack.Screen options={{ title: t("Mon compte", "My account") }} />
       <KeyboardSafe>
         <ScrollView contentContainerStyle={[{ padding: 16, gap: 14, paddingBottom: 40 }, layout.content]} keyboardShouldPersistTaps="handled"
           refreshControl={<RefreshControl refreshing={false} onRefresh={() => { void reload(); void loadRules(); }} />}>
-          {offline ? <Banner tone="warn"><Text style={{ color: COLORS.ink }}>Hors connexion : dernières données enregistrées.</Text></Banner> : null}
+          {offline ? <Banner tone="warn"><Text style={{ color: COLORS.ink }}>{t("Hors connexion : dernières données enregistrées.", "Offline: last saved data.")}</Text></Banner> : null}
           {error ? <Banner tone="bad"><Text style={{ color: COLORS.bad }}>{error}</Text></Banner> : null}
           {message ? <Banner tone="good"><Text style={{ color: COLORS.ink, fontWeight: "700" }}>{message}</Text></Banner> : null}
           {problem ? <Banner tone="bad"><Text style={{ color: COLORS.bad }}>{problem}</Text></Banner> : null}
@@ -119,28 +121,28 @@ export default function AccountScreen() {
           ) : null}
 
           {rules?.version ? (
-            <Section icon="document-text-outline" title={`Règlement · v${rules.version.number}`}>
+            <Section icon="document-text-outline" title={`${t("Règlement", "Company rules")} · v${rules.version.number}`}>
               {signed ? (
                 <>
-                  <Pill tone="good">{signed.method === "paper" ? "Signé sur papier" : "Signé"} · {shortDay(signed.signedAt)}</Pill>
-                  <Button title="Relire" variant="secondary" onPress={() => { setReadToEnd(true); setReading(true); }} />
+                  <Pill tone="good">{signed.method === "paper" ? t("Signé sur papier", "Signed on paper") : t("Signé", "Signed")} · {shortDay(signed.signedAt)}</Pill>
+                  <Button title={t("Relire", "Read again")} variant="secondary" onPress={() => { setReadToEnd(true); setReading(true); }} />
                 </>
               ) : (
                 <>
-                  <Text style={styles.soft}>À lire et signer : confirmez que vous l’avez reçu et compris.</Text>
-                  <Button title="Lire et signer" onPress={() => { setReadToEnd(false); setAccepted(false); setName(employee?.fullName ?? user?.fullName ?? ""); setReading(true); }} />
+                  <Text style={styles.soft}>{t("À lire et signer : confirmez que vous l’avez reçu et compris.", "To read and sign: confirm that you received and understood it.")}</Text>
+                  <Button title={t("Lire et signer", "Read and sign")} onPress={() => { setReadToEnd(false); setAccepted(false); setName(employee?.fullName ?? user?.fullName ?? ""); setReading(true); }} />
                 </>
               )}
             </Section>
           ) : null}
 
-          <Section icon="folder-open-outline" title="Mes documents">
-            <Button title="Ma fiche employé (PDF)" variant="secondary" loading={busy === "file"} icon={<Ionicons name="download-outline" size={20} color={COLORS.ink} />} onPress={() => void openPdf("my-account/employee-file.pdf", "file")} />
-            <Button title="Attestation de travail (PDF)" variant="secondary" loading={busy === "cert"} icon={<Ionicons name="download-outline" size={20} color={COLORS.ink} />} onPress={() => void openPdf("my-account/work-certificate.pdf", "cert")} />
+          <Section icon="folder-open-outline" title={t("Mes documents", "My documents")}>
+            <Button title={t("Ma fiche employé (PDF)", "My employee record (PDF)")} variant="secondary" loading={busy === "file"} icon={<Ionicons name="download-outline" size={20} color={COLORS.ink} />} onPress={() => void openPdf("my-account/employee-file.pdf", "file")} />
+            <Button title={t("Attestation de travail (PDF)", "Employment certificate (PDF)")} variant="secondary" loading={busy === "cert"} icon={<Ionicons name="download-outline" size={20} color={COLORS.ink} />} onPress={() => void openPdf("my-account/work-certificate.pdf", "cert")} />
           </Section>
 
-          <Section icon="person-circle-outline" title="Informations">
-            {[["Nom complet", employee?.fullName ?? user?.fullName ?? "—"], ["E-mail", user?.email ?? "—"], ["Numéro employé", employee ? employee.employeeNumber : "—"], ["Site", employee?.site?.name ?? "—"], ["Service", employee?.department?.name ?? "—"], ["Depuis le", shortDay(employee?.employment.startDate)]].map(([label, value]) => (
+          <Section icon="person-circle-outline" title={t("Informations", "Information")}>
+            {[[t("Nom complet", "Full name"), employee?.fullName ?? user?.fullName ?? "—"], [t("E-mail", "Email"), user?.email ?? "—"], [t("Numéro employé", "Employee number"), employee ? employee.employeeNumber : "—"], [t("Site", "Site"), employee?.site?.name ?? "—"], [t("Service", "Department"), employee?.department?.name ?? "—"], [t("Depuis le", "Since"), shortDay(employee?.employment.startDate)]].map(([label, value]) => (
               <View key={label} style={{ flexDirection: "row", paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: COLORS.line }}>
                 <Text style={[styles.soft, { width: 130 }]}>{label}</Text>
                 <Text style={{ flex: 1, fontWeight: "700", color: COLORS.ink }}>{value}</Text>
@@ -148,15 +150,15 @@ export default function AccountScreen() {
             ))}
           </Section>
 
-          <Section icon="lock-closed-outline" title="Changer mon mot de passe">
-            <TextInput style={styles.input} placeholder="Mot de passe actuel" secureTextEntry={!visible} autoCapitalize="none" value={current} onChangeText={setCurrent} />
+          <Section icon="lock-closed-outline" title={t("Changer mon mot de passe", "Change my password")}>
+            <TextInput style={styles.input} placeholder={t("Mot de passe actuel", "Current password")} secureTextEntry={!visible} autoCapitalize="none" value={current} onChangeText={setCurrent} />
             <View style={[styles.input, { flexDirection: "row", alignItems: "center", paddingRight: 4 }]}>
-              <TextInput style={{ flex: 1, fontSize: 17, color: COLORS.ink, minHeight: 50 }} placeholder="Nouveau mot de passe" secureTextEntry={!visible} autoCapitalize="none" value={next} onChangeText={setNext} />
+              <TextInput style={{ flex: 1, fontSize: 17, color: COLORS.ink, minHeight: 50 }} placeholder={t("Nouveau mot de passe", "New password")} secureTextEntry={!visible} autoCapitalize="none" value={next} onChangeText={setNext} />
               <Pressable onPress={() => setVisible(!visible)} hitSlop={10} style={{ padding: 10 }}><Ionicons name={visible ? "eye-off-outline" : "eye-outline"} size={24} color={COLORS.inkSoft} /></Pressable>
             </View>
-            <TextInput style={styles.input} placeholder="Confirmer le nouveau mot de passe" secureTextEntry={!visible} autoCapitalize="none" value={confirm} onChangeText={setConfirm} />
-            <Text style={[styles.soft, { color: next && !strong(next) ? COLORS.bad : COLORS.inkSoft }]}>Au moins 10 caractères, avec une majuscule, une minuscule et un chiffre.</Text>
-            <Button title="Changer le mot de passe" onPress={() => void changePassword()} loading={busy === "password"} disabled={!current || !strong(next) || next !== confirm || next === current} />
+            <TextInput style={styles.input} placeholder={t("Confirmer le nouveau mot de passe", "Confirm the new password")} secureTextEntry={!visible} autoCapitalize="none" value={confirm} onChangeText={setConfirm} />
+            <Text style={[styles.soft, { color: next && !strong(next) ? COLORS.bad : COLORS.inkSoft }]}>{t("Au moins 10 caractères, avec une majuscule, une minuscule et un chiffre.", "At least 10 characters, with an uppercase letter, a lowercase letter and a number.")}</Text>
+            <Button title={t("Changer le mot de passe", "Change password")} onPress={() => void changePassword()} loading={busy === "password"} disabled={!current || !strong(next) || next !== confirm || next === current} />
           </Section>
         </ScrollView>
       </KeyboardSafe>
@@ -164,7 +166,7 @@ export default function AccountScreen() {
       <Modal visible={reading} animationType="slide" onRequestClose={() => setReading(false)}>
         <View style={{ flex: 1, backgroundColor: COLORS.page, paddingTop: insets.top }}>
           <View style={{ flexDirection: "row", alignItems: "center", padding: 16, gap: 10, borderBottomWidth: 1, borderBottomColor: COLORS.line }}>
-            <Text style={{ flex: 1, fontSize: 18, fontWeight: "800", color: COLORS.ink }}>{rules?.version?.title ?? "Règlement"}</Text>
+            <Text style={{ flex: 1, fontSize: 18, fontWeight: "800", color: COLORS.ink }}>{rules?.version?.title ?? t("Règlement", "Company rules")}</Text>
             <Pressable onPress={() => setReading(false)} hitSlop={10}><Ionicons name="close" size={28} color={COLORS.ink} /></Pressable>
           </View>
           <KeyboardSafe>
@@ -179,14 +181,14 @@ export default function AccountScreen() {
               })}
               {!signed ? (
                 <Card style={{ gap: 12, marginTop: 16 }}>
-                  {!readToEnd ? <Text style={styles.soft}>Faites défiler jusqu’en bas pour signer.</Text> : null}
+                  {!readToEnd ? <Text style={styles.soft}>{t("Faites défiler jusqu’en bas pour signer.", "Scroll to the bottom to sign.")}</Text> : null}
                   <Pressable disabled={!readToEnd} onPress={() => setAccepted(!accepted)} style={{ flexDirection: "row", gap: 10, opacity: readToEnd ? 1 : 0.4 }}>
                     <Ionicons name={accepted ? "checkbox" : "square-outline"} size={26} color={COLORS.brand} />
-                    <Text style={[styles.body, { flex: 1 }]}>{rules?.consentText ?? "J’ai lu et compris le règlement de l’entreprise et je m’engage à le respecter."}</Text>
+                    <Text style={[styles.body, { flex: 1 }]}>{rules?.consentText ?? t("J’ai lu et compris le règlement de l’entreprise et je m’engage à le respecter.", "I have read and understood the company rules and agree to follow them.")}</Text>
                   </Pressable>
-                  <TextInput style={styles.input} placeholder="Votre nom complet" value={name} onChangeText={setName} editable={readToEnd} />
+                  <TextInput style={styles.input} placeholder={t("Votre nom complet", "Your full name")} value={name} onChangeText={setName} editable={readToEnd} />
                   {problem ? <Text style={{ color: COLORS.bad }}>{problem}</Text> : null}
-                  <Button big title="Signer" onPress={() => void sign()} loading={busy === "sign"} disabled={!readToEnd || !accepted || name.trim().length < 3} />
+                  <Button big title={t("Signer", "Sign")} onPress={() => void sign()} loading={busy === "sign"} disabled={!readToEnd || !accepted || name.trim().length < 3} />
                 </Card>
               ) : null}
             </ScrollView>

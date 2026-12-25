@@ -14,8 +14,9 @@ import { buzz, newId } from "@/lib/device";
 import { errorText, hour, shortDay, today } from "@/lib/format";
 import { Banner, Button, Card, styles } from "@/components/ui";
 import { Empty, Loading, Pill, Section, Stat, type Tone } from "@/components/form";
+import { useT } from "@/lib/i18n";
 
-const STATUS: Record<string, [string, Tone]> = { present: ["Présent", "good"], late: ["En retard", "warn"], absent: ["Absent", "bad"], leave: ["Congé", "info"] };
+const STATUS: Record<string, [string, string, Tone]> = { present: ["Présent", "Present", "good"], late: ["En retard", "Late", "warn"], absent: ["Absent", "Absent", "bad"], leave: ["Congé", "Leave", "info"] };
 
 export default function AttendanceScreen() {
   const { api, org, can } = useAuth();
@@ -23,6 +24,7 @@ export default function AttendanceScreen() {
   const { account, offline, error, reload } = useMyAccount();
   const layout = useLayout();
   const insets = useSafeAreaInsets();
+  const { t, fr } = useT();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -44,11 +46,11 @@ export default function AttendanceScreen() {
     const sendKey = newId();
     try {
       await api("POST", path, body, { idempotencyKey: sendKey });
-      setMessage(direction === "in" ? `Arrivée pointée à ${hour(occurredAt)}.` : `Départ pointé à ${hour(occurredAt)}. Bonne soirée !`);
+      setMessage(direction === "in" ? t(`Arrivée pointée à ${hour(occurredAt)}.`, `Clocked in at ${hour(occurredAt)}.`) : t(`Départ pointé à ${hour(occurredAt)}. Bonne soirée !`, `Clocked out at ${hour(occurredAt)}. Have a good evening!`));
       void buzz.ok();
       void reload();
     } catch (cause) {
-      if (cause instanceof OfflineError) { setProblem("Pas de réseau : rien n’a été enregistré. Réessayez quand le réseau revient."); void buzz.error(); return; } else { setProblem(errorText(cause)); void buzz.error(); setBusy(false); return; }
+      if (cause instanceof OfflineError) { setProblem(t("Pas de réseau : rien n’a été enregistré. Réessayez quand le réseau revient.", "No network: nothing was saved. Try again when the network is back.")); void buzz.error(); return; } else { setProblem(errorText(cause)); void buzz.error(); setBusy(false); return; }
     }
     setLocal((current) => ({ ...current, [direction]: occurredAt }));
     setBusy(false);
@@ -57,36 +59,37 @@ export default function AttendanceScreen() {
   const month = (account?.attendance ?? []).filter((row) => row.workDate.slice(0, 7) === today().slice(0, 7));
   return (
     <>
-      <Stack.Screen options={{ title: "Mes présences" }} />
+      <Stack.Screen options={{ title: t("Mes présences", "My attendance") }} />
       <ScrollView contentContainerStyle={[{ padding: 16, gap: 14, paddingBottom: insets.bottom + 40 }, layout.content]} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void reload()} />}>
-        {offline ? <Banner tone="warn"><Text style={{ color: COLORS.ink }}>Hors connexion : dernières données enregistrées.</Text></Banner> : null}
+        {offline ? <Banner tone="warn"><Text style={{ color: COLORS.ink }}>{t("Hors connexion : dernières données enregistrées.", "Offline: last saved data.")}</Text></Banner> : null}
         {error ? <Banner tone="bad"><Text style={{ color: COLORS.bad }}>{error}</Text></Banner> : null}
         {!account && !error ? <Loading /> : null}
         {canClock ? (
           <Card style={{ gap: 12, alignItems: "stretch" }}>
             <Text style={{ fontSize: 15, color: COLORS.inkSoft, textAlign: "center" }}>{shortDay(today())}</Text>
             <View style={{ flexDirection: "row", justifyContent: "space-around" }}>
-              <View style={{ alignItems: "center" }}><Text style={styles.soft}>Arrivée</Text><Text style={{ fontSize: 26, fontWeight: "800", color: COLORS.ink }}>{clockedIn ? hour(clockedIn) : "—"}</Text></View>
-              <View style={{ alignItems: "center" }}><Text style={styles.soft}>Départ</Text><Text style={{ fontSize: 26, fontWeight: "800", color: COLORS.ink }}>{clockedOut ? hour(clockedOut) : "—"}</Text></View>
+              <View style={{ alignItems: "center" }}><Text style={styles.soft}>{t("Arrivée", "In")}</Text><Text style={{ fontSize: 26, fontWeight: "800", color: COLORS.ink }}>{clockedIn ? hour(clockedIn) : "—"}</Text></View>
+              <View style={{ alignItems: "center" }}><Text style={styles.soft}>{t("Départ", "Out")}</Text><Text style={{ fontSize: 26, fontWeight: "800", color: COLORS.ink }}>{clockedOut ? hour(clockedOut) : "—"}</Text></View>
             </View>
-            {message ? <Banner tone={message.startsWith("Pas") ? "warn" : "good"}><Text style={{ color: COLORS.ink, fontWeight: "700" }}>{message}</Text></Banner> : null}
+            {message ? <Banner tone={message.startsWith("Pas") || message.startsWith("No ") ? "warn" : "good"}><Text style={{ color: COLORS.ink, fontWeight: "700" }}>{message}</Text></Banner> : null}
             {problem ? <Banner tone="bad"><Text style={{ color: COLORS.bad }}>{problem}</Text></Banner> : null}
-            {!clockedIn ? <Button big title="Pointer mon arrivée" icon={<Ionicons name="log-in-outline" size={24} color="#fff" />} onPress={() => void clock("in")} loading={busy} />
-              : !clockedOut ? <Button big variant="danger" title="Pointer mon départ" icon={<Ionicons name="log-out-outline" size={24} color="#fff" />} onPress={() => void clock("out")} loading={busy} />
-              : <Text style={{ textAlign: "center", fontWeight: "800", color: COLORS.good }}>Journée pointée ✓</Text>}
+            {!clockedIn ? <Button big title={t("Pointer mon arrivée", "Clock in")} icon={<Ionicons name="log-in-outline" size={24} color="#fff" />} onPress={() => void clock("in")} loading={busy} />
+              : !clockedOut ? <Button big variant="danger" title={t("Pointer mon départ", "Clock out")} icon={<Ionicons name="log-out-outline" size={24} color="#fff" />} onPress={() => void clock("out")} loading={busy} />
+              : <Text style={{ textAlign: "center", fontWeight: "800", color: COLORS.good }}>{t("Journée pointée ✓", "Day clocked ✓")}</Text>}
           </Card>
         ) : null}
         {account ? (
           <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap" }}>
-            <Stat label="Jours ce mois" value={String(month.filter((row) => row.status === "present" || row.status === "late").length)} />
-            <Stat label="Retards" value={String(month.filter((row) => row.status === "late").length)} tone="warn" />
-            <Stat label="Heures" value={month.reduce((sum, row) => sum + Number(row.workedHours ?? 0), 0).toFixed(1)} />
+            <Stat label={t("Jours ce mois", "Days this month")} value={String(month.filter((row) => row.status === "present" || row.status === "late").length)} />
+            <Stat label={t("Retards", "Late arrivals")} value={String(month.filter((row) => row.status === "late").length)} tone="warn" />
+            <Stat label={t("Heures", "Hours")} value={month.reduce((sum, row) => sum + Number(row.workedHours ?? 0), 0).toFixed(1)} />
           </View>
         ) : null}
         {account ? (
-          <Section icon="time-outline" title="Historique">
+          <Section icon="time-outline" title={t("Historique", "History")}>
             {account.attendance.length ? account.attendance.map((row) => {
-              const [label, tone] = STATUS[row.status] ?? [row.status, "muted" as Tone];
+              const [labelFr, labelEn, tone] = STATUS[row.status] ?? [row.status, row.status, "muted" as Tone];
+              const label = fr ? labelFr : labelEn;
               return (
                 <View key={row.id} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: COLORS.line }}>
                   <View style={{ flex: 1, gap: 2 }}>
@@ -96,7 +99,7 @@ export default function AttendanceScreen() {
                   <Pill tone={tone}>{label}</Pill>
                 </View>
               );
-            }) : <Empty icon="time-outline" text="Aucune présence enregistrée." />}
+            }) : <Empty icon="time-outline" text={t("Aucune présence enregistrée.", "No attendance recorded.")} />}
           </Section>
         ) : null}
       </ScrollView>

@@ -19,6 +19,7 @@ import { Loading, Pill } from "@/components/form";
 import { openDocument } from "@/lib/offline-files";
 import { trainingMediaKey } from "@/lib/prefetch";
 import { blockDone, LessonBlock, type Block, type Ctx, type QuizResult } from "@/components/training/blocks";
+import { useT } from "@/lib/i18n";
 
 type Lesson = {
   id: string; title: string; summary?: string | null; estimatedDurationMinutes?: number | null; required: boolean; sequential: boolean;
@@ -56,6 +57,7 @@ export default function TrainingPlayer() {
   const router = useRouter();
   const layout = useLayout();
   const insets = useSafeAreaInsets();
+  const { t } = useT();
   const [course, setCourse] = useState<Course | null>(null);
   const [offline, setOffline] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,7 +76,7 @@ export default function TrainingPlayer() {
       setError(null);
       return result.data;
     } catch (cause) {
-      setError(cause instanceof OfflineError ? "Pas de réseau : cette formation n’a pas encore été ouverte sur ce téléphone." : errorText(cause));
+      setError(cause instanceof OfflineError ? t("Pas de réseau : cette formation n’a pas encore été ouverte sur ce téléphone.", "No network: this course has not been opened on this phone yet.") : errorText(cause));
       return null;
     }
   }, [api, org, orgSlug, id, base]);
@@ -105,7 +107,7 @@ export default function TrainingPlayer() {
       reloadSoon();
       return result;
     } catch (cause) {
-      if (cause instanceof OfflineError && body.action !== "interaction") { setError("Pas de réseau : votre avancement n’a pas été enregistré. Réessayez avec du réseau."); return null; }
+      if (cause instanceof OfflineError && body.action !== "interaction") { setError(t("Pas de réseau : votre avancement n’a pas été enregistré. Réessayez avec du réseau.", "No network: your progress was not saved. Try again with network.")); return null; }
       if (!(cause instanceof OfflineError)) setError(errorText(cause));
       return null;
     }
@@ -131,7 +133,7 @@ export default function TrainingPlayer() {
         reloadSoon();
         return result;
       } catch (cause) {
-        if (cause instanceof OfflineError) { setError("Pas de réseau : rien n’a été enregistré. Réessayez quand le réseau revient."); return null; } else setError(errorText(cause));
+        if (cause instanceof OfflineError) { setError(t("Pas de réseau : rien n’a été enregistré. Réessayez quand le réseau revient.", "No network: nothing was saved. Try again when the network is back.")); return null; } else setError(errorText(cause));
         return null;
       }
     },
@@ -184,7 +186,7 @@ export default function TrainingPlayer() {
   const color = ctx.primary;
   const banners = (
     <>
-      {offline ? <Banner tone="warn"><Text style={{ color: COLORS.ink }}>Hors connexion : votre avancement sera envoyé au retour du réseau.</Text></Banner> : null}
+      {offline ? <Banner tone="warn"><Text style={{ color: COLORS.ink }}>{t("Hors connexion : votre avancement sera envoyé au retour du réseau.", "Offline: your progress will be sent when the network is back.")}</Text></Banner> : null}
       {error ? <Banner tone="bad"><Text style={{ color: COLORS.bad }}>{error}</Text></Banner> : null}
     </>
   );
@@ -192,7 +194,7 @@ export default function TrainingPlayer() {
   if (!course) {
     return (
       <>
-        <Stack.Screen options={{ title: "Formation" }} />
+        <Stack.Screen options={{ title: t("Formation", "Training") }} />
         <View style={[{ padding: 16, gap: 12 }, layout.content]}>{banners}{!error ? <Loading /> : null}</View>
       </>
     );
@@ -202,8 +204,8 @@ export default function TrainingPlayer() {
       <>
         <Stack.Screen options={{ title: course.assignment.course.name }} />
         <View style={[{ padding: 16, gap: 12 }, layout.content]}>
-          <Text style={styles.body}>Cette formation utilise l’ancien format.</Text>
-          <Button title="Ouvrir la formation" onPress={() => router.replace({ pathname: "/web", params: { path: `my-trainings/${id}`, title: course.assignment.course.name } })} />
+          <Text style={styles.body}>{t("Cette formation utilise l’ancien format.", "This course uses the old format.")}</Text>
+          <Button title={t("Ouvrir la formation", "Open the course")} onPress={() => router.replace({ pathname: "/web", params: { path: `my-trainings/${id}`, title: course.assignment.course.name } })} />
         </View>
       </>
     );
@@ -251,14 +253,14 @@ export default function TrainingPlayer() {
             ))}
             {!lastSection ? (
               <View style={{ gap: 6 }}>
-                {!sectionDone ? <Text style={[styles.soft, { textAlign: "center" }]}>Terminez les activités ci-dessus pour continuer.</Text> : null}
-                <Button big title={str(current.settings.buttonLabel) || "Continuer"} disabled={!sectionDone} onPress={advance} style={{ backgroundColor: color, borderColor: color }} />
+                {!sectionDone ? <Text style={[styles.soft, { textAlign: "center" }]}>{t("Terminez les activités ci-dessus pour continuer.", "Finish the activities above to continue.")}</Text> : null}
+                <Button big title={str(current.settings.buttonLabel) || t("Continuer", "Continue")} disabled={!sectionDone} onPress={advance} style={{ backgroundColor: color, borderColor: color }} />
               </View>
             ) : (
               <View style={{ gap: 8 }}>
-                {!lessonDone ? <Text style={[styles.soft, { textAlign: "center" }]}>Terminez les activités de la leçon pour passer à la suite.</Text> : <Text style={{ textAlign: "center", fontWeight: "800", color: COLORS.good }}>Leçon terminée ✓</Text>}
-                {nextIndex >= 0 ? <Button big title="Leçon suivante" disabled={!lessonDone && outline[nextIndex]!.lesson.sequential} onPress={() => { void load(); openLesson(nextIndex); }} style={{ backgroundColor: color, borderColor: color }} />
-                  : <Button big title="Retour au sommaire" onPress={() => { setLessonId(null); void load(); }} style={{ backgroundColor: color, borderColor: color }} />}
+                {!lessonDone ? <Text style={[styles.soft, { textAlign: "center" }]}>{t("Terminez les activités de la leçon pour passer à la suite.", "Finish the lesson’s activities to move on.")}</Text> : <Text style={{ textAlign: "center", fontWeight: "800", color: COLORS.good }}>{t("Leçon terminée ✓", "Lesson completed ✓")}</Text>}
+                {nextIndex >= 0 ? <Button big title={t("Leçon suivante", "Next lesson")} disabled={!lessonDone && outline[nextIndex]!.lesson.sequential} onPress={() => { void load(); openLesson(nextIndex); }} style={{ backgroundColor: color, borderColor: color }} />
+                  : <Button big title={t("Retour au sommaire", "Back to contents")} onPress={() => { setLessonId(null); void load(); }} style={{ backgroundColor: color, borderColor: color }} />}
               </View>
             )}
           </ScrollView>
@@ -283,15 +285,15 @@ export default function TrainingPlayer() {
             <Text style={{ color: "#fff", fontSize: 26, fontWeight: "800" }}>{course.assignment.course.name}</Text>
             {course.assignment.course.summary ? <Text style={{ color: "rgba(255,255,255,.9)", fontSize: 15 }}>{course.assignment.course.summary}</Text> : null}
             <View style={{ height: 8, borderRadius: 4, backgroundColor: "rgba(255,255,255,.3)", marginTop: 8, overflow: "hidden" }}><View style={{ height: 8, width: `${percent}%`, backgroundColor: "#fff" }} /></View>
-            <Text style={{ color: "#fff", fontWeight: "700" }}>{percent} %{course.assignment.dueOn ? ` · avant le ${shortDay(course.assignment.dueOn)}` : ""}</Text>
+            <Text style={{ color: "#fff", fontWeight: "700" }}>{percent} %{course.assignment.dueOn ? ` · ${t("avant le", "due")} ${shortDay(course.assignment.dueOn)}` : ""}</Text>
           </View>
         </View>
         {course.assignment.status === "completed" ? (
-          <Banner tone="good"><Text style={{ color: COLORS.ink, fontWeight: "700" }}>Formation terminée. Bravo !</Text><Pressable onPress={() => void certificate()}><Text style={{ marginTop: 6, color: COLORS.brand, fontWeight: "800" }}>Voir mon certificat (PDF)</Text></Pressable></Banner>
+          <Banner tone="good"><Text style={{ color: COLORS.ink, fontWeight: "700" }}>{t("Formation terminée. Bravo !", "Course completed. Well done!")}</Text><Pressable onPress={() => void certificate()}><Text style={{ marginTop: 6, color: COLORS.brand, fontWeight: "800" }}>{t("Voir mon certificat (PDF)", "View my certificate (PDF)")}</Text></Pressable></Banner>
         ) : course.assignment.status === "awaiting_review" ? (
-          <Banner tone="info"><Text style={{ color: COLORS.ink }}>Formation envoyée : en attente de validation par votre responsable.</Text></Banner>
+          <Banner tone="info"><Text style={{ color: COLORS.ink }}>{t("Formation envoyée : en attente de validation par votre responsable.", "Course submitted: waiting for your manager’s approval.")}</Text></Banner>
         ) : firstOpen >= 0 ? (
-          <Button big title={percent ? "Continuer la formation" : "Commencer la formation"} onPress={() => openLesson(firstOpen)} style={{ backgroundColor: color, borderColor: color }} />
+          <Button big title={percent ? t("Continuer la formation", "Continue the course") : t("Commencer la formation", "Start the course")} onPress={() => openLesson(firstOpen)} style={{ backgroundColor: color, borderColor: color }} />
         ) : null}
         {course.modules.map((module) => (
           <View key={module.id} style={{ gap: 8 }}>
@@ -305,9 +307,9 @@ export default function TrainingPlayer() {
                   <Ionicons name={done ? "checkmark-circle" : locked ? "lock-closed" : row.progress.status === "in_progress" ? "play-circle" : "ellipse-outline"} size={26} color={done ? COLORS.good : locked ? COLORS.muted : color} />
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontSize: 16, fontWeight: "800", color: COLORS.ink }}>{row.title}</Text>
-                    <Text style={styles.soft}>{[row.estimatedDurationMinutes ? `${row.estimatedDurationMinutes} min` : null, row.required ? "obligatoire" : "facultatif", locked ? "terminez d’abord les leçons précédentes" : null].filter(Boolean).join(" · ")}</Text>
+                    <Text style={styles.soft}>{[row.estimatedDurationMinutes ? `${row.estimatedDurationMinutes} min` : null, row.required ? t("obligatoire", "required") : t("facultatif", "optional"), locked ? t("terminez d’abord les leçons précédentes", "finish the previous lessons first") : null].filter(Boolean).join(" · ")}</Text>
                   </View>
-                  {done ? <Pill tone="good">Fait</Pill> : null}
+                  {done ? <Pill tone="good">{t("Fait", "Done")}</Pill> : null}
                 </Pressable>
               );
             })}

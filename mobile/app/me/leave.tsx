@@ -13,15 +13,17 @@ import { keys } from "@/lib/prefetch";
 import { addDays, daysBetween, errorText, shortDay, today } from "@/lib/format";
 import { Banner, Button, Card, styles } from "@/components/ui";
 import { Chips, DateField, Empty, Loading, NumberField, Pill, Section, TextField, type Tone } from "@/components/form";
+import { useT } from "@/lib/i18n";
 
 type LeaveType = { id: string; name: string; isPaid: boolean; isActive: boolean };
-const STATUS: Record<string, [string, Tone]> = { pending: ["En attente", "warn"], approved: ["Accepté", "good"], rejected: ["Refusé", "bad"], cancelled: ["Annulé", "muted"], taken: ["Pris", "info"] };
+const STATUS: Record<string, [string, string, Tone]> = { pending: ["En attente", "Pending", "warn"], approved: ["Accepté", "Approved", "good"], rejected: ["Refusé", "Rejected", "bad"], cancelled: ["Annulé", "Cancelled", "muted"], taken: ["Pris", "Taken", "info"] };
 
 export default function LeaveScreen() {
   const { api, org, orgSlug, can } = useAuth();
   const { add, pending } = useOutbox();
   const { account, offline, error, reload } = useMyAccount();
   const layout = useLayout();
+  const { t, fr } = useT();
   const [types, setTypes] = useState<LeaveType[]>([]);
   const [employeeId, setEmployeeId] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
@@ -61,12 +63,12 @@ export default function LeaveScreen() {
     try {
       await api("POST", org("leave-requests"), body, { idempotencyKey: sendKey1 });
       void buzz.ok();
-      setMessage("Demande envoyée. Vous serez prévenu de la réponse.");
+      setMessage(t("Demande envoyée. Vous serez prévenu de la réponse.", "Request sent. You will be notified of the answer."));
       setAsking(false);
       setReason("");
       void reload();
     } catch (cause) {
-      if (cause instanceof OfflineError) { setProblem("Pas de réseau : rien n’a été enregistré. Réessayez quand le réseau revient."); void buzz.error(); return; } else {
+      if (cause instanceof OfflineError) { setProblem(t("Pas de réseau : rien n’a été enregistré. Réessayez quand le réseau revient.", "No network: nothing was saved. Try again when the network is back.")); void buzz.error(); return; } else {
         void buzz.error();
         setProblem(errorText(cause));
       }
@@ -81,7 +83,7 @@ export default function LeaveScreen() {
       await api("POST", org(`leave-requests/${id}/cancel`), { notes: null }, { idempotencyKey: sendKey0 });
       void reload();
     } catch (cause) {
-      if (cause instanceof OfflineError) { setProblem("Pas de réseau : rien n’a été enregistré. Réessayez quand le réseau revient."); return; } else setProblem(errorText(cause));
+      if (cause instanceof OfflineError) { setProblem(t("Pas de réseau : rien n’a été enregistré. Réessayez quand le réseau revient.", "No network: nothing was saved. Try again when the network is back.")); return; } else setProblem(errorText(cause));
     } finally {
       setBusy(null);
     }
@@ -90,10 +92,10 @@ export default function LeaveScreen() {
   const canAsk = can("leave.create");
   return (
     <>
-      <Stack.Screen options={{ title: "Mes congés" }} />
+      <Stack.Screen options={{ title: t("Mes congés", "My leave") }} />
       <KeyboardSafe>
         <ScrollView contentContainerStyle={[{ padding: 16, gap: 14, paddingBottom: 40 }, layout.content]} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={false} onRefresh={() => { void reload(); void loadForm(); }} />}>
-          {offline ? <Banner tone="warn"><Text style={{ color: COLORS.ink }}>Hors connexion : dernières données enregistrées.</Text></Banner> : null}
+          {offline ? <Banner tone="warn"><Text style={{ color: COLORS.ink }}>{t("Hors connexion : dernières données enregistrées.", "Offline: last saved data.")}</Text></Banner> : null}
           {error ? <Banner tone="bad"><Text style={{ color: COLORS.bad }}>{error}</Text></Banner> : null}
           {message ? <Banner tone="good"><Text style={{ color: COLORS.ink, fontWeight: "700" }}>{message}</Text></Banner> : null}
           {problem ? <Banner tone="bad"><Text style={{ color: COLORS.bad }}>{problem}</Text></Banner> : null}
@@ -104,50 +106,51 @@ export default function LeaveScreen() {
               {account.leave.balances.map((balance) => (
                 <View key={balance.id} style={{ flex: 1, minWidth: 150, backgroundColor: COLORS.card, borderRadius: 16, borderWidth: 1, borderColor: COLORS.line, padding: 14, gap: 2 }}>
                   <Text style={{ fontSize: 28, fontWeight: "800", color: COLORS.brand }}>{balance.remainingDays}</Text>
-                  <Text style={{ fontWeight: "700", color: COLORS.ink }}>jours · {balance.type}</Text>
-                  <Text style={styles.soft}>{balance.takenDays} pris sur {balance.entitledDays + balance.carriedOverDays}</Text>
+                  <Text style={{ fontWeight: "700", color: COLORS.ink }}>{t("jours", "days")} · {balance.type}</Text>
+                  <Text style={styles.soft}>{balance.takenDays} {t("pris sur", "taken of")} {balance.entitledDays + balance.carriedOverDays}</Text>
                 </View>
               ))}
             </View>
           ) : null}
 
           {canAsk && account ? (asking ? (
-            <Section icon="airplane-outline" title="Nouvelle demande">
-              {!employeeId ? <Text style={styles.soft}>Ouvrez cette page une fois avec du réseau pour pouvoir faire une demande.</Text> : (
+            <Section icon="airplane-outline" title={t("Nouvelle demande", "New request")}>
+              {!employeeId ? <Text style={styles.soft}>{t("Ouvrez cette page une fois avec du réseau pour pouvoir faire une demande.", "Open this page once with network to be able to make a request.")}</Text> : (
                 <>
-                  <Text style={{ fontSize: 15, fontWeight: "700", color: COLORS.ink }}>Type de congé</Text>
+                  <Text style={{ fontSize: 15, fontWeight: "700", color: COLORS.ink }}>{t("Type de congé", "Leave type")}</Text>
                   <Chips options={types.map((type) => [type.id, type.name])} value={typeId} onChange={setTypeId} />
-                  <DateField label="Premier jour" value={start} onChange={setStart} />
-                  <DateField label="Dernier jour" value={end} onChange={(value) => setEnd(value < start ? start : value)} />
-                  <NumberField label="Nombre de jours de travail" value={days} onChange={setDays} hint="Retirez les jours de repos si besoin (0,5 pour une demi-journée)." />
-                  <TextField label="Motif (facultatif)" value={reason} onChange={setReason} multiline />
+                  <DateField label={t("Premier jour", "First day")} value={start} onChange={setStart} />
+                  <DateField label={t("Dernier jour", "Last day")} value={end} onChange={(value) => setEnd(value < start ? start : value)} />
+                  <NumberField label={t("Nombre de jours de travail", "Number of working days")} value={days} onChange={setDays} hint={t("Retirez les jours de repos si besoin (0,5 pour une demi-journée).", "Remove days off if needed (0.5 for half a day).")} />
+                  <TextField label={t("Motif (facultatif)", "Reason (optional)")} value={reason} onChange={setReason} multiline />
                   <View style={{ flexDirection: "row", gap: 10 }}>
-                    <Button style={{ flex: 1 }} title="Annuler" variant="secondary" onPress={() => setAsking(false)} />
-                    <Button style={{ flex: 1 }} title="Envoyer" onPress={() => void send()} loading={busy === "send"} disabled={!typeId || !(Number(days.replace(",", ".")) >= 0.5)} />
+                    <Button style={{ flex: 1 }} title={t("Annuler", "Cancel")} variant="secondary" onPress={() => setAsking(false)} />
+                    <Button style={{ flex: 1 }} title={t("Envoyer", "Send")} onPress={() => void send()} loading={busy === "send"} disabled={!typeId || !(Number(days.replace(",", ".")) >= 0.5)} />
                   </View>
                 </>
               )}
             </Section>
-          ) : <Button big title="Demander un congé" onPress={() => { setMessage(null); setAsking(true); }} />) : null}
+          ) : <Button big title={t("Demander un congé", "Request leave")} onPress={() => { setMessage(null); setAsking(true); }} />) : null}
 
           {account ? (
-            <Section icon="list-outline" title="Mes demandes">
+            <Section icon="list-outline" title={t("Mes demandes", "My requests")}>
               {account.leave.requests.length ? account.leave.requests.map((request) => {
-                const [label, tone] = STATUS[request.status] ?? [request.status, "muted" as Tone];
+                const [labelFr, labelEn, tone] = STATUS[request.status] ?? [request.status, request.status, "muted" as Tone];
+                const label = fr ? labelFr : labelEn;
                 return (
                   <Card key={request.id} style={{ gap: 6, padding: 12 }}>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                       <Text style={{ flex: 1, fontWeight: "800", color: COLORS.ink }}>{request.type}</Text>
                       <Pill tone={tone}>{label}</Pill>
                     </View>
-                    <Text style={styles.soft}>{shortDay(request.startsOn)} → {shortDay(request.endsOn)} · {request.requestedDays} jour(s){request.isPaid ? " · payé" : ""}</Text>
-                    {request.status === "pending" && pending.some((item) => item.path === org(`leave-requests/${request.id}/cancel`)) ? <Text style={styles.soft}>⏳ Annulation en attente de réseau</Text>
+                    <Text style={styles.soft}>{shortDay(request.startsOn)} → {shortDay(request.endsOn)} · {request.requestedDays} {t("jour(s)", "day(s)")}{request.isPaid ? ` · ${t("payé", "paid")}` : ""}</Text>
+                    {request.status === "pending" && pending.some((item) => item.path === org(`leave-requests/${request.id}/cancel`)) ? <Text style={styles.soft}>{t("⏳ Annulation en attente de réseau", "⏳ Cancellation waiting for network")}</Text>
                     : request.status === "pending" && canAsk ? (
-                      <Pressable onPress={() => void cancel(request.id)} disabled={busy === request.id}><Text style={{ color: COLORS.bad, fontWeight: "700" }}>{busy === request.id ? "…" : "Annuler la demande"}</Text></Pressable>
+                      <Pressable onPress={() => void cancel(request.id)} disabled={busy === request.id}><Text style={{ color: COLORS.bad, fontWeight: "700" }}>{busy === request.id ? "…" : t("Annuler la demande", "Cancel request")}</Text></Pressable>
                     ) : null}
                   </Card>
                 );
-              }) : <Empty icon="airplane-outline" text="Aucune demande de congé." />}
+              }) : <Empty icon="airplane-outline" text={t("Aucune demande de congé.", "No leave requests.")} />}
             </Section>
           ) : null}
         </ScrollView>

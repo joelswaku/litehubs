@@ -4,6 +4,7 @@ import { useFocusEffect } from "expo-router";
 import { OfflineError, useAuth } from "./auth";
 import { cached } from "./outbox";
 import { errorText } from "./format";
+import { tr } from "./i18n";
 
 export type WeekDay = { day: number; enabled: boolean; startsAt?: string; endsAt?: string; breakMinutes: number };
 export type Account = {
@@ -31,7 +32,7 @@ export function useMyAccount() {
       setOffline(result.offline);
       setError(null);
     } catch (cause) {
-      setError(cause instanceof OfflineError ? "Pas de réseau." : errorText(cause));
+      setError(cause instanceof OfflineError ? tr("Pas de réseau.", "No network.") : errorText(cause));
     }
   }, [api, org, orgSlug]);
   useFocusEffect(useCallback(() => { void load(); }, [load]));

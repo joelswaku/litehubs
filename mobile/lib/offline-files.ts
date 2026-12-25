@@ -5,6 +5,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
+import { tr } from "./i18n";
 
 const DIR = `${FileSystem.documentDirectory ?? ""}offline/`;
 const INDEX = "lh.files.index";
@@ -18,14 +19,14 @@ export const localFile = (_key: string): string | null => null;
  * now (network needed) into a temporary file, never kept for offline use.
  */
 export async function openDocument(url: string, key: string, headers: Record<string, string>, online: boolean) {
-  if (!online) throw new Error("Pas de réseau : le document ne peut pas être ouvert. Réessayez quand le réseau revient.");
+  if (!online) throw new Error(tr("Pas de réseau : le document ne peut pas être ouvert. Réessayez quand le réseau revient.", "No network: the document cannot be opened. Try again when the network is back."));
   const target = `${FileSystem.cacheDirectory ?? ""}${safe(key)}`;
   const result = await FileSystem.downloadAsync(url, target, { headers });
   if (result.status < 200 || result.status >= 300) {
     await FileSystem.deleteAsync(target, { idempotent: true });
     throw new Error(`Ouverture impossible (${result.status})`);
   }
-  await Sharing.shareAsync(target, { mimeType: result.headers["Content-Type"] ?? result.headers["content-type"] ?? "application/pdf", dialogTitle: "Ouvrir le document" });
+  await Sharing.shareAsync(target, { mimeType: result.headers["Content-Type"] ?? result.headers["content-type"] ?? "application/pdf", dialogTitle: tr("Ouvrir le document", "Open the document") });
 }
 
 /**

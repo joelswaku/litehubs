@@ -3,6 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ApiError, OfflineError } from "./auth";
 import { currentPosition, fingerprint, newId } from "./device";
 import type { OutboxItem } from "./outbox";
+import { tr } from "./i18n";
 
 export type Scan = {
   id: string; checkpointId: string; checkpointName: string | null; scannedAt: string;
@@ -67,12 +68,12 @@ export async function recordScan(options: {
       const reason = error instanceof ApiError ? (error.details as { reason?: string } | undefined)?.reason : undefined;
       return {
         kind: "error",
-        message: reason === "unknown_tag" ? "Étiquette inconnue : ce n’est pas un point de contrôle de l’entreprise."
-          : reason === "inactive_checkpoint" ? "Ce point de contrôle n’est plus utilisé."
+        message: reason === "unknown_tag" ? tr("Étiquette inconnue : ce n’est pas un point de contrôle de l’entreprise.", "Unknown tag: this is not one of the company’s checkpoints.")
+          : reason === "inactive_checkpoint" ? tr("Ce point de contrôle n’est plus utilisé.", "This checkpoint is no longer in use.")
           : error instanceof Error ? error.message : String(error),
       };
     }
     // Online only: nothing is kept on the phone.
-    return { kind: "error", message: "Pas de réseau : le scan n’a pas été enregistré. Réessayez quand le réseau revient." };
+    return { kind: "error", message: tr("Pas de réseau : le scan n’a pas été enregistré. Réessayez quand le réseau revient.", "No network: the scan was not saved. Try again when the network is back.") };
   }
 }
