@@ -411,6 +411,11 @@ export const MARKETING_PAGES: MarketingPage[] = [
           "Oui. Pour qu’un appareil soit entièrement géré, il est inscrit depuis l’écran d’accueil après une réinitialisation d’usine, en scannant le QR code de LiteHubs.",
       },
       {
+        question: "Combien coûte la gestion des téléphones ?",
+        answer:
+          "2 $ par appareil géré et par mois, en option de votre abonnement LiteHubs. Vous payez seulement les appareils inscrits.",
+      },
+      {
         question: "LiteHubs peut-il lire les messages ou les photos des employés ?",
         answer:
           "Non. LiteHubs affiche l’état de l’appareil (modèle, version, dernier contact) et applique les règles de l’entreprise. Ces téléphones sont des outils de travail de l’entreprise.",
