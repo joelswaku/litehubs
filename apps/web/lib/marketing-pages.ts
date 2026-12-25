@@ -334,6 +334,89 @@ export const MARKETING_PAGES: MarketingPage[] = [
       },
     ],
   },
+  {
+    slug: "telephones-entreprise",
+    image: "1761634373241-5abcfcaa0c39",
+    imageAlt: "Équipe agricole au travail dans un champ",
+    title: "Gestion des téléphones de l’entreprise (Android) — mode kiosque et effacement à distance",
+    description:
+      "LiteHubs gère les téléphones et tablettes Android de votre entreprise : inscription par QR code, mode kiosque LiteHubs, code de verrouillage, verrouillage et effacement à distance, inventaire par employé.",
+    eyebrow: "TÉLÉPHONES DE L’ENTREPRISE",
+    h1: "Gérez les téléphones et tablettes Android de vos équipes terrain",
+    intro:
+      "Les téléphones de ferme, de gardiennage et de terrain appartiennent à l’entreprise : LiteHubs les inscrit, les protège et les suit depuis votre espace, avec Android Enterprise de Google. Chaque entreprise cliente active ses propres appareils dans LiteHubs et garde le contrôle de son parc.",
+    keywords: [
+      "gestion téléphones entreprise",
+      "MDM Android",
+      "mode kiosque Android",
+      "Android Enterprise",
+      "effacement à distance téléphone",
+      "company phone management",
+      "Android kiosk mode",
+      "LiteHubs",
+    ],
+    sections: [
+      {
+        title: "Inscription simple par QR code",
+        text: "Un téléphone neuf ou réinitialisé devient un appareil de l’entreprise en quelques minutes.",
+        points: [
+          "QR code généré dans LiteHubs, valable une heure et à usage unique",
+          "Appareil entièrement géré par l’entreprise (Android Enterprise)",
+          "Rattachement à un employé ou à un poste partagé",
+        ],
+      },
+      {
+        title: "Mode kiosque ou applications autorisées",
+        text: "Le téléphone sert au travail, pas à autre chose.",
+        points: [
+          "Kiosque : seule l’app LiteHubs est disponible, idéal pour les tablettes de bâtiment et les téléphones de garde",
+          "Travail : LiteHubs installée automatiquement et liste d’applications autorisées",
+          "Désinstallation, ajout de comptes et réinitialisation d’usine bloqués",
+        ],
+      },
+      {
+        title: "Sécurité et actions à distance",
+        text: "Un téléphone perdu ou volé ne met pas vos données en danger.",
+        points: [
+          "Code de verrouillage obligatoire",
+          "Verrouiller ou redémarrer à distance",
+          "Effacer l’appareil à distance, avec confirmation écrite",
+        ],
+      },
+      {
+        title: "Inventaire du parc",
+        text: "Chaque appareil a sa fiche dans LiteHubs.",
+        points: [
+          "Modèle, version Android et dernier contact",
+          "Employé ou poste qui utilise l’appareil",
+          "Règle appliquée (kiosque ou travail)",
+        ],
+      },
+    ],
+    benefits: [
+      "Basé sur Android Enterprise de Google",
+      "Chaque entreprise cliente gère seulement ses propres appareils",
+      "Réservé aux téléphones et tablettes qui appartiennent à l’entreprise",
+      "Interface en français et en anglais",
+    ],
+    faq: [
+      {
+        question: "Quels appareils sont pris en charge ?",
+        answer:
+          "Les téléphones et tablettes Android de l’entreprise (Android récent avec les services Google). Les iPhone ne sont pas pris en charge pour l’instant.",
+      },
+      {
+        question: "Faut-il réinitialiser le téléphone ?",
+        answer:
+          "Oui. Pour qu’un appareil soit entièrement géré, il est inscrit depuis l’écran d’accueil après une réinitialisation d’usine, en scannant le QR code de LiteHubs.",
+      },
+      {
+        question: "LiteHubs peut-il lire les messages ou les photos des employés ?",
+        answer:
+          "Non. LiteHubs affiche l’état de l’appareil (modèle, version, dernier contact) et applique les règles de l’entreprise. Ces téléphones sont des outils de travail de l’entreprise.",
+      },
+    ],
+  },
 ];
 
 export function marketingPage(slug: string) {
@@ -341,4 +424,4 @@ export function marketingPage(slug: string) {
 }
 
 /** Fixed date for sitemap `lastmod`: change it when page content changes. */
-export const MARKETING_CONTENT_UPDATED = "2026-10-16";
+export const MARKETING_CONTENT_UPDATED = "2026-12-25";

@@ -10,6 +10,7 @@ import {
   KeyRound,
   LogIn,
   ShieldCheck,
+  Smartphone,
   Sprout,
 } from "lucide-react";
 import { SiteFooter, SiteHeader } from "@/components/marketing/site-chrome";
@@ -449,6 +450,61 @@ export function LandingPage() {
               </Reveal>
             ))}
           </ol>
+        </section>
+
+        {/* Company phones (Android Enterprise) */}
+        <section id="devices" className="mx-auto max-w-7xl px-5 pb-20 sm:px-8 lg:px-10 lg:pb-28">
+          <Reveal className="grid gap-8 rounded-3xl border border-border bg-surface-1 p-6 shadow-sm sm:p-10 lg:grid-cols-[1fr_1fr] lg:items-center lg:p-14">
+            <div>
+              <div className="grid size-11 place-items-center rounded-xl bg-brand/10 text-brand">
+                <Smartphone className="size-5" aria-hidden />
+              </div>
+              <p className="mt-6 text-xs font-bold tracking-[0.14em] text-brand">
+                {fr ? "TÉLÉPHONES DE L’ENTREPRISE" : "COMPANY PHONES"}
+              </p>
+              <h2 className="mt-3 text-3xl font-semibold tracking-[-0.05em] text-ink sm:text-4xl">
+                {fr
+                  ? "Gérez les téléphones Android de vos équipes terrain"
+                  : "Manage your field teams’ Android phones"}
+              </h2>
+              <p className="mt-4 text-base leading-7 text-ink-secondary">
+                {fr
+                  ? "Avec Android Enterprise de Google, chaque entreprise inscrit ses téléphones et tablettes de travail dans LiteHubs et garde le contrôle de son parc."
+                  : "With Google’s Android Enterprise, each company enrolls its work phones and tablets in LiteHubs and stays in control of its fleet."}
+              </p>
+              <Link
+                href="/logiciel/telephones-entreprise"
+                className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-brand hover:underline"
+              >
+                {fr ? "Découvrir la gestion des téléphones" : "Learn about phone management"}
+                <ArrowRight className="size-4" aria-hidden />
+              </Link>
+            </div>
+            <ul className="grid gap-4">
+              {(fr
+                ? [
+                    { title: "Inscription par QR code", text: "Un téléphone réinitialisé devient un appareil de l’entreprise en quelques minutes." },
+                    { title: "Mode kiosque LiteHubs", text: "Seule l’app LiteHubs sur les tablettes de bâtiment et les téléphones de garde." },
+                    { title: "Verrouillage et effacement à distance", text: "Un téléphone perdu ou volé ne met pas vos données en danger." },
+                    { title: "Inventaire par employé", text: "Modèle, version Android, dernier contact et personne qui l’utilise." },
+                  ]
+                : [
+                    { title: "QR code enrollment", text: "A reset phone becomes a company device in a few minutes." },
+                    { title: "LiteHubs kiosk mode", text: "Only the LiteHubs app on shared farm tablets and guard phones." },
+                    { title: "Remote lock and wipe", text: "A lost or stolen phone does not put your data at risk." },
+                    { title: "Inventory by employee", text: "Model, Android version, last check-in and who uses it." },
+                  ]
+              ).map((point) => (
+                <li key={point.title} className="flex gap-3">
+                  <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-good" aria-hidden />
+                  <div>
+                    <p className="font-semibold text-ink">{point.title}</p>
+                    <p className="text-sm leading-6 text-ink-secondary">{point.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Reveal>
         </section>
 
         {/* Security + team access */}

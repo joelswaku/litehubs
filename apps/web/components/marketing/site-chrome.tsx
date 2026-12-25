@@ -161,7 +161,13 @@ export function SiteFooter() {
   const fr = locale === "fr";
   const year = new Date().getFullYear();
   const columns = [
-    { title: tr(fr, "Logiciels", "Software"), links: productLinks(fr) },
+    {
+      title: tr(fr, "Logiciels", "Software"),
+      links: [
+        ...productLinks(fr),
+        { href: "/logiciel/telephones-entreprise", label: tr(fr, "Téléphones de l’entreprise", "Company phones") },
+      ],
+    },
     {
       title: tr(fr, "Entreprise", "Company"),
       links: [
